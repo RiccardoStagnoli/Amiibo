@@ -102,6 +102,7 @@ const sezionePC = el('div', {},
   el('div', { class: 'opzione' }, el('span', {}, '"Jarvis attivazione"'), el('div', { class: 'scelte', 'data-locale': 'ascolto' },
     el('button', { 'data-v': 'spento' }, 'Spento'), el('button', { 'data-v': 'acceso' }, 'Sempre in ascolto'))),
   el('p', { class: 'nota-imp' }, 'Con l\'ascolto acceso, dici "Jarvis attivazione" e JV ti ascolta (Chrome o Edge, pagina aperta). Il riconoscimento vocale del browser manda l\'audio ai server di Google/Microsoft.'),
+  el('a', { class: 'nuova link-pannello', href: '/whatsapp-qr', target: '_blank' }, '🟢 Collega WhatsApp (QR code)'),
   el('a', { class: 'nuova link-pannello', href: '/pannello' }, '🧰 Pannello avanzato: collegare WhatsApp (QR), Teams, Google, Msi, GitHub, compiti, documenti'),
   el('a', { class: 'nuova link-pannello', href: '/r1' }, '📱 Apri la versione per Rabbit R1'));
 document.querySelector('#impostazioni .imp-corpo').prepend(sezionePC);
