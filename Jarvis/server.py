@@ -488,6 +488,9 @@ def comando():
     if interprete is None:
         interprete = Interprete(_servizi())
     d = request.get_json(silent=True) or {}
+    import insulti
+
+    insulti.imposta_contesto(d.get("testo", ""), d.get("umore", ""), d.get("irritazione", 0))
     r = interprete.esegui(d.get("testo", ""))
     try:
         import gusti
@@ -836,11 +839,15 @@ def api_voce():
 
     import voce_jarvis
 
-    testo = ((request.get_json(silent=True) or {}).get("testo") or "").strip()
+    d = request.get_json(silent=True) or {}
+    testo = (d.get("testo") or "").strip()
     if not testo:
         return jsonify(errore="Testo vuoto"), 400
+    effetto = None  # quello di config.py
+    if d.get("stile") == "r1":
+        effetto = getattr(config, "VOCE_R1", "robottino")
     try:
-        dati = voce_jarvis.sintetizza(testo)
+        dati = voce_jarvis.sintetizza(testo, effetto)
     except Exception as e:
         return jsonify(errore=f"Voce di Jarvis non disponibile: {e}"), 503
     from flask import send_file

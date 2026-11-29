@@ -33,9 +33,10 @@ def insulto():
 
 
 def errore_utente(spiegazione):
-    """Errore causato dall'utente: spiegazione secca + insulto."""
-    i = insulto()
-    return f"{i} {spiegazione}".strip()
+    """Errore causato dall'utente: insulto composto (situazione, richiesta, umore, errori recenti) + spiegazione."""
+    import insulti
+
+    return insulti.componi(spiegazione)
 
 
 def incerto(cosa=""):

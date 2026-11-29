@@ -38,14 +38,19 @@ const memoria = {
 // =========================================================================
 // FACCINA: occhi bianchi, verdi, rossi, arrabbiati, felici, dubbiosi, assonnati
 // =========================================================================
-const UMORI = ['normale', 'ascolto', 'felice', 'pensa', 'rosso', 'arrabbiato', 'dubbio', 'sonno', 'triste'];
+const UMORI = ['normale', 'ascolto', 'felice', 'pensa', 'rosso', 'arrabbiato', 'dubbio', 'sonno', 'triste', 'azzurro'];
 let umoreBase = 'normale';
+let occhiScelti = false; // colore scelto da te con 'occhi ...'
 let timerUmore = null;
 let ultimaAttivita = Date.now();
 let occupato = false; // ascolta, pensa o parla
 
+let umoreAttuale = 'normale';
+let irritazione = 0; // sale quando sbagli o lo tocchi troppo, scende col tempo
+
 function umore(nome, durataMs = 0) {
   clearTimeout(timerUmore);
+  umoreAttuale = nome;
   UMORI.forEach((u) => faccia.classList.remove('umore-' + u));
   faccia.classList.add('umore-' + nome);
   if (durataMs) timerUmore = setTimeout(() => umore(umoreBase), durataMs);
@@ -57,6 +62,42 @@ function mostra(testo, errore = false) {
   didascalia.textContent = testo;
   didascalia.classList.toggle('errore', errore);
 }
+
+// =========================================================================
+// SUONI DA ROBOTTINO (bip generati dal browser, nessun file)
+// =========================================================================
+let ctxAudio = null;
+function audio() {
+  if (!ctxAudio) { try { ctxAudio = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
+  if (ctxAudio.state === 'suspended') ctxAudio.resume();
+  return ctxAudio;
+}
+function nota(f1, f2, inizio, durata, forma = 'square', volume = 0.06) {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + inizio;
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = forma;
+  o.frequency.setValueAtTime(f1, t);
+  o.frequency.exponentialRampToValueAtTime(f2, t + durata);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(volume, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + durata);
+  o.connect(g); g.connect(c.destination);
+  o.start(t); o.stop(t + durata + 0.02);
+}
+const SUONI = {
+  felice: () => { nota(700, 1100, 0, 0.09); nota(1100, 1600, 0.1, 0.12); },
+  carezza: () => { for (let i = 0; i < 5; i++) nota(900 + i * 60, 1300 + i * 80, i * 0.07, 0.06, 'sine', 0.05); },
+  arrabbiato: () => { nota(220, 150, 0, 0.18, 'sawtooth', 0.05); nota(200, 120, 0.2, 0.25, 'sawtooth', 0.05); },
+  ascolto: () => nota(600, 1200, 0, 0.12, 'sine', 0.06),
+  dubbio: () => { nota(500, 700, 0, 0.1, 'triangle'); nota(700, 450, 0.12, 0.14, 'triangle'); },
+  sonno: () => { nota(800, 300, 0, 0.6, 'sine', 0.05); },
+  sveglia: () => { nota(300, 900, 0, 0.25, 'sine', 0.05); nota(900, 1400, 0.26, 0.1); },
+  balla: () => [523, 659, 784, 659, 880, 784, 659, 1046].forEach((f, i) => nota(f, f * 1.01, i * 0.16, 0.13, 'square', 0.045)),
+};
+function suono(nome) { try { SUONI[nome] && SUONI[nome](); } catch { /* audio non disponibile */ } }
 
 // sbatte le palpebre ogni tanto
 (function palpebre() {
@@ -74,8 +115,16 @@ function mostra(testo, errore = false) {
 setInterval(() => {
   if (occupato) return;
   const fermo = Date.now() - ultimaAttivita;
-  if (fermo > 180000) { if (!faccia.classList.contains('umore-sonno')) { umore('sonno'); scriviStato('In attesa'); } return; }
+  if (fermo > 180000) {
+    if (!faccia.classList.contains('umore-sonno')) {
+      occhi.classList.add('sbadiglio'); suono('sonno'); mostra('Ahhh… vado in pausa.');
+      setTimeout(() => { occhi.classList.remove('sbadiglio'); umore('sonno'); scriviStato('In pausa'); }, 1600);
+    }
+    return;
+  }
+  if (irritazione > 0 && Math.random() < 0.12) { irritazione--; if (irritazione < 2 && umoreBase === 'rosso' && !occhiScelti) { umoreBase = 'normale'; umore('normale'); } }
   const r = Math.random();
+  if (r < 0.015 && irritazione === 0) { balla(false); return; }
   if (r < 0.45) occhi.style.transform = `translate(${(Math.random() * 16 - 8).toFixed(1)}%, ${(Math.random() * 10 - 5).toFixed(1)}%)`;
   else if (r < 0.6) occhi.style.transform = '';
   else if (r < 0.68) umore('felice', 1800);
@@ -86,17 +135,67 @@ setInterval(() => {
 
 function sveglia() {
   ultimaAttivita = Date.now();
-  if (faccia.classList.contains('umore-sonno')) { umore(umoreBase); scriviStato('Pronto'); }
+  if (faccia.classList.contains('umore-sonno')) {
+    umore(umoreBase); scriviStato('Pronto'); suono('sveglia');
+    mostra(['Eccomi.', 'Sveglio. Più o meno.', 'Che c’è?', 'Sono qui.'][Math.floor(Math.random() * 4)]);
+    return true;
+  }
+  return false;
 }
-['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, sveglia));
+['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, () => { audio(); }, { once: true }));
+document.addEventListener('keydown', sveglia);
+
+// balletto (comando "balla" o, raramente, da solo)
+function balla(conVoce) {
+  occhi.classList.add('balla');
+  umore('felice', 2600);
+  suono('balla');
+  mostra('La la la ♪');
+  setTimeout(() => occhi.classList.remove('balla'), 2600);
+  if (conVoce) setTimeout(() => parla('La la la.'), 1400);
+}
+
+// carezze: toccalo sulla faccia (se esageri si arrabbia)
+let tocchi = [];
+let offesoFino = 0; // dopo essersi arrabbiato resta offeso per un po'
+faccia.addEventListener('pointerdown', (e) => {
+  if (e.target === didascalia) return;
+  if (sveglia()) return;
+  if (occupato) return;
+  const adesso = Date.now();
+  if (adesso < offesoFino) {
+    umore('arrabbiato', 2000); suono('arrabbiato');
+    mostra(['Ho detto basta.', 'Non ti parlo.', 'Offeso. Riprova tra un po’.'][Math.floor(Math.random() * 3)], true);
+    offesoFino = adesso + 6000;
+    return;
+  }
+  tocchi = tocchi.filter((t) => adesso - t < 4000);
+  tocchi.push(adesso);
+  const n = tocchi.length;
+  if (n <= 3) {
+    umore('felice', 1800); suono('carezza');
+    mostra(['Hehe.', 'Mi piace.', 'Ancora.', 'Bzzz… piacevole.', 'Ok, sei perdonato. Per ora.'][Math.floor(Math.random() * 5)]);
+  } else if (n <= 6) {
+    umore('dubbio', 1800); suono('dubbio'); mostra(['Ok, basta.', 'Calma.', 'Mi stai consumando lo schermo.'][n % 3]);
+  } else {
+    irritazione = Math.min(5, irritazione + 1);
+    umore('arrabbiato', 3000); suono('arrabbiato');
+    mostra(['Smettila di toccarmi, coglione.', 'Giù le mani, pirla.', 'Ancora un tocco e ti cambio la password.'][Math.floor(Math.random() * 3)], true);
+    tocchi = [];
+    offesoFino = adesso + 8000;
+  }
+});
 
 // "occhi rossi", "occhi verdi", "occhi bianchi", "faccia arrabbiata"...
 function comandoOcchi(t) {
-  const m = t.toLowerCase().match(/^(?:metti |fai )?(?:gli )?(?:occhi|faccia|faccina)\s+(rossi|rossa|verdi|verde|bianchi|bianca|normali|normale|arrabbiat[oaie]|felici|felice|tristi|triste)$/);
+  const basso = t.toLowerCase().trim();
+  if (/^(balla|fai un balletto|balletto|canta|fammi un balletto)\b/.test(basso)) { balla(true); return true; }
+  const m = basso.match(/^(?:metti |fai )?(?:gli )?(?:occhi|faccia|faccina)\s+(rossi|rossa|verdi|verde|bianchi|bianca|normali|normale|arrabbiat[oaie]|felici|felice|tristi|triste|azzurri|azzurra|blu)$/);
   if (!m) return false;
   const v = m[1];
   umoreBase = /^ross/.test(v) ? 'rosso' : /^verd/.test(v) ? 'ascolto' : /^arrabb/.test(v) ? 'arrabbiato'
-    : /^felic/.test(v) ? 'felice' : /^trist/.test(v) ? 'triste' : 'normale';
+    : /^felic/.test(v) ? 'felice' : /^trist/.test(v) ? 'triste' : /^(azzurr|blu)/.test(v) ? 'azzurro' : 'normale';
+  occhiScelti = umoreBase !== 'normale';
   memoria.scrivi('jarvis_r1_occhi', umoreBase);
   umore(umoreBase);
   mostra('Fatto.');
@@ -123,7 +222,7 @@ function voceBrowser(t) {
   return new Promise((ok) => {
     if (!window.speechSynthesis) { ok(); return; }
     const u = new SpeechSynthesisUtterance(t);
-    u.lang = 'it-IT'; u.pitch = 0.55; u.rate = 1.0;
+    u.lang = 'it-IT'; u.pitch = 1.6; u.rate = 1.05; // piccolo robot: voce acuta
     u.onend = u.onerror = () => ok();
     speechSynthesis.speak(u);
   });
@@ -137,7 +236,7 @@ async function parla(testo) {
   try {
     if (voceServer) {
       try {
-        const r = await fetch('/api/voce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ testo: t }) });
+        const r = await fetch('/api/voce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ testo: t, stile: 'r1' }) });
         if (!r.ok) throw new Error('voce server assente');
         const url = URL.createObjectURL(await r.blob());
         await new Promise((ok) => {
@@ -236,6 +335,7 @@ async function ascolta() {
   zittisci();
   occupato = true;
   umore('ascolto');
+  suono('ascolto');
   scriviStato('In ascolto…', true);
   campo.value = '';
   try {
@@ -258,9 +358,16 @@ async function ascolta() {
 let idConversazione = memoria.leggi('jarvis_r1_conv');
 
 function umorePerEsito(esito, testo) {
-  if (esito === 'errore_utente') return umore('arrabbiato', 4500);
-  if (esito === 'errore') return umore('rosso', 3500);
-  if (esito === 'incerto' || esito === 'sconosciuto' || /^Dati insufficienti/.test(testo)) return umore('dubbio', 3500);
+  if (esito === 'errore_utente') {
+    irritazione = Math.min(5, irritazione + 1);
+    if (irritazione >= 3 && !occhiScelti) umoreBase = 'rosso'; // resta con gli occhi rossi finche' non si calma
+    suono('arrabbiato');
+    return umore('arrabbiato', 4500);
+  }
+  if (esito === 'errore') { suono('dubbio'); return umore('rosso', 3500); }
+  if (esito === 'incerto' || esito === 'sconosciuto' || /^Dati insufficienti/.test(testo)) { suono('dubbio'); return umore('dubbio', 3500); }
+  if (irritazione > 0 && Math.random() < 0.5) irritazione--; // un comando giusto lo calma un po'
+  suono('felice');
   return umore('felice', 2200);
 }
 
@@ -268,16 +375,17 @@ async function invia(testo, aVoce) {
   testo = testo.trim();
   if (!testo) return;
   ultimaAttivita = Date.now();
-  if (comandoOcchi(testo)) { campo.value = ''; if (aVoce) await parla('Fatto.'); return; }
+  if (comandoOcchi(testo)) { campo.value = ''; if (aVoce && !occhi.classList.contains('balla')) await parla('Fatto.'); return; }
   occupato = true;
   campo.value = '';
   mostra(testo);
+  const umorePrima = faccia.classList.contains('umore-sonno') ? 'sonno' : umoreAttuale;
   umore('pensa');
   scriviStato('Penso…', true);
   let r;
   try {
     const comando = /^(rapporto|novit[aà])$/i.test(testo) ? 'riepilogo' : testo;
-    r = await api('/api/comando', { testo: comando, conversazione: idConversazione || '' });
+    r = await api('/api/comando', { testo: comando, conversazione: idConversazione || '', umore: umorePrima, irritazione });
     if (r.conversazione) { idConversazione = r.conversazione; memoria.scrivi('jarvis_r1_conv', idConversazione); }
   } catch (e) {
     r = { testo: e.message === 'Failed to fetch' ? 'Server non raggiungibile.' : e.message, esito: 'errore' };
@@ -442,6 +550,7 @@ async function controllaServer() {
 
 (async () => {
   umoreBase = memoria.leggi('jarvis_r1_occhi') || 'normale';
+  occhiScelti = umoreBase !== 'normale';
   if (!UMORI.includes(umoreBase)) umoreBase = 'normale';
   umore(umoreBase);
   const pr = await controllaServer();

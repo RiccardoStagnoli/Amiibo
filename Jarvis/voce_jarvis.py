@@ -7,6 +7,8 @@ github.com/OHF-Voice/piper1-gpl, licenza GPL).
 - L'audio e' mandato al browser (PC, telefono, Rabbit R1), che lo riproduce:
   stessa voce su tutti i dispositivi.
 - EFFETTO_VOCE = "jarvis" aggiunge un leggero effetto metallico da assistente.
+- "robottino" (usato da JV sul Rabbit R1): voce piu' acuta e da piccolo robot,
+  stessa durata (tono alzato, leggero tremolo e suono "digitale").
 
 Voci italiane disponibili (config.VOCE_PIPER):
   it_IT-riccardo-x_low  maschile, qualita' bassa (28 MB)
@@ -73,13 +75,36 @@ def _effetto_jarvis(campioni, frequenza):
     return (y / picco * 30000).astype(np.int16)
 
 
-def sintetizza(testo):
-    """Restituisce i byte di un file WAV con il testo detto dalla voce di Jarvis."""
+ALTEZZA_ROBOTTINO = 1.45  # quanto alzare il tono (1.0 = voce normale)
+
+
+def _effetto_robottino(campioni, frequenza):
+    """Voce da piccolo robot: (l'audio arriva gia' rallentato) tono alzato ricampionando,
+    tremolo veloce e leggera riduzione di risoluzione per il suono digitale."""
+    import numpy as np
+
+    x = campioni.astype(np.float32)
+    n = int(len(x) / ALTEZZA_ROBOTTINO)
+    x = np.interp(np.arange(n) * ALTEZZA_ROBOTTINO, np.arange(len(x)), x)
+    t = np.arange(n) / frequenza
+    x = x * (0.82 + 0.18 * np.sin(2 * np.pi * 38 * t))  # tremolo "elettronico"
+    y = x.copy()
+    d = int(frequenza * 0.004)
+    y[d:] += 0.3 * x[:-d]  # eco cortissimo, metallico
+    picco = float(np.max(np.abs(y))) or 1.0
+    y = np.round(y / picco * 64) / 64  # 7 bit circa: suono digitale
+    return (y * 29000).astype(np.int16)
+
+
+def sintetizza(testo, effetto=None):
+    """Restituisce i byte di un file WAV con il testo detto dalla voce di Jarvis.
+    effetto: None = quello di config.EFFETTO_VOCE; "jarvis", "robottino" o "" (nessuno)."""
     testo = (testo or "").strip()[:1500]
     if not testo:
         raise ValueError("Testo vuoto")
     nome = getattr(config, "VOCE_PIPER", "it_IT-riccardo-x_low")
-    effetto = getattr(config, "EFFETTO_VOCE", "jarvis")
+    if effetto is None:
+        effetto = getattr(config, "EFFETTO_VOCE", "jarvis")
     velocita = float(getattr(config, "VELOCITA_PIPER", 1.0))
     chiave = hashlib.sha1(f"{nome}|{effetto}|{velocita}|{testo}".encode("utf-8")).hexdigest()
     os.makedirs(CARTELLA_CACHE, exist_ok=True)
@@ -95,13 +120,16 @@ def sintetizza(testo):
         voce = _carica()
         grezzo = io.BytesIO()
         with wave.open(grezzo, "wb") as w:
-            voce.synthesize_wav(testo, w, syn_config=SynthesisConfig(length_scale=velocita))
+            lunghezza = velocita * (ALTEZZA_ROBOTTINO if effetto == "robottino" else 1.0)
+            voce.synthesize_wav(testo, w, syn_config=SynthesisConfig(length_scale=lunghezza))
     grezzo.seek(0)
     with wave.open(grezzo, "rb") as r:
         frequenza = r.getframerate()
         campioni = np.frombuffer(r.readframes(r.getnframes()), dtype=np.int16)
     if effetto == "jarvis":
         campioni = _effetto_jarvis(campioni, frequenza)
+    elif effetto == "robottino":
+        campioni = _effetto_robottino(campioni, frequenza)
     uscita = io.BytesIO()
     with wave.open(uscita, "wb") as w:
         w.setnchannels(1)

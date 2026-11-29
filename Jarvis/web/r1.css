@@ -80,11 +80,15 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .umore-sonno { --colore: #9aa0a8; }
 .umore-sonno .occhio { transform: scaleY(.12); }
 .umore-sonno .occhi { filter: none; }
+.umore-azzurro { --colore: #4ff3e6; }
 .umore-triste { --colore: #7fb2ff; }
 .umore-triste .sx { clip-path: polygon(0 40%, 100% 0, 100% 100%, 0 100%); }
 .umore-triste .dx { clip-path: polygon(0 0, 100% 40%, 100% 100%, 0 100%); }
 
 @keyframes respira { 50% { transform: scale(1.06); } }
+.occhi.balla { animation: balla .32s ease-in-out infinite alternate; }
+@keyframes balla { from { transform: translate(-10%, 4%) rotate(-9deg); } to { transform: translate(10%, -6%) rotate(9deg); } }
+.occhi.sbadiglio .occhio { transform: scaleY(1.25) scaleX(.85); transition-duration: .7s; }
 @keyframes parla { from { transform: scaleY(1); } to { transform: scaleY(.78); } }
 @keyframes cerca { 0%, 100% { transform: translate(-8%, -6%); } 50% { transform: translate(8%, -6%); } }
 

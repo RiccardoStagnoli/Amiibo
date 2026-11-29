@@ -44,6 +44,9 @@ BROWSER = "edge"
 SOGLIA_CERTEZZA = 0.90
 # Insulti quando sbagli TU (comando vuoto, nome inesistente, password errata...).
 INSULTI_ATTIVI = True
+# Insulti composti in base a situazione, richiesta, stato d'animo e numero di errori recenti.
+# True = li inventa anche l'IA locale (Ollama, se attivo): piu' vari ma piu' lenti. False = solo combinazioni.
+INSULTI_CON_IA = False
 
 # ------------------------- METEO (Open-Meteo, gratis) -------------------------
 CITTA_METEO = "Milano"
@@ -97,6 +100,8 @@ VOCE_PIPER = "it_IT-riccardo-x_low"
 EFFETTO_VOCE = "jarvis"
 # Velocita': 1.0 normale, 1.15 piu' lenta, 0.9 piu' veloce
 VELOCITA_PIPER = 1.0
+# Voce di JV sul Rabbit R1: "robottino" (acuta, da piccolo robot), "jarvis" o "nessuno"
+VOCE_R1 = "robottino"
 
 # ------------------------- APP PER TELEFONO (GUIDA, Fase 19) -------------------------
 # Indirizzo da aprire sul telefono (mostrato come QR in Impostazioni), es. l'indirizzo
