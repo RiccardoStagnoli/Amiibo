@@ -223,6 +223,10 @@ class EspertoMeccanica:
         La risposta si basa solo su manuali, documenti e fatti insegnati e viene
         data solo se almeno il 90% dei termini della domanda vi compare.
         """
+        significative = [p for p in re.findall(r"[a-zA-ZÀ-ÿ]+", domanda)
+                         if len(_normalizza(p)) >= 3 and _normalizza(p) not in PAROLE_VUOTE and _normalizza(p) not in PAROLE_DOMANDA]
+        if len(significative) < 2 and solo != NOME_MEMORIA:  # "dove sei?": troppo poco per cercare nei manuali
+            return ("Dati insufficienti per verificare: domanda troppo corta per cercarla nelle mie fonti.", [])
         brani = self.cerca(domanda, quanti=config.BRANI_PER_RISPOSTA, solo=solo)
         if not brani:
             return ("Dati insufficienti per verificare: non ho informazioni su questo argomento.", [])

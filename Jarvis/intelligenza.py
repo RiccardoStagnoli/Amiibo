@@ -28,7 +28,7 @@ def _norm(t):
 
 VUOTE = set("il lo la i gli le un una uno di da a in su per con tra fra e o ma mi ti ci si me te ce se ne che cosa "
             "mio mia miei mie tuo tua jv jarvis per favore perfavore grazie dai senti ehi ok allora puoi potresti "
-            "riesci sai vorrei voglio dimmi fammi".split())
+            "riesci sai vorrei voglio dimmi fammi oggi domani stasera adesso ancora anche po".split())
 
 
 def _radici(t):
@@ -38,7 +38,7 @@ def _radici(t):
 # comando canonico -> frasi d'esempio (come le direbbe una persona)
 INTENTI = {
     "che ore sono": ["che ora è", "mi dici l'ora", "sai che ore sono", "ora attuale", "che ora abbiamo", "orario"],
-    "che giorno è oggi": ["che data è", "oggi che giorno è", "in che giorno siamo", "data di oggi", "che giorno è",
+    "che giorno è oggi": ["che data è", "che data abbiamo", "oggi che giorno è", "in che giorno siamo", "data di oggi", "che giorno è",
                           "quanti ne abbiamo oggi"],
     "meteo": ["che tempo fa", "fa freddo", "fa caldo", "piove", "pioverà", "devo prendere l'ombrello", "com'è il tempo",
               "temperatura fuori", "previsioni", "c'è il sole", "nevica", "quanti gradi ci sono"],
@@ -47,9 +47,9 @@ INTENTI = {
     "leggi la posta": ["ho email", "ho nuove mail", "controlla la mail", "posta nuova", "email non lette",
                        "mi è arrivata qualche mail", "controlla gmail", "leggi le email"],
     "agenda": ["cosa ho da fare", "impegni", "cosa ho domani", "programma di oggi", "calendario",
-               "cosa c'è in agenda", "cosa devo fare oggi", "prossimi impegni"],
+               "cosa c'è in agenda", "cosa devo fare oggi", "prossimi impegni", "cosa ho da fare", "che impegni ho"],
     "verifiche": ["che verifiche ho", "quando ho la verifica", "interrogazioni", "compiti in classe"],
-    "controlla i compiti": ["compiti per domani", "cosa devo studiare", "ci sono compiti", "compiti nuovi",
+    "controlla i compiti": ["compiti per domani", "cosa devo studiare", "cosa devo studiare per domani", "che compiti ho", "ci sono compiti", "compiti nuovi",
                             "cosa hanno dato i prof", "controlla classeviva", "compiti da fare"],
     "leggi teams": ["messaggi dei prof", "cosa hanno scritto i professori", "novità su teams", "controlla teams"],
     "riepilogo": ["aggiornami", "cosa mi sono perso", "novità", "fammi il punto", "come siamo messi", "resoconto",
@@ -73,6 +73,8 @@ RX_DELICATI = re.compile(r"^(scrivi a|rispondi a|manda|invia|inoltra|spegni|riav
 
 def intento_locale(frase):
     """(comando, punteggio 0..1) del comando piu' simile, usando solo le frasi d'esempio."""
+    # il luogo ("a Idro", "a Roma BS") non conta per capire COSA si chiede
+    frase = re.sub(r"\s+(a|ad|in)\s+[A-ZÀ-Ú][\w']+(\s+[A-Z]{2})?\s*\??\s*$", " ", frase)
     rf = _radici(frase)
     nf = _norm(frase)
     migliore = (None, 0.0)
@@ -85,7 +87,10 @@ def intento_locale(frase):
             copre = comuni / len(re_)           # quanto dell'esempio c'e' nella frase
             precisione = comuni / len(rf)       # quanto della frase e' spiegato dall'esempio
             simile = difflib.SequenceMatcher(None, nf, _norm(e)).ratio()
-            punti = max(0.55 * copre + 0.25 * precisione + 0.2 * simile, simile)
+            # deve coprire l'esempio E spiegare quasi tutta la frase: "come funziona il carburatore" non e' "come funzioni"
+            punti = 0.7 * min(copre, precisione) + 0.3 * simile
+            if simile > 0.86:
+                punti = max(punti, simile)
             if punti > migliore[1]:
                 migliore = (comando, punti)
     return migliore

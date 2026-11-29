@@ -122,6 +122,10 @@ class Interprete:
         attesa = getattr(self, "in_attesa", None)
         if attesa and _profondita == 0:
             self.in_attesa = None
+            if isinstance(attesa, tuple) and attesa[0] == "testo_wa":  # "Cosa scrivo a Marco?" -> questa frase
+                if re.match(r"^(no|annulla|lascia stare|niente|lascia perdere)\b", t):
+                    return risposta("Annullato. Non ho mandato niente.")
+                return self._manda_whatsapp(attesa[1], orig)
             if re.match(r"^(si|ok|okay|confermo|conferma|vai|fallo|esatto|certo|giusto|procedi|si grazie|manda|invia)\b", t):
                 if isinstance(attesa, tuple):  # messaggio WhatsApp gia' pronto
                     _, chat_id, nome_chat, contenuto = attesa
@@ -162,6 +166,11 @@ class Interprete:
                     return azione(m)
                 except Exception as e:  # errore del sistema, NON dell'utente: niente insulti
                     return risposta(f"Errore del sistema: {e}", "errore")
+
+        # Messaggi WhatsApp scritti in qualunque modo ("manda messaggio a marco ciao", "scrivi ciao a marco"...)
+        intuito = self.wa_intuito(orig)
+        if intuito:
+            return intuito
 
         # Esercizio scritto a parole con dati e unita' di misura (es. "un'auto accelera a 2 m/s²...")
         import esercizi
@@ -729,6 +738,71 @@ class Interprete:
         self.s["wa"]("invia", {"chat": c["id"], "testo": contenuto})
         return risposta(f"Inviato a {c['nome']}: «{anteprima}»", whatsapp="invia")
 
+    RX_VERBO_WA = re.compile(
+        r"\b(scriv\w*|scirv\w*|srciv\w*|mand\w*|mnad\w*|invi\w*|inoltr\w*|di'|dì|dici|digli|dille|ditegli|avvis\w*|"
+        r"fai sapere|fagli sapere|falle sapere|rispond\w*|messag+i\w*|mesag+i\w*|whats?app\w*|wapp|wa|sms)\b", re.I)
+    RIEMPITIVI_WA = re.compile(
+        r"\b(puoi|potresti|riesci a|vorrei che|voglio che|per favore|perfavore|per piacere|jv|jarvis|ehi|dai|"
+        r"un messaggio|il messaggio|messaggio|messaggino|un whatsapp|un wa|su whatsapp|con whatsapp|via whatsapp|su wa|"
+        r"in privato|in chat)\b", re.I)
+
+    def _chat_nella_frase(self, frase):
+        """Trova nella frase il nome di una chat. (chat, inizio, fine) oppure (None, errore, None)."""
+        try:
+            chat = self.s["wa"]("chat?n=300")
+        except Exception as e:
+            return None, risposta(f"WhatsApp non collegato o servizio spento ({e}). Collegalo: ⚙ → Collega WhatsApp.", "errore"), None
+        parole = [(mm.group(0), mm.start(), mm.end()) for mm in re.finditer(r"[\wÀ-ÿ']+", frase)]
+        trovate = []
+        for c in chat:
+            nome = normalizza(c["nome"]).split()
+            if not nome:
+                continue
+            for i, (w, a, _) in enumerate(parole):
+                if normalizza(w) != nome[0] or len(normalizza(w)) < 2:
+                    continue
+                k = 1  # quante parole del nome ci sono di seguito (es. "Marco Rossi")
+                while k < len(nome) and i + k < len(parole) and normalizza(parole[i + k][0]) == nome[k]:
+                    k += 1
+                prima = normalizza(parole[i - 1][0]) if i else ""
+                punti = k * 2 + (1 if prima in ("a", "ad", "al", "alla", "per", "avvisa", "dì", "di") else 0)
+                trovate.append((punti, k == len(nome), c, a, parole[i + k - 1][2]))
+        if not trovate:
+            return None, None, None
+        trovate.sort(key=lambda x: (-x[0], -x[1]))
+        migliori = [x for x in trovate if x[0] == trovate[0][0]]
+        diverse = {x[2]["id"] for x in migliori}
+        if len(diverse) > 1:  # "Marco" ma ci sono "Marco Rossi" e "Marco Bianchi"
+            nomi = ", ".join(sorted({x[2]["nome"] for x in migliori})[:4])
+            return None, risposta(incerto(f"Quale? Ho più chat con quel nome: {nomi}. Dimmi il nome completo."), "incerto"), None
+        _, _, c, a, b = migliori[0]
+        return c, a, b
+
+    def wa_intuito(self, frase):
+        """Capisce 'manda messaggio a marco ciao', 'scrivi ciao a marco', 'avvisa mamma che arrivo',
+        'puoi mandare a marco su whatsapp con scritto ci vediamo'... Restituisce None se non e' un messaggio."""
+        if not self.RX_VERBO_WA.search(frase):
+            return None
+        # leggere non e' scrivere: "ho messaggi da marco?", "cosa mi ha scritto marco"
+        if re.search(r"\b(leggi\w*|letto|ricevut\w*|arrivat\w*|ci sono|ho (dei |nuovi )?messaggi|hai (dei |nuovi )?messaggi|"
+                     r"mi ha scritto|ha scritto|chi mi|ultimi messaggi|messaggi (di|da) )", frase, re.I):
+            return None
+        c, a, b = self._chat_nella_frase(frase)
+        if c is None:
+            return a  # None (nessun nome di chat: non e' un messaggio) oppure la risposta d'errore/dubbio
+        # testo = la frase senza verbo, nome della chat e riempitivi
+        resto = re.sub(r"\b(a|ad|al|alla|per)\s*$", "", frase[:a].strip(), flags=re.I) + " " + frase[b:]
+        resto = self.RIEMPITIVI_WA.sub(" ", resto)
+        resto = self.RX_VERBO_WA.sub(" ", resto)
+        resto = re.sub(r"^\s*(a|ad|al|alla|per|e|di|gli|le|lo|mi)\b", " ", resto.strip(), flags=re.I)
+        resto = re.sub(r"\s+", " ", resto).strip(" :,;.-")
+        resto = re.sub(r"^(che dice|che|con scritto|con il testo|dicendo che|dicendogli che|dicendole che|dicendo|di)\s+", "", resto, flags=re.I)
+        resto = resto.strip(" '\"«»“”:")
+        if not resto:
+            self.in_attesa = ("testo_wa", c)
+            return risposta(f"Cosa scrivo a {c['nome']}?", "incerto")
+        return self._manda_whatsapp(c, resto)
+
     def wa_scrivi_libero(self, m):
         """'scrivi a Marco Rossi conta da 1 a 100': prova 3, 2, 1 parole come nome della chat."""
         parole = m["resto"].strip().split()
@@ -739,7 +813,8 @@ class Interprete:
             if c:
                 testo = re.sub(r"^(che|di|con scritto|dicendo che|dicendogli che|dicendole che)\s+", "", " ".join(parole[k:]).lstrip(":,- "), flags=re.I)
                 return self._manda_whatsapp(c, testo)
-        return risposta(errore_utente("A chi lo mando? Non trovo la chat. Esempio: 'scrivi a Marco: arrivo'."), "errore_utente")
+        return self.wa_intuito(m.string) or risposta(
+            errore_utente("A chi lo mando? Non trovo la chat. Esempio: 'scrivi a Marco: arrivo'."), "errore_utente")
 
     def wa_scrivi(self, m):
         testo = m["t"].strip()
