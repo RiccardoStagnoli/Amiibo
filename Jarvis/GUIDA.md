@@ -731,3 +731,15 @@ Il microfono va collegato al PC server e le casse devono essere accese. Se Jarvi
 Da quel momento le domande di meccanica cercano anche in quei libri, con la stessa regola del 90%: se le fonti non coprono la domanda, Jarvis lo dice invece di inventare.
 
 Limiti: i PDF fatti di sole scansioni (immagini, senza testo selezionabile) non si possono leggere. Con decine di libri interi la ricerca diventa più lenta e usa più memoria: sul PC del 2015 *dati insufficienti per verificare* quanto; parti da pochi libri.
+
+
+## Domande su qualunque argomento
+
+Quando fai una domanda che non è un comando, Jarvis cerca la risposta in quest'ordine:
+1. **memoria** (cose che gli hai insegnato) — le domande su di te ("la mia moto", "il mio prof") usano SOLO la memoria;
+2. **manuali e documenti** tuoi (cartella `manuali`, sezione Memoria, cartella `da_importare`);
+3. **notizie recenti** (Google News) se chiedi di attualità: "oggi", "ultime notizie", "chi ha vinto", "risultato"...;
+4. **Wikipedia** in italiano, poi in inglese: risponde **solo** con quello che c'è scritto nelle voci trovate e indica la fonte ("Fonte: Wikipedia (it): Gioconda"). Vale la regola del 90%: se le voci non contengono quasi tutte le parole importanti della domanda, non risponde;
+5. **IA locale (Ollama)**, se l'hai installata (PARTE 11 di DA_FARE): per domande senza una voce di enciclopedia (consigli, ragionamenti, "come faccio a..."). Queste risposte iniziano sempre con **"Non verificato con fonti"**, perché l'IA può sbagliare.
+
+Se nessuna fonte basta risponde "Dati insufficienti per verificare" invece di inventare. Senza Ollama, da Wikipedia riporta le frasi più pertinenti così come sono scritte; con Ollama le riassume in poche righe (sul PC del 2015 può richiedere 10-30 secondi).

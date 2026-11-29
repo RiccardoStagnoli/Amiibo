@@ -103,9 +103,16 @@ class Interprete:
 
         # Nessun comando: se e' una domanda, cerco nelle mie fonti (manuali, documenti, memoria).
         if originale.rstrip().endswith("?") or re.match(PAROLE_DOMANDA, t):
-            testo, brani = self.s["chiedi"](t, solo=self._fonte(t))
+            solo = self._fonte(t)
+            testo, brani = self.s["chiedi"](t, solo=solo)
             if brani:
                 return risposta(testo, "ok", fonti=[{"manuale": b["manuale"], "sezione": b["sezione"]} for b in brani])
+            if solo is None:  # domanda generale: cultura generale (Wikipedia, notizie, IA locale)
+                import sapere
+
+                g = sapere.rispondi(orig)
+                if g["esito"] == "ok" or not g["testo"].startswith("Dati insufficienti"):
+                    return risposta(g["testo"], g["esito"], fonti=g["fonti"])
             memoria.registra_non_capito(orig)
             return risposta(testo + " Insegnamelo con 'ricorda che ...' o caricando un documento nella sezione Memoria.", "incerto")
         memoria.registra_non_capito(orig)
