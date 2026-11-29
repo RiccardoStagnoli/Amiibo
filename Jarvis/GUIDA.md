@@ -327,7 +327,14 @@ Regola del 90%: se il nome del programma o del gioco non corrisponde almeno al 9
 
      Comandi: `meme <nome>` (es. `meme siuuu`), `mostra i meme` (li fa vedere tutti), `fammi ridere` o `barzelletta` (uno a caso).
    - se il browser del R1 non ha il riconoscimento vocale, l'audio viene trascritto **offline dal server** con Vosk (nessun dato esce da casa). *Dati insufficienti per verificare* quale dei due metodi usi il R1.
-3. Come aprire una pagina web sul R1: *dati insufficienti per verificare la procedura attuale.* Il R1 supporta le "creations" (app web caricate tramite codice QR dal portale rabbithole); se il tuo R1 lo permette, crea una creation con l'indirizzo del punto 2. Il layout compatto è stato provato a 240×282 e 360×480 pixel.
+3. **Installare JV come "creation"** (app web del R1, schermo 240×282):
+   - in `config.py` metti `INDIRIZZO_R1 = "https://nome-pc.tuo-nome.ts.net"` (l'indirizzo del punto 1) e controlla che ci sia `PASSWORD_PANNELLO`; riavvia il server;
+   - sul PC apri `http://localhost:8080/r1/installa` (Impostazioni → *Installa JV sul Rabbit R1*). Il QR contiene: nome `JV`, indirizzo con una chiave di accesso, icona e colore della scheda (arancio);
+   - sul R1 apri la fotocamera e inquadra il QR, poi conferma l'installazione. JV si apre ed entra **senza password** grazie alla chiave;
+   - sul R1 JV usa il **microfono del R1** (riconoscimento vocale del dispositivo). **Tasto laterale**: clic = conversazione a voce on/off; tieni premuto = parla, rilascia = invia. **Rotella**: scorre il testo, il menu e le conversazioni;
+   - il R1 ricorda l'indirizzo installato: per aggiornare, apri di nuovo la pagina di installazione (il QR cambia da solo) e riscansiona;
+   - **sicurezza**: chi ha il QR entra in Jarvis. Non condividerlo; se serve, *Nuova chiave* annulla tutti i QR vecchi.
+   - *Non verificato su un R1 reale*: il formato del QR (`title`, `url`, `description`, `iconUrl`, `themeColor`) e i comandi del R1 (`CreationVoiceHandler`, `sideClick`, `longPressStart`, `scrollUp/scrollDown`) vengono da un progetto della comunità (github.com/andr3w-hilton/rabbit-r1-creations-public), non dalla documentazione ufficiale di Rabbit. Dati insufficienti per verificare se la riproduzione audio della voce di JV funziona dentro il R1: se non senti la voce, dimmelo.
 4. Per spegnere l'accesso pubblico: `tailscale funnel reset`.
 
 ## Fase 15 – Personalità e regole di Jarvis

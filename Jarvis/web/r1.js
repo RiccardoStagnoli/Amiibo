@@ -354,6 +354,25 @@ async function ascoltaVosk() {
   return (r.testo || '').trim();
 }
 
+// ---- Rabbit R1: riconoscimento vocale del dispositivo (CreationVoiceHandler) ----
+let attesaR1 = null;
+const gestorePrecedente = window.onPluginMessage;
+window.onPluginMessage = (dati) => {
+  try {
+    const d = typeof dati === 'string' ? JSON.parse(dati) : dati;
+    if (d && d.type === 'sttEnded' && attesaR1) { const fine = attesaR1; attesaR1 = null; fine(String(d.transcript || '').trim()); return; }
+  } catch { /* messaggio non nostro */ }
+  if (typeof gestorePrecedente === 'function') gestorePrecedente(dati);
+};
+function ascoltaR1() {
+  return new Promise((ok) => {
+    attesaR1 = ok;
+    window.CreationVoiceHandler.postMessage('start');
+    fermaAscolto = () => { try { window.CreationVoiceHandler.postMessage('stop'); } catch { /* */ } };
+    setTimeout(() => { if (attesaR1 === ok) { fermaAscolto(); setTimeout(() => { if (attesaR1 === ok) { attesaR1 = null; ok(''); } }, 2500); } }, 15000);
+  });
+}
+
 async function ascolta() {
   zittisci();
   occupato = true;
@@ -363,6 +382,7 @@ async function ascolta() {
   scriviStato('In ascolto…', true);
   campo.value = '';
   try {
+    if (typeof window.CreationVoiceHandler !== 'undefined') return await ascoltaR1();
     if (!usaVosk) {
       try { return await ascoltaBrowser(); } catch (e) {
         if (!/not-allowed/.test(e.message)) { usaVosk = true; memoria.scrivi('jarvis_r1_vosk', '1'); } else throw e;
@@ -675,6 +695,28 @@ $('#btn-elimina').addEventListener('click', async () => {
   $('#storico').hidden = true; apriMenu();
 });
 didascalia.addEventListener('click', () => { if (idConversazione) apriConversazione(idConversazione); });
+
+// =========================================================================
+// TASTI DEL RABBIT R1: tasto laterale e rotella
+// =========================================================================
+let ultimoClicLaterale = 0;
+window.addEventListener('sideClick', () => {
+  const adesso = Date.now();
+  if (adesso - ultimoClicLaterale < 400) return; // il doppio clic manda due eventi vicini
+  ultimoClicLaterale = adesso;
+  sveglia();
+  $('#btn-voce').click(); // clic: apre/chiude la conversazione a voce
+});
+window.addEventListener('longPressStart', () => { sveglia(); if (!fermaAscolto) $('#btn-mic').click(); }); // tieni premuto: parla
+window.addEventListener('longPressEnd', () => { if (fermaAscolto) fermaAscolto(); });
+function scorri(verso) {
+  sveglia();
+  const aperto = !$('#storico').hidden ? $('#messaggi') : !$('#menu').hidden ? $('#lista-conv') : null;
+  if (aperto) aperto.scrollBy({ top: verso * 60, behavior: 'smooth' });
+  else didascalia.scrollBy({ top: verso * 24, behavior: 'smooth' });
+}
+window.addEventListener('scrollUp', () => scorri(-1));
+window.addEventListener('scrollDown', () => scorri(1));
 
 // =========================================================================
 // AVVIO

@@ -51,6 +51,7 @@ app.secret_key = _segreto(".chiave_sessione")
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30)
 TOKEN_INTERNO = _segreto(".token_interno")  # usato da ascolto.py sullo stesso PC
+FILE_TOKEN_R1 = ".token_r1"  # chiave contenuta nel QR di installazione del Rabbit R1
 
 esperto = EspertoMeccanica()
 
@@ -99,7 +100,8 @@ def accesso():
             session.permanent = True
             session["autorizzato"] = True
             extra.registra("accesso", "riuscito", ip)
-            return redirect("/r1" if session.pop("dopo", "") == "/r1" else "/")
+            dopo = session.pop("dopo", "")
+            return redirect(dopo if dopo in ("/r1", "/r1/installa") else "/")
         else:
             _tentativi.setdefault(ip, []).append(time.time())
             extra.registra("accesso", "PASSWORD ERRATA", ip)
@@ -121,10 +123,73 @@ def pagina():
 
 
 @app.route("/r1")
-@richiede_accesso
 def pagina_r1():
-    """Versione per Rabbit R1 (va bene anche su telefono): faccina, barra in basso, conversazioni."""
+    """Versione per Rabbit R1 (va bene anche su telefono): faccina, barra in basso, conversazioni.
+    ?k=<chiave> (dal QR di installazione) fa l'accesso senza scrivere la password sul R1."""
+    chiave = request.args.get("k", "")
+    if chiave and config.PASSWORD_PANNELLO and secrets.compare_digest(chiave, _segreto(FILE_TOKEN_R1)):
+        session.permanent = True
+        session["autorizzato"] = True
+        extra.registra("accesso", "Rabbit R1 (chiave del QR)", request.remote_addr)
+    return _pagina_r1_protetta()
+
+
+@richiede_accesso
+def _pagina_r1_protetta():
     return send_from_directory(CARTELLA_WEB, "r1.html")
+
+
+def _indirizzo_r1():
+    return (getattr(config, "INDIRIZZO_R1", "") or getattr(config, "INDIRIZZO_TELEFONO", "")).rstrip("/")
+
+
+@app.route("/r1/installa")
+@richiede_accesso
+def pagina_installa_r1():
+    """Pagina con il QR da inquadrare con il Rabbit R1 per installare JV come 'creation'."""
+    from html import escape
+
+    base = _indirizzo_r1()
+    problemi = []
+    if not base.startswith("https://"):
+        problemi.append("Manca l'indirizzo pubblico https: metti INDIRIZZO_R1 in config.py (Tailscale Funnel, Fase 14).")
+    if not config.PASSWORD_PANNELLO:
+        problemi.append("Manca PASSWORD_PANNELLO in config.py: senza password l'accesso da internet è bloccato.")
+    qr = ""
+    if not problemi:
+        import segno
+
+        versione = int(time.time()) // 60  # cambia a ogni nuovo QR: il R1 tiene in memoria l'indirizzo
+        dati = json.dumps({
+            "title": "JV",
+            "url": f"{base}/r1?k={_segreto(FILE_TOKEN_R1)}&v={versione}",
+            "description": "JV, l'assistente di Jarvis",
+            "iconUrl": f"{base}/web/icona-192.png",
+            "themeColor": "#C96442",
+        }, ensure_ascii=False)
+        qr = segno.make(dati, error="m").png_data_uri(scale=6, border=3, dark="#000000", light="#ffffff")
+    corpo = "".join(f"<p class='ko'>{escape(p)}</p>" for p in problemi) or f"<img src='{qr}' alt='QR di installazione per Rabbit R1'>"
+    return f"""<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Installa JV</title>
+<style>body{{margin:0;padding:24px 16px;background:#262624;color:#f5f4ef;font-family:system-ui,sans-serif;text-align:center}}
+img{{width:min(80vw,360px);border-radius:12px;background:#fff}}ol{{text-align:left;max-width:460px;margin:16px auto;line-height:1.5}}
+.ko{{color:#f0a58c}}button{{padding:10px 16px;border-radius:10px;border:0;background:#c96442;color:#fff;font-size:15px}}
+small{{color:#a6a39a}}</style></head><body>
+<h1 style="font-family:Georgia,serif">Installa JV sul Rabbit R1</h1>{corpo}
+<ol><li>Sul R1 apri la fotocamera e inquadra questo QR.</li><li>Conferma l'installazione: JV compare tra le creations.</li>
+<li>Aprilo: entra da solo, senza password.</li></ol>
+<form method="post" action="/api/r1/nuova_chiave"><button>Nuova chiave (annulla i QR vecchi)</button></form>
+<p><small>Il QR contiene la chiave di accesso: non mostrarlo e non fotografarlo per altri.</small></p></body></html>"""
+
+
+@app.route("/api/r1/nuova_chiave", methods=["POST"])
+@richiede_accesso
+def api_r1_nuova_chiave():
+    """Cambia la chiave del QR: il R1 (e chiunque abbia un QR vecchio) dovrà reinstallare JV."""
+    with open(os.path.join(CARTELLA_DATI, FILE_TOKEN_R1), "w", encoding="utf-8") as f:
+        f.write(secrets.token_hex(32))
+    extra.registra("accesso", "nuova chiave per il Rabbit R1", request.remote_addr)
+    return redirect("/r1/installa")
 
 
 @app.route("/web/<nome>")

@@ -109,6 +109,9 @@ VOCE_PIPER_R1 = "it_IT-paola-medium"
 # Indirizzo da aprire sul telefono (mostrato come QR in Impostazioni), es. l'indirizzo
 # https://....ts.net di Tailscale. Vuoto = Jarvis prova a ricavare l'IP di rete del server.
 INDIRIZZO_TELEFONO = ""
+# Indirizzo PUBBLICO https per il Rabbit R1 (Tailscale Funnel, es. "https://nome-pc.tuo-nome.ts.net").
+# Vuoto = usa INDIRIZZO_TELEFONO.
+INDIRIZZO_R1 = ""
 
 # ------------------------- COMPITI DAI PROFESSORI (GUIDA, Fase 25) -------------------------
 # Leggere i compiti di Teams (Assignments): permesso EduAssignments.ReadBasic, potrebbe servire l'ok della scuola.

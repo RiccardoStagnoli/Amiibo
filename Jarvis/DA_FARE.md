@@ -82,8 +82,12 @@ Le parti segnate *(facoltativa)* si possono saltare: Jarvis funziona lo stesso, 
     - Android: menu ⋮ → Installa app;
     - iPhone: Condividi → Aggiungi alla schermata Home.
 31. [ ] Sull'app del telefono: Impostazioni → Voce → **Ascolto sempre attivo**, poi consenti il microfono.
-32. [ ] *(facoltativa)* Rabbit R1:
-    - sul server esegui `tailscale funnel --bg 8080`;
+32. [ ] *(facoltativa)* Rabbit R1 (JV):
+    - in `config.py` deve esserci `PASSWORD_PANNELLO` (passaggio 24);
+    - sul server esegui `tailscale funnel --bg 8080` e copia l'indirizzo `https://....ts.net` in `config.py` → `INDIRIZZO_R1`, poi riavvia il server;
+    - sul PC apri **http://localhost:8080/r1/installa** (o Impostazioni → *Installa JV sul Rabbit R1*): compare un QR;
+    - sul R1 apri la fotocamera, inquadra il QR e conferma: JV compare tra le creations ed entra senza password;
+    - se cambi qualcosa o perdi il R1: *Nuova chiave* sulla stessa pagina e rifai il QR;
     - sul R1 apri `https://...ts.net/r1` (faccina con gli occhi, barra in basso, menu ☰ con le vecchie conversazioni). La procedura sul R1 non è verificata.
 
 ## PARTE 8 – Scuola: Teams e ClasseViva (Fasi 12, 25, 26)
