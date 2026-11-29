@@ -126,13 +126,26 @@ setInterval(() => {
   if (irritazione > 0 && Math.random() < 0.12) { irritazione--; if (irritazione < 2 && umoreBase === 'rosso' && !occhiScelti) { umoreBase = 'normale'; umore('normale'); } }
   const r = Math.random();
   if (r < 0.015 && irritazione === 0) { balla(false); return; }
-  if (r < 0.45) occhi.style.transform = `translate(${(Math.random() * 16 - 8).toFixed(1)}%, ${(Math.random() * 10 - 5).toFixed(1)}%)`;
-  else if (r < 0.6) occhi.style.transform = '';
+  if (r < 0.45) { sguardo.x = Math.random() * 16 - 8; sguardo.y = Math.random() * 10 - 5; }
+  else if (r < 0.6) { sguardo.x = 0; sguardo.y = 0; }
   else if (r < 0.68) umore('felice', 1800, true);
   else if (r < 0.74) umore('dubbio', 1600, true);
   else if (r < 0.78) umore('ascolto', 1400, true);
   else if (r < 0.81) umore('rosso', 1200, true);
 }, 3500);
+
+// micro-movimenti: piccoli scatti dello sguardo (saccadi) intorno al punto in cui guarda,
+// come gli occhi veri e i robottini da scrivania. Si sommano al dondolio continuo del CSS.
+const sguardo = { x: 0, y: 0 };
+(function saccadi() {
+  if (!occhi.classList.contains('balla')) {
+    const j = faccia.classList.contains('umore-sonno') ? 0.6 : 2.4; // da assonnato si muove pochissimo
+    const x = sguardo.x + (Math.random() * 2 - 1) * j;
+    const y = sguardo.y + (Math.random() * 2 - 1) * j * 0.7;
+    occhi.style.transform = `translate(${x.toFixed(1)}%, ${y.toFixed(1)}%)`;
+  }
+  setTimeout(saccadi, 700 + Math.random() * 2300);
+}());
 
 function sveglia() {
   ultimaAttivita = Date.now();
