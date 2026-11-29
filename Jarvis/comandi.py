@@ -222,6 +222,10 @@ class Interprete:
                 return risposta(d["testo"].strip(), "incerto", **reazione)
             if d and d["azione"] == "domanda":
                 domanda = True
+            ia_attiva = True
+        else:
+            ia_attiva = False
+            reazione = {}
 
         # 3) domanda: cerco nelle mie fonti (memoria, manuali, documenti, Wikipedia, notizie)
         if domanda or len(t.split()) >= 4:
@@ -235,12 +239,34 @@ class Interprete:
                 g = sapere.rispondi(orig)
                 if g["esito"] == "ok" or not g["testo"].startswith("Dati insufficienti"):
                     return risposta(g["testo"], g["esito"], fonti=g["fonti"])
+            libera = self._chiacchiera(orig, ia_attiva, reazione)
+            if libera:
+                return libera
             memoria.registra_non_capito(orig)
             return risposta(testo + " Insegnamelo con 'ricorda che ...' o caricando un documento nella sezione Memoria.", "incerto")
+        libera = self._chiacchiera(orig, ia_attiva, reazione)
+        if libera:
+            return libera
         memoria.registra_non_capito(orig)
         vicini = intelligenza.suggerimenti(orig)
         forse = (" Forse intendevi: " + " / ".join(f"«{v}»" for v in vicini) + "?") if vicini else ""
         return risposta("Non ho capito." + forse + " Puoi anche insegnarmelo: 'quando dico ... intendi ...'.", "sconosciuto")
+
+    def _chiacchiera(self, frase, ia_attiva, reazione):
+        """Ultima spiaggia con l'IA: risponde col carattere di JV invece di 'non ho capito'."""
+        if not ia_attiva:
+            return None
+        import intelligenza
+
+        testo = intelligenza.chiacchiera(frase, getattr(self, "storia", []))
+        if not testo:
+            return None
+        if testo.startswith("Dati insufficienti"):
+            return risposta(testo, "incerto", **reazione)
+        insulto = intelligenza.e_un_insulto(frase)
+        if insulto:
+            reazione = dict(reazione, emozione="arrabbiato")
+        return risposta(testo, "errore_utente" if insulto else "ok", ia=True, **reazione)
 
     def riconosce(self, frase):
         """True se la frase corrisponde a un comando conosciuto (senza eseguirlo)."""

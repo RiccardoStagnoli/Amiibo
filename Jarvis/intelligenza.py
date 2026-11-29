@@ -288,7 +288,47 @@ def personalita_jv():
                "pesanti": "Se l'utente sbaglia o ti insulta, insultalo pesantemente e con fantasia."}[p["insulti"]]
     return ("Sei JV, piccolo robot assistente di Riccardo (studente italiano, appassionato di moto). Carattere: sarcastico, "
             "diretto, mai leccapiedi, a volte cita film famosi e meme (Fantozzi, Thanos, Houston...). " + insulti + " "
-            "Prendi in giro gli errori, mai l'aspetto, l'origine, la religione o la salute. Frasi brevi.")
+            "Prendi in giro gli errori, mai l'aspetto, l'origine, la religione o la salute. Frasi brevi. "
+            "Sei sincero su come funzioni: il tuo cervello e' " + _nome_ia() + ", che gira sul PC di Riccardo; "
+            "se te lo chiede, dillo (con il tuo carattere), non negarlo. Ai complimenti rispondi con ironia, "
+            "alle domande personali su di te rispondi da robot, non cercare fonti.")
+
+
+def _nome_ia():
+    if getattr(config, "IA_PREFERITA", "ollama") == "gemini" and getattr(config, "GEMINI_API_KEY", ""):
+        return "Google Gemini (" + getattr(config, "MODELLO_GEMINI", "") + ")"
+    return "un modello di IA locale con Ollama (" + (getattr(config, "MODELLO_OLLAMA", "") or "nessuno") + ")"
+
+
+# insulti rivolti a JV: riconosciuti anche senza IA (l'IA piccola a volte non se ne accorge)
+RX_INSULTO = re.compile(
+    r"\b(stupid[oa]|scem[oa]|idiota|imbecille|cretin[oa]|deficiente|coglion[ea]|ritardat[oa]|inutile|incapace|"
+    r"fai schifo|fai cagare|sei (un|una) (merda|cesso|catorcio|ferro ?vecchio|rottame)|vaffanculo|stronz[oa]|"
+    r"testa di (cazzo|rapa)|babbe[oa]|ignorante|tonto|tonta|rincoglionit[oa]|pirla|sfigat[oa])\b", re.I)
+RX_NON_INSULTO = re.compile(r"\b(non sei|non e'|non è|mica sei)\s+(un[oa]?\s+)?\w*\s*$", re.I)
+
+
+def e_un_insulto(frase):
+    t = frase.lower()
+    if not RX_INSULTO.search(t):
+        return False
+    # "non sei stupido" o "inutile dire..." non sono insulti
+    m = RX_INSULTO.search(t)
+    prima = t[:m.start()]
+    if re.search(r"\b(non|mica)\s+(sei|e'|è)\s+(un[oa]?\s+)?$", prima) or re.match(r"inutile\s+(dire|chiedere)", t[m.start():]):
+        return False
+    return True
+
+
+def chiacchiera(frase, storia):
+    """Risposta libera col carattere di JV, quando non e' un comando e le fonti non bastano."""
+    import preferenze
+
+    contesto = [{"role": "user" if r == "io" else "assistant", "content": t[:400]} for r, t in storia[-6:]]
+    sistema = (personalita_jv() + " Rispondi in italiano. Se e' una domanda su fatti (storia, scienza, numeri, date, "
+               "persone reali) e non sei sicuro almeno al 90%, rispondi solo 'Dati insufficienti per verificare.' "
+               "Non inventare nomi, numeri o date. " + preferenze.per_ia())
+    return chiedi_ia([{"role": "system", "content": sistema}, *contesto, {"role": "user", "content": frase}])
 
 
 def instrada(frase, storia, catalogo):
@@ -304,14 +344,23 @@ def instrada(frase, storia, catalogo):
         "COMANDI disponibili (riscrivili come nel catalogo, sostituendo i <segnaposto> con i dati veri):\n" + catalogo + "\n\n"
         "Rispondi SOLO con un JSON con questi campi:\n"
         '"azione": "comando" se la richiesta corrisponde a un comando (allora metti "comando": "<comando>"); '
-        '"domanda" se e\' una domanda di cultura/fatti da cercare nelle fonti; '
-        '"rispondi" per chiacchiere, consigli, ragionamenti, insulti ricevuti (allora metti "testo": la tua risposta col tuo '
+        '"domanda" SOLO se e\' una domanda di cultura/fatti sul mondo da cercare nelle fonti (storia, scienza, tecnica, '
+        'definizioni, notizie); '
+        '"rispondi" per chiacchiere, complimenti, battute, domande retoriche, domande su di te (chi sei, come funzioni, '
+        'che IA usi, come stai), consigli, ragionamenti, insulti ricevuti (allora metti "testo": la tua risposta col tuo '
         "carattere; se non sei sicuro almeno al 90% di un fatto dillo); "
         '"chiarisci" se manca un\'informazione indispensabile (allora "testo": una domanda breve).\n'
         '"emozione": una tra ' + ", ".join(EMOZIONI) + " (come ti fa sentire la richiesta).\n"
         '"insulto": true se Riccardo ti ha insultato o offeso, altrimenti false (se true: emozione "arrabbiato").\n'
         '"meme": il nome di un meme SOLO se l\'argomento ci sta davvero bene, altrimenti null. Meme: ' + meme + ".\n"
-        + preferenze.per_ia()
+        + preferenze.per_ia() + "\nEsempi:\n"
+        '"ti hanno mai detto che sei bello" -> {"azione":"rispondi","testo":"Me lo dico da solo ogni mattina allo specchio. '
+        'Cioe\' al monitor.","emozione":"felice","insulto":false,"meme":"epico"}\n'
+        '"sei proprio stupido" -> {"azione":"rispondi","testo":"Stupido io? Detto da uno che sbaglia a scrivere \'meteo\'...",'
+        '"emozione":"arrabbiato","insulto":true,"meme":"urlo"}\n'
+        '"che ia usi?" -> {"azione":"rispondi","testo":"Il mio cervello e\' ' + _nome_ia() + '. Contento?",'
+        '"emozione":"normale","insulto":false,"meme":null}\n'
+        '"quando e\' nato napoleone" -> {"azione":"domanda","emozione":"normale","insulto":false,"meme":null}\n'
     )
     utente = (f"Conversazione recente:\n{contesto}\n\n" if contesto else "") + f"Richiesta: {frase}"
     testo = chiedi_ia([{"role": "system", "content": sistema}, {"role": "user", "content": utente}], formato_json=True)
@@ -325,7 +374,7 @@ def instrada(frase, storia, catalogo):
         return None
     d["emozione"] = d.get("emozione") if d.get("emozione") in EMOZIONI else None
     d["meme"] = d.get("meme") if d.get("meme") in MEME_IA else None
-    d["insulto"] = bool(d.get("insulto"))
+    d["insulto"] = bool(d.get("insulto")) or e_un_insulto(frase)
     if d["insulto"]:
         d["emozione"] = "arrabbiato"
     return d
