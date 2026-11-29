@@ -726,6 +726,9 @@ let impWa = { escluse: [], risposta_automatica: 'scelte', chat_risposta_auto: []
 
 async function statoWa() {
   const p = $('#stato-wa');
+  p.style.cursor = 'pointer';
+  p.title = 'Collegamento WhatsApp';
+  p.onclick = () => { mostraSezione('impostazioni'); setTimeout(() => $('#qr-zona').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); };
   try {
     const s = await api('/api/wa/stato');
     p.textContent = s.pronto ? 'WhatsApp on' : (s.qr ? 'WhatsApp QR' : 'WhatsApp...');
@@ -1767,15 +1770,35 @@ async function caricaTelefono() {
 // =========================================================================
 // IMPOSTAZIONI
 // =========================================================================
+function mostraQrWa(s) {
+  const zona = $('#qr-zona');
+  const pagina = el('a', { href: '/whatsapp-qr', target: '_blank' }, 'Apri il QR a tutto schermo');
+  if (!s) zona.replaceChildren('Servizio WhatsApp spento. Avvialo con avvia_server_jarvis.bat e guarda la finestra "JARVIS - WhatsApp". ', pagina);
+  else if (s.pronto) zona.replaceChildren('WhatsApp collegato.');
+  else if (s.qr) {
+    zona.replaceChildren(el('p', {}, 'Sul telefono: WhatsApp → ⋮ → Dispositivi collegati → Collega un dispositivo, poi inquadra (si rinnova da solo):'),
+      el('img', { class: 'qr', src: s.qr, alt: 'Codice QR di collegamento WhatsApp' }), el('p', {}, pagina));
+  } else if (s.errore) zona.replaceChildren(el('p', { class: 'errore' }, 'Errore di WhatsApp: ' + s.errore));
+  else zona.replaceChildren('Avvio di WhatsApp in corso (fino a 1-2 minuti)... il QR comparirà qui da solo.');
+}
+
+// il QR di WhatsApp cambia ogni ~20 secondi: finche' la sezione Impostazioni e' aperta lo aggiorna
+let timerQr = null;
+function avviaAggiornaQr() {
+  clearInterval(timerQr);
+  timerQr = setInterval(async () => {
+    if (!$('#impostazioni').classList.contains('visibile')) { clearInterval(timerQr); return; }
+    const s = await statoWa();
+    mostraQrWa(s);
+    if (s && s.pronto) clearInterval(timerQr);
+  }, 4000);
+}
+
 async function caricaImpostazioni() {
   const s = await statoWa();
   const zona = $('#qr-zona');
-  if (!s) zona.replaceChildren('Servizio WhatsApp spento. Avvialo con avvia_server_jarvis.bat.');
-  else if (s.pronto) zona.replaceChildren('WhatsApp collegato.');
-  else if (s.qr) {
-    zona.replaceChildren(el('p', {}, 'Sul telefono: WhatsApp → Dispositivi collegati → Collega un dispositivo, poi inquadra:'),
-      el('img', { class: 'qr', src: s.qr, alt: 'Codice QR di collegamento WhatsApp' }));
-  } else zona.replaceChildren('Avvio di WhatsApp in corso... riapri questa sezione tra qualche secondo.');
+  mostraQrWa(s);
+  avviaAggiornaQr();
 
   if (!s || !s.pronto) return;
   try {

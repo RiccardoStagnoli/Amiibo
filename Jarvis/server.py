@@ -143,6 +143,31 @@ def _indirizzo_r1():
     return (getattr(config, "INDIRIZZO_R1", "") or getattr(config, "INDIRIZZO_TELEFONO", "")).rstrip("/")
 
 
+@app.route("/whatsapp-qr")
+@richiede_accesso
+def pagina_qr_whatsapp():
+    """QR di WhatsApp a tutto schermo, si aggiorna da solo (il QR di WhatsApp cambia ogni ~20 secondi)."""
+    return """<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>QR WhatsApp</title>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+gap:14px;background:#03080f;color:#e6f6ff;font-family:system-ui,sans-serif;text-align:center;padding:16px;box-sizing:border-box}
+img{width:min(86vw,420px);background:#fff;border-radius:14px;padding:8px}#stato{font-size:18px;max-width:560px}
+.ok{color:#3dff6e}.ko{color:#ff8a7a}ol{text-align:left;max-width:520px;line-height:1.5}</style></head><body>
+<h1>Collega WhatsApp a Jarvis</h1><div id="qr"></div><p id="stato">Controllo il servizio WhatsApp...</p>
+<ol><li>Sul telefono apri WhatsApp.</li><li>Tocca i tre puntini in alto a destra, poi <b>Dispositivi collegati</b>.</li>
+<li>Tocca <b>Collega un dispositivo</b> e inquadra il QR qui sopra.</li></ol>
+<script>
+async function aggiorna(){const st=document.getElementById('stato'),q=document.getElementById('qr');
+try{const r=await fetch('/api/wa/stato');if(r.status===401){location.href='/accesso';return}
+const s=await r.json();if(!r.ok)throw new Error(s.errore||r.status);
+if(s.pronto){q.innerHTML='';st.className='ok';st.textContent='WhatsApp collegato. Puoi chiudere questa pagina.';return}
+if(s.qr){q.innerHTML='<img alt="QR WhatsApp" src="'+s.qr+'">';st.className='';st.textContent='Inquadra il QR. Si rinnova da solo.'}
+else{q.innerHTML='';st.className=s.errore?'ko':'';st.textContent=s.errore?('Errore: '+s.errore):'Avvio di WhatsApp in corso (fino a 1-2 minuti)...'}}
+catch(e){q.innerHTML='';st.className='ko';st.textContent='Servizio WhatsApp spento. Avvia avvia_server_jarvis.bat e guarda la finestra "JARVIS - WhatsApp".'}}
+aggiorna();setInterval(aggiorna,4000);
+</script></body></html>"""
+
+
 @app.route("/r1/installa")
 @richiede_accesso
 def pagina_installa_r1():

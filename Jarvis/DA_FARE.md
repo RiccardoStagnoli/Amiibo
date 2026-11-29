@@ -51,7 +51,11 @@ Le parti segnate *(facoltativa)* si possono saltare: Jarvis funziona lo stesso, 
 
 15. [ ] Doppio clic su **`C:\Jarvis\avvia_server_jarvis.bat`**. Si aprono 4 finestre ridotte a icona: **WhatsApp, Pannello, Ascolto, Alexa**. Non chiuderle.
     - Al primo avvio vengono scaricati il modello vocale (50 MB) e la voce di Jarvis (28 MB).
-16. [ ] Apri **http://localhost:8080** → **Impostazioni** → inquadra il **QR** con WhatsApp sul telefono (Dispositivi collegati → Collega un dispositivo) (Fase 8).
+16. [ ] Collega WhatsApp: il QR compare in **3 posti** (aspetta fino a 1-2 minuti dopo l'avvio):
+    - si apre **da solo come immagine** (`C:\Jarvis\dati\whatsapp_qr.png`);
+    - **http://localhost:8080/whatsapp-qr** (a tutto schermo, si aggiorna da solo), oppure pannello → clic sulla pillola rossa **WhatsApp** in alto;
+    - nella finestra nera **"JARVIS - WhatsApp"**.
+    Sul telefono: WhatsApp → **⋮** → **Dispositivi collegati** → **Collega un dispositivo** → inquadra. Se invece del QR vedi un errore, la pagina /whatsapp-qr dice la causa (browser mancante, servizio già aperto, niente internet) (Fase 8).
 17. [ ] Impostazioni → Voce → **Prova voce**. Se non senti niente, controlla le casse e il motore "Voce di Jarvis".
 18. [ ] Windows → Privacy e sicurezza → **Microfono**: consenti l'accesso alle app desktop.
 19. [ ] Prova l'attivazione: di' **"Jarvis attivazione"**, aspetta il **"Sì?"**, poi "che ore sono" (Fase 31).

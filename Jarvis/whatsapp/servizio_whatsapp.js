@@ -121,15 +121,30 @@ const client = new Client({
 client.on('loading_screen', (perc) => log(`Caricamento WhatsApp: ${perc}%`));
 client.on('authenticated', () => log('Accesso riuscito, sincronizzazione in corso...'));
 
-client.on('qr', (qr) => {
+// Il QR viene mostrato in 3 posti: in questa finestra, nel pannello (Impostazioni o
+// http://localhost:8080/whatsapp-qr) e come immagine dati/whatsapp_qr.png (aperta da sola su Windows).
+const FILE_QR = path.join(CARTELLA_DATI, 'whatsapp_qr.png');
+let erroreAvvio = '';
+let qrAperto = false;
+client.on('qr', async (qr) => {
   qrAttuale = qr;
   pronto = false;
-  console.log('\nInquadra il QR (anche dal pannello di Jarvis, sezione Impostazioni):');
+  erroreAvvio = '';
+  console.log('\nInquadra il QR (anche dal pannello di Jarvis: Impostazioni, oppure http://localhost:8080/whatsapp-qr):');
   console.log('WhatsApp > Impostazioni > Dispositivi collegati > Collega un dispositivo\n');
   qrcodeTerminal.generate(qr, { small: true });
+  try {
+    await QRCode.toFile(FILE_QR, qr, { width: 420, margin: 3 });
+    console.log('Il QR e\' anche qui come immagine: ' + FILE_QR + ' (si aggiorna da solo ogni ~20 secondi)');
+    if (process.platform === 'win32' && !qrAperto) { // la prima volta lo apre a schermo
+      qrAperto = true;
+      require('child_process').exec(`start "" "${FILE_QR}"`);
+    }
+  } catch (e) { log('QR come immagine non salvato: ' + e.message); }
 });
 client.on('ready', () => {
   qrAttuale = null;
+  try { fs.unlinkSync(FILE_QR); } catch { /* gia' tolto */ }
   pronto = true;
   log('WhatsApp collegato. Servizio ATTIVO: lascia aperta questa finestra.');
 });
@@ -342,7 +357,8 @@ async function serializzaMessaggio(m) {
 const rotte = {
   'GET /stato': async () => ({
     pronto,
-    qr: qrAttuale ? await QRCode.toDataURL(qrAttuale) : null,
+    qr: qrAttuale ? await QRCode.toDataURL(qrAttuale, { width: 360, margin: 2 }) : null,
+    errore: erroreAvvio || null,
   }),
 
   'GET /impostazioni': async () => impostazioni,
@@ -445,16 +461,27 @@ http
       rispondi(res, 400, { errore: String(e.message || e) });
     }
   })
+  .on('error', (e) => {
+    if (e.code === 'EADDRINUSE') {
+      log(`Il servizio WhatsApp e' gia' aperto in un'altra finestra (porta ${PORTA} occupata).`);
+      log('Usa quella, oppure chiudi TUTTE le finestre JARVIS e riavvia avvia_server_jarvis.bat.');
+    } else log('Errore del servizio: ' + e.message);
+    setTimeout(() => process.exit(1), 15000);
+  })
   .listen(PORTA, '127.0.0.1', () => log(`API WhatsApp su http://127.0.0.1:${PORTA}`));
 
 log('Avvio del servizio WhatsApp (fino a 1-2 minuti la prima volta)...');
 client.initialize().catch((e) => {
   log('ERRORE all\'avvio di WhatsApp: ' + (e && e.message ? e.message : e));
   const m = String(e && e.message);
+  erroreAvvio = m;
   if (/Could not find|executable|Failed to launch|ENOENT/i.test(m)) {
-    log('Causa probabile: browser mancante. Rilancia installa_whatsapp.bat (serve spazio su disco) oppure installa Google Chrome.');
+    erroreAvvio = 'Browser mancante: rilancia installa_whatsapp.bat (serve spazio su disco) oppure installa Google Chrome.';
   } else if (/lock|already running|in use/i.test(m)) {
-    log('Causa probabile: un altro servizio WhatsApp e\' gia\' aperto. Chiudi tutte le finestre JARVIS e riavvia.');
+    erroreAvvio = 'Un altro servizio WhatsApp e\' gia\' aperto: chiudi tutte le finestre JARVIS e riavvia.';
+  } else if (/ERR_INTERNET|ERR_NAME|ERR_CONNECTION|ERR_TUNNEL|net::/i.test(m)) {
+    erroreAvvio = 'Non raggiungo web.whatsapp.com: controlla la connessione a internet.';
   }
-  setTimeout(() => process.exit(1), 2000); // il file .bat lo riavvia
+  log('Causa probabile: ' + erroreAvvio);
+  setTimeout(() => process.exit(1), 8000); // lascia il tempo al pannello di mostrarlo; il .bat lo riavvia
 });
