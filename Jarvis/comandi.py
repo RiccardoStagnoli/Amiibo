@@ -55,7 +55,7 @@ AIUTO = (
 )
 
 
-PAROLE_DOMANDA = r"^(come|cosa|che|quale|qual|quali|quanto|quanti|quanta|quante|chi|dove|quando|perche|spiegami|dimmi|in che|di che|a che)\b"
+PAROLE_DOMANDA = r"^(come|cosa|che|quale|qual|quali|quanto|quanti|quanta|quante|chi|dove|quando|perche|perché|spiegami|dimmi|in che|di che|a che|parlami|raccontami|descrivi|definisci|cos)\b"
 
 
 class Interprete:
@@ -167,8 +167,18 @@ class Interprete:
                 except Exception as e:  # errore del sistema, NON dell'utente: niente insulti
                     return risposta(f"Errore del sistema: {e}", "errore")
 
+        import intelligenza
+
+        # Errori di battitura e sinonimi: se una versione corretta e' un comando, eseguo quella
+        if _profondita == 0:
+            for alternativa in intelligenza.riformulazioni(orig):
+                if alternativa.strip() == "/gioco":
+                    return risposta("Per giocare scrivi /gioco: si apre la sezione giochi.", "ok")
+                if self.riconosce(alternativa):
+                    return dict(self.esegui(alternativa, 1), capito=alternativa)
+
         # Messaggi WhatsApp scritti in qualunque modo ("manda messaggio a marco ciao", "scrivi ciao a marco"...)
-        intuito = self.wa_intuito(orig)
+        intuito = self.wa_intuito(orig) or (self.wa_intuito(intelligenza.correggi(orig)) if _profondita == 0 else None)
         if intuito:
             return intuito
 
@@ -179,11 +189,10 @@ class Interprete:
                 r"\?|calcola|determina|trova|quanto|quale|=\s*\?", orig.lower()):
             return self.esercizio(orig)
 
-        import intelligenza
-
         # 1) frase detta "a modo mio": la riconduco al comando piu' simile (senza IA)
         if _profondita == 0:
-            comando_simile, punti = intelligenza.intento_locale(orig)
+            comando_simile, punti = max(intelligenza.intento_locale(orig), intelligenza.intento_locale(intelligenza.correggi(orig)),
+                                        key=lambda x: x[1])
             if comando_simile and punti >= 0.72:
                 if comando_simile == "meteo":
                     m_luogo = re.search(r"\b(?:a|ad|in)\s+([^?]{2,40}?)\s*\??$", orig)

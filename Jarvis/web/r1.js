@@ -674,7 +674,8 @@ $('#btn-svuota-coda').addEventListener('click', () => { coda.length = 0; aggiorn
 async function invia(testo, aVoce, foto = null) {
   testo = (testo || '').trim();
   if (!testo) return;
-  if (/^\/?(gioco|giochi|giochiamo|gioca|giocare|minigiochi)$/i.test(testo)) { // /gioco: sezione giochi
+  if (/^\/?(gioco|giochi|giochiamo|gioca|giocare|minigiochi)$/i.test(testo) ||
+      /^(fai|fammi|facciamo|giochiamo|voglio giocare|vuoi giocare|gioca|giochiamo a)\b.*\b(scacchi|tris|forza ?4|memory|2048|campo minato|impiccato|sasso carta forbici|una partita|a qualcosa)\b/i.test(testo)) { // sezione giochi
     campo.value = ''; aggiornaBarra(); chiudiChiamata(); apriGiochi(); return;
   }
   if (lavorando) { coda.push({ testo, aVoce, foto }); campo.value = ''; aggiornaBarra(); aggiornaCoda(); suono('ascolto'); return; }

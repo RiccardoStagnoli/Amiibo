@@ -82,9 +82,48 @@ def _parole(testo, con_sinonimi=False):
     return risultato
 
 
+CARTELLA_TESTI_MANUALI = os.path.join(CARTELLA, "dati", "manuali_testo")  # PDF/Word dei manuali gia' convertiti
+
+
+def _converti_manuali():
+    """I PDF, Word (.docx) e .md messi in 'manuali' vengono convertiti in testo una volta sola
+    (e di nuovo solo se il file cambia). Restituisce i percorsi dei testi pronti."""
+    import memoria
+
+    os.makedirs(CARTELLA_TESTI_MANUALI, exist_ok=True)
+    pronti = []
+    for p in sorted(glob.glob(os.path.join(CARTELLA_MANUALI, "*"))):
+        est = os.path.splitext(p)[1].lower()
+        if est not in (".pdf", ".docx", ".md") or os.path.basename(p).startswith("_"):
+            continue
+        uscita = os.path.join(CARTELLA_TESTI_MANUALI, os.path.splitext(os.path.basename(p))[0] + ".txt")
+        if not os.path.exists(uscita) or os.path.getmtime(uscita) < os.path.getmtime(p):
+            try:
+                testo = memoria._testo_pdf(p) if est == ".pdf" else memoria._testo_docx(p) if est == ".docx" else \
+                    open(p, encoding="utf-8", errors="replace").read()
+            except Exception as e:  # PDF rovinato o protetto: lo salto e lo segnalo
+                print(f"Manuale non leggibile: {os.path.basename(p)} ({e})")
+                continue
+            if len(testo.strip()) < 50:
+                print(f"Manuale senza testo leggibile (solo immagini?): {os.path.basename(p)}")
+                continue
+            with open(uscita, "w", encoding="utf-8") as f:
+                f.write(testo)
+        pronti.append(uscita)
+    return pronti
+
+
+def firma_cartella_manuali():
+    """Cambia quando aggiungi, togli o modifichi un file nella cartella manuali."""
+    try:
+        return tuple(sorted((n, os.path.getmtime(os.path.join(CARTELLA_MANUALI, n))) for n in os.listdir(CARTELLA_MANUALI)))
+    except OSError:
+        return ()
+
+
 def _carica_brani(lunghezza_massima=1100):
     brani = []
-    percorsi = sorted(glob.glob(os.path.join(CARTELLA_MANUALI, "*.txt")))
+    percorsi = sorted(glob.glob(os.path.join(CARTELLA_MANUALI, "*.txt"))) + _converti_manuali()
     percorsi += sorted(glob.glob(os.path.join(CARTELLA_DOCUMENTI, "*.txt")))
     for percorso in percorsi:
         nome_manuale = os.path.splitext(os.path.basename(percorso))[0]
@@ -159,6 +198,8 @@ class EspertoMeccanica:
         """Rilegge manuali, documenti e fatti: da chiamare dopo ogni cosa nuova imparata."""
         import memoria
 
+        self._firma = firma_cartella_manuali()
+        self._controllata = __import__("time").time()
         brani = _carica_brani()
         for f in memoria.fatti():
             brani.append({"manuale": NOME_MEMORIA, "sezione": "Fatto insegnato", "testo": f["testo"], "id": f["id"]})
@@ -178,12 +219,23 @@ class EspertoMeccanica:
             t: math.log(1 + (n - df + 0.5) / (df + 0.5)) for t, df in frequenze.items()
         }
 
+    def _aggiorna_se_serve(self):
+        """Ogni 30 s controlla la cartella manuali: se hai aggiunto un PDF lo impara da solo."""
+        import time
+
+        if time.time() - getattr(self, "_controllata", 0) < 30:
+            return
+        self._controllata = time.time()
+        if firma_cartella_manuali() != getattr(self, "_firma", None):
+            self.ricarica()
+
     def manuali_caricati(self):
         return sorted({b["manuale"] for b in self.brani})
 
     def cerca(self, domanda, quanti=4, solo=None):
         """Ricerca BM25: restituisce i brani piu' pertinenti con il loro punteggio.
         solo: nome di una fonte (es. "memoria") per cercare solo li'."""
+        self._aggiorna_se_serve()
         termini = set(_parole(domanda, con_sinonimi=True))
         k1, b = 1.5, 0.75
         punteggi = []

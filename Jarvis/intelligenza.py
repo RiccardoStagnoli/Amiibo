@@ -108,6 +108,111 @@ def suggerimenti(frase, quanti=3):
     return [c for c, s in sorted(punti.items(), key=lambda x: -x[1])[:quanti] if s > 0.4]
 
 
+# ----------------------------- errori di battitura -----------------------------
+PAROLE_COMANDI = set("""
+apri avvia chiudi cerca cercami trova scarica installa leggi leggimi scrivi manda invia inoltra rispondi ricordami ricorda
+promemoria annota note nota agenda calendario verifiche verifica compiti esercizio esercizi risolvi calcola converti deriva integra
+meteo tempo pioggia piove sole neve freddo caldo temperatura previsioni ombrello posta email mail gmail messaggi messaggio whatsapp
+teams professori prof classeviva spotify musica canzone canzoni playlist metti pausa prossima precedente volume alexa luce luci
+accendi spegni riavvia blocca chrome youtube google steam gioco giochi scacchi github repository drive spazio pulisci svuota
+cestino spam riepilogo rapporto aiuto memoria dimentica impara immagine foto fotografia disegno file documento word excel pdf
+salva ultima risposta crea genera domani oggi stasera dopodomani settimana minuti ore orario giorno data quanto quanti quale
+chi come cosa dove quando perche dimmi spiegami parlami raccontami ascolta ferma stop continua nuova scheda schede pagina
+indietro avanti ricarica scorri clicca digita premi invio screenshot msi computer accendi disturbare novita offerte segui guida
+passo materiali barzelletta ridere balla occhi meme numeri tabellina conta
+""".split())
+for _esempi in INTENTI.values():
+    for _e in _esempi:
+        PAROLE_COMANDI.update(w for w in _norm(_e).replace("'", " ").split() if len(w) > 2)
+
+
+# parole italiane comuni da NON "correggere" anche se somigliano a un comando
+PROTETTE = set("""
+stai sai sono sei siamo hanno fanno vanno farmi farti farlo farla dirmi dirti darmi latte lette letto lento lenta
+dimenticare dimenticato giochiamo giocare giocato chiamare chiamo chiama nonno nonna mamma papa amico amica
+mangiare mangio bere bevo dormire dormo uscire esco studiare studio lavoro scuola casa ciao grazie prego bene male
+come stai tutto tutti tutte niente nulla sempre mai anche ancora poi dopo prima adesso subito presto tardi molto poco
+messa mese mesi mano mani nota notte note conto conta conti caso casi testa tesi vista vita voto voti prova prove
+""".split())
+
+
+def correggi(frase):
+    """Corregge le parole sbagliate confrontandole con quelle dei comandi ("lggimi la psota" -> "leggimi la posta").
+    Tocca solo le parole che somigliano molto a una parola di comando: i nomi e il resto restano com'erano."""
+    def sistema(m):
+        w = m.group(0)
+        b = _norm(w)
+        if len(b) < 3 or b in PAROLE_COMANDI or b in PROTETTE or not b.isalpha():
+            return w
+        simili = difflib.get_close_matches(b, PAROLE_COMANDI, n=1, cutoff=0.8 if len(b) >= 4 else 0.85)
+        return simili[0] if simili else w
+    # si corregge solo la parte "comando": dopo ':', 'chiamato', 'con scritto', 'che'... ci sono nomi e testi tuoi
+    m = re.search(r":|\s(chiamat[oa]|di nome|con scritto|che dice|con il testo|dicendo|che)\s|[«\"“]", frase, re.I)
+    testa, coda = (frase[:m.start()], frase[m.start():]) if m else (frase, "")
+    return re.sub(r"[A-Za-zÀ-ÿ']+", sistema, testa) + coda
+
+
+# frasi dette in un altro modo -> comando di Jarvis
+RISCRITTURE = [
+    (r"^(suona|suonami|fai partire|riproduci|ascoltiamo|mettimi|metti su|fammi sentire|voglio sentire|voglio ascoltare|play)\s+(?P<x>.+?)(\s+su spotify)?$", "metti {x} su spotify"),
+    (r"^(googla|googlami|cercami|trovami|cerca in internet|cerca online|cerca sul web|cerca in rete|cerca su internet)\s+(?P<x>.+)$", "cerca su google {x}"),
+    (r"^(lancia|esegui|avviami|aprimi|apri il programma|apri l'app|apri l'applicazione)\s+(?P<x>.+)$", "apri {x}"),
+    (r"^(segna|segnati|prendi nota( di| che)?|scriviti|annotati|appunta|appuntati|metti nelle note)\s+(?P<x>.+)$", "annota {x}"),
+    (r"^(non (farmi|lasciarmi) dimenticare di|avvisami di|ricordami di|ricordati di dirmi di)\s+(?P<x>.+?)\s+(?P<q>(tra|fra|alle|domani)\b.+)$", "ricordami {q} di {x}"),
+    (r"^(non (farmi|lasciarmi) dimenticare|avvisami|ricordami)\s+(?P<q>(tra|fra|alle|domani)\b.+?)\s+(che devo|di|che)\s+(?P<x>.+)$", "ricordami {q} di {x}"),
+    (r"^(quanto|quant'e|quanto e|quanto viene|calcolami|fammi il conto di|risultato di|fai)\s+(?P<x>[\d\s+\-*/x×÷^().,]+(\s*(per|diviso|piu|più|meno)\s*[\d.,]+)*)\??$", "quanto fa {x}"),
+    (r"^(parlami di|raccontami di|spiegami|dimmi qualcosa su|cos'e|cos'è|cosa e|che cos'e|che cos'è|chi e|chi è|chi era)\s+(?P<x>.+?)\??$", "cosa è {x}?"),
+    (r"^(fai|fammi|giochiamo a|voglio giocare a)\s+(una partita a |un gioco|una partita)?\s*(scacchi|tris|forza 4|memory|2048|campo minato|impiccato)$", "/gioco"),
+]
+
+
+def riscrivi(frase):
+    """Sinonimi -> comando ("suona Vasco" -> "metti Vasco su spotify"). None se nessuna riscrittura."""
+    base = _norm(frase).replace("’", "'")
+    for schema, modello in RISCRITTURE:
+        m = re.match(schema, base, re.I)
+        if m:
+            return modello.format(**{k: (v or "").strip() for k, v in m.groupdict().items()})
+    return None
+
+
+RX_GIRO = re.compile(
+    r"^((ehi|ok|allora|senti|scusa|ciao|jv|jarvis)[,\s]+)*(mi )?(puoi|potresti|riesci a|sapresti|sai|vorrei|voglio|ti chiedo di|"
+    r"mi dici|mi sai dire|sai dirmi|puoi dirmi|potresti dirmi|mi diresti|vorrei sapere|voglio sapere|mi fai sapere|fammi sapere|"
+    r"per favore|perfavore|per piacere)\s+(dirmi\s+|sapere\s+)?", re.I)
+
+
+def senza_giri(frase):
+    """'mi dici che ore sono?' -> 'che ore sono'; 'puoi aprire chrome' -> 'aprire chrome' -> 'apri chrome'."""
+    f = RX_GIRO.sub("", frase.strip()).strip(" ?!.")
+    f = re.sub(r"\s*(per favore|perfavore|grazie)\s*$", "", f, flags=re.I)
+    # infinito -> imperativo per i verbi dei comandi ("aprire" -> "apri", "leggere" -> "leggi"...)
+    f = re.sub(r"^(apr|cerc|mand|scriv|legg|mett|cre|controll|accend|speng|chiud|ricord|annot|scaric|risolv|calcol|convert|invi)"
+               r"(ire|are|ere)\b", lambda m: {"cre": "crea", "legg": "leggi", "scriv": "scrivi", "mett": "metti", "accend": "accendi",
+                                              "speng": "spegni", "chiud": "chiudi", "risolv": "risolvi", "apr": "apri"}.get(
+                                                  m.group(1), m.group(1) + "a"), f, flags=re.I)
+    return f
+
+
+def riformulazioni(frase):
+    """Le versioni da provare, in ordine: senza giri di parole, sinonimi, frase corretta, sinonimi sulla corretta."""
+    out = []
+    g = senza_giri(frase)
+    if _norm(g) != _norm(frase) and g:
+        out.append(g)
+        frase = g
+    r = riscrivi(frase)
+    if r:
+        out.append(r)
+    c = correggi(frase)
+    if _norm(c) != _norm(frase):
+        out.append(c)
+        rc = riscrivi(c)
+        if rc:
+            out.append(rc)
+    return out
+
+
 # -------------------------------- IA --------------------------------
 def _ollama(messaggi, formato_json=False, timeout=90):
     modello = getattr(config, "MODELLO_OLLAMA", "")
