@@ -144,3 +144,50 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
   #testo { font-size: 13px; }
   #didascalia { -webkit-line-clamp: 2; max-height: 2.9em; }
 }
+
+/* ------------------------------ meme ------------------------------ */
+#meme { width: min(92%, calc(var(--u) * 78), 420px); aspect-ratio: 200 / 140; animation: compare .25s ease-out; }
+#meme[hidden] { display: none; }
+#meme svg { width: 100%; height: 100%; overflow: visible; }
+@keyframes compare { from { transform: scale(.6); opacity: 0; } }
+.m-fiamme path { transform-box: fill-box; transform-origin: 50% 100%; animation: fiamma .35s ease-in-out infinite alternate; }
+.m-fiamme path:nth-child(2n) { animation-duration: .5s; }
+@keyframes fiamma { to { transform: scaleY(1.18) skewX(4deg); } }
+.m-trema { animation: trema .12s linear infinite; }
+@keyframes trema { 25% { transform: translate(.6px, -.4px); } 75% { transform: translate(-.6px, .4px); } }
+.m-lacrima { animation: lacrima 1.2s ease-in infinite; }
+.m-ritardo { animation-delay: .6s; }
+@keyframes lacrima { from { transform: translateY(-6px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(18px); opacity: 0; } }
+.m-salta { animation: salta .22s ease-in-out infinite alternate; }
+@keyframes salta { to { transform: translateY(-5px); } }
+.m-arcobaleno { animation: compare .5s ease-out; }
+.m-scuoti { animation: scuoti .18s linear infinite; }
+@keyframes scuoti { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+.m-inclina { transform-box: view-box; transform-origin: 50% 50%; animation: inclina 1.6s ease-in-out infinite alternate; }
+@keyframes inclina { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+.m-dondola { animation: dondola .9s ease-in-out infinite alternate; }
+@keyframes dondola { to { transform: translateY(-6px); } }
+.m-fumetto { animation: compare .4s .3s ease-out both; }
+
+.occhi[hidden] { display: none; }
+.m-lampeggia { animation: lampeggia .36s steps(2) infinite; }
+@keyframes lampeggia { 50% { opacity: .55; } }
+.m-zoom { transform-box: fill-box; transform-origin: 50% 50%; animation: zoom .5s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes zoom { from { transform: scale(.4); } }
+.m-boom { transform-box: view-box; transform-origin: 50% 50%; animation: boom .9s ease-out; }
+@keyframes boom { 0% { transform: scale(1.35); } 15% { transform: scale(.95); } 100% { transform: scale(1); } }
+.m-huh { transform-box: fill-box; transform-origin: 50% 0; animation: huh .7s ease-out; }
+@keyframes huh { from { transform: scaleY(.2); } }
+.m-no { animation: dondola .25s ease-in-out infinite alternate; }
+.m-noot { transform-box: fill-box; transform-origin: 50% 0; animation: noot .32s ease-in-out 2; }
+@keyframes noot { 50% { transform: scale(1.25, 1.4); } }
+.m-scansione { animation: scansione 1s linear infinite; }
+@keyframes scansione { from { transform: translateY(0); } to { transform: translateY(52px); } }
+.m-cade { transform-box: view-box; transform-origin: 50% 100%; animation: cade .6s ease-in both; }
+@keyframes cade { from { transform: rotate(0); } to { transform: rotate(-14deg) translateY(6px); } }
+.m-occhiata { animation: occhiata 1.4s ease-in-out infinite alternate; }
+@keyframes occhiata { from { transform: translateX(-4px); } }
+.m-balla { transform-box: view-box; transform-origin: 50% 80%; animation: balla .3s ease-in-out infinite alternate; }
+.m-esplodi { transform-box: fill-box; transform-origin: 50% 50%; animation: esplodi .5s ease-out, pulsa .3s .5s ease-in-out infinite alternate; }
+@keyframes esplodi { from { transform: scale(0); } }
+@keyframes pulsa { to { transform: scale(1.06); } }

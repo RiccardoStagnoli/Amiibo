@@ -302,6 +302,30 @@ Regola del 90%: se il nome del programma o del gioco non corrisponde almeno al 9
    - **menu ☰ in alto a sinistra**: vecchie conversazioni (salvate sul server in `dati/conversazioni.json`, massimo 200), apri, continua o elimina;
    - **carattere da robottino**: voce acuta e digitale (`VOCE_R1 = "robottino"` in `config.py`; `"jarvis"` per la voce normale), bip diversi per felice/arrabbiato/ascolto/sonno; **toccalo sulla faccia** per una carezza (se esageri si arrabbia e resta offeso qualche secondo); `balla` fa un balletto (ogni tanto lo fa da solo); dopo 3 minuti sbadiglia e va in pausa, un tocco lo sveglia; `occhi azzurri` per il colore da robottino;
    - **insulti composti**: quando sbagli, l'insulto viene costruito in base a cosa hai sbagliato (comando vuoto, incompleto, orario sbagliato, nome inesistente, password...), a cosa hai scritto (lo cita), al suo stato d'animo (se dormiva, se era già nervoso) e a quanti errori hai fatto negli ultimi 30 minuti: più sbagli, più diventa cattivo e dagli occhi rossi passa a restare rosso finché non si calma. Non ripete gli stessi pezzi di seguito. Con `INSULTI_CON_IA = True` li inventa anche l'IA locale (Ollama), ma è più lento. Prende in giro l'errore, mai chi sei;
+   - **meme**: nei momenti adatti (non a ogni risposta) la faccia diventa un meme disegnato in stile JV, con il suo suono e, dove c'è, il suo "verso" detto a voce. Le immagini e gli audio originali non sono usati: disegni e suoni sono rifatti da zero. Quando li usa:
+
+     | Meme | Quando |
+     |---|---|
+     | Questo va bene (cane tra le fiamme) | più errori del sistema di fila, server non raggiungibile |
+     | Oof | un servizio è spento/offline (es. Msi) |
+     | Criceto triste (occhioni + violino) | lo insulti tu ("sei stupido", "fai schifo"...) |
+     | Risata con i dentoni, faccia schifata, gatto che urla, occhiata di lato | sbagli più volte di fila (più sbagli, più forte) |
+     | Ci risiamo ("ah merda, ci risiamo") | ripeti lo stesso comando sbagliato |
+     | Faccia strizzata | "ti amo", "sei bellissimo", tastiera a caso ("asdfgh") |
+     | ??? / gatto Huh | comando non capito |
+     | Sopracciglio sospetto / sopracciglio + vine boom | non è sicuro al 90%, oppure "davvero?", "sei sicuro?" |
+     | Riunione d'emergenza (Among Us) | "ho finito i compiti", "non sono stato io", "giuro" |
+     | Occhiata di lato | "dopo", "più tardi", "non ho voglia" |
+     | No (Spider-Man) | quando rifiuta qualcosa (es. merge senza "confermo") |
+     | Noot noot (Pingu) | quando lo saluti ("ciao", "ehi") |
+     | Kowalski, analisi (pinguini di Madagascar) | mentre lavora a comandi lunghi (riepilogo, compiti, guide) |
+     | Siuuu | dopo "manda esercizio" andato a buon fine, ogni tanto dopo tanti comandi giusti |
+     | Awesome face | "bravo", "grazie mille", "sei un grande" |
+     | Momento drammatico (dun dun duuun) | una verifica o interrogazione nuova o vicina |
+     | Gatto che balla | quando metti musica su Spotify |
+     | Esplosione | quando svuota il cestino o elimina qualcosa |
+
+     Comandi: `meme <nome>` (es. `meme siuuu`), `mostra i meme` (li fa vedere tutti), `fammi ridere` o `barzelletta` (uno a caso).
    - se il browser del R1 non ha il riconoscimento vocale, l'audio viene trascritto **offline dal server** con Vosk (nessun dato esce da casa). *Dati insufficienti per verificare* quale dei due metodi usi il R1.
 3. Come aprire una pagina web sul R1: *dati insufficienti per verificare la procedura attuale.* Il R1 supporta le "creations" (app web caricate tramite codice QR dal portale rabbithole); se il tuo R1 lo permette, crea una creation con l'indirizzo del punto 2. Il layout compatto è stato provato a 240×282 e 360×480 pixel.
 4. Per spegnere l'accesso pubblico: `tailscale funnel reset`.

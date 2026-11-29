@@ -32,7 +32,7 @@ CARTELLA = os.path.dirname(os.path.abspath(__file__))
 CARTELLA_WEB = os.path.join(CARTELLA, "web")
 CARTELLA_DATI = os.path.join(CARTELLA, "dati")
 API_WHATSAPP = "http://127.0.0.1:3010"
-FILE_WEB = ("r1.css", "r1.js", "style.css", "app.js", "manifest.json", "icona.svg", "icona-192.png", "icona-512.png")
+FILE_WEB = ("r1.css", "r1.js", "r1_meme.js", "style.css", "app.js", "manifest.json", "icona.svg", "icona-192.png", "icona-512.png")
 
 os.makedirs(CARTELLA_DATI, exist_ok=True)
 

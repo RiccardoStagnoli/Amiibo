@@ -1,0 +1,325 @@
+/* JV - Facce da meme (disegnate da zero in stile JV, non le immagini originali).
+ * Ogni meme: disegno SVG, frasi (anche citazioni di film famosi), suono e quando usarlo. */
+'use strict';
+
+const BIANCO = '#f4f6f8';
+const NERO = '#141414';
+
+const MEME = {
+  // "This is Fine" (cane nella stanza in fiamme, fumetto di KC Green, 2013): tutto va a fuoco ma "va tutto bene"
+  fine: {
+    nome: 'Questo va bene',
+    svg: `<g class="m-fiamme">
+        <path d="M0 140 L0 112 Q8 88 16 106 Q22 78 34 104 Q42 74 52 108 Q60 86 68 110 L72 140Z" fill="#ff7a1a"/>
+        <path d="M128 140 L132 110 Q140 84 150 106 Q158 72 170 104 Q178 80 186 102 Q194 86 200 100 L200 140Z" fill="#ff7a1a"/>
+        <path d="M6 140 Q12 112 20 124 Q28 100 38 124 Q46 106 56 128 L60 140Z" fill="#ffd23a"/>
+        <path d="M140 140 Q148 116 156 126 Q164 100 174 124 Q182 108 194 128 L196 140Z" fill="#ffd23a"/></g>
+      <circle cx="74" cy="62" r="20" fill="${BIANCO}"/><circle cx="80" cy="64" r="9" fill="${NERO}"/>
+      <circle cx="124" cy="60" r="22" fill="${BIANCO}"/><circle cx="131" cy="62" r="10" fill="${NERO}"/>
+      <path d="M86 96 Q100 106 114 94" stroke="${BIANCO}" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <rect x="150" y="84" width="20" height="22" rx="3" fill="#f3c98b"/>
+      <path d="M170 89 q9 0 9 7 q0 7 -9 7" stroke="#f3c98b" stroke-width="3.5" fill="none"/>
+      <g class="m-fumetto"><rect x="108" y="6" width="88" height="26" rx="13" fill="${BIANCO}"/>
+      <text x="152" y="24" font-size="12.5" text-anchor="middle" fill="${NERO}" font-family="'Comic Sans MS', 'Comic Neue', sans-serif">Va tutto bene</text></g>`,
+    frasi: ['Va tutto bene.', 'Tutto sotto controllo. Più o meno.', 'Houston, abbiamo un problema. Ma va tutto bene.'],
+    suono: 'dubbio',
+  },
+  // Criceto triste / "Hamster with big eyes" (TikTok 2023-24): occhioni lucidi, violino triste, "sono solo un piccolo..."
+  criceto: {
+    nome: 'Criceto triste',
+    svg: `<g class="m-trema">
+        <circle cx="68" cy="68" r="30" fill="#060606" stroke="#3a3a3a" stroke-width="2"/>
+        <circle cx="132" cy="68" r="30" fill="#060606" stroke="#3a3a3a" stroke-width="2"/>
+        <circle cx="57" cy="56" r="9" fill="#fff"/><circle cx="78" cy="82" r="4" fill="#fff" opacity=".8"/>
+        <circle cx="121" cy="56" r="9" fill="#fff"/><circle cx="142" cy="82" r="4" fill="#fff" opacity=".8"/>
+        <path d="M62 98 Q100 104 138 98" stroke="#8fd3ff" stroke-width="3" fill="none" opacity=".7"/></g>
+      <path class="m-lacrima" d="M56 104 q-5 11 0 15 q5 -4 0 -15z" fill="#8fd3ff"/>
+      <path class="m-lacrima m-ritardo" d="M144 104 q-5 11 0 15 q5 -4 0 -15z" fill="#8fd3ff"/>
+      <path d="M94 116 q6 -5 12 0" stroke="#bbb" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <g transform="translate(168 22) rotate(18)"><path d="M0 0 L-17 -10 L-17 10Z M0 0 L17 -10 L17 10Z" fill="#ff9fd0"/><circle r="5" fill="#ff5fae"/></g>`,
+    frasi: ['Sono solo un piccolo robot…', 'Perché sei così cattivo con me?', 'Ok. Vado a piangere in un angolo della RAM.'],
+    suono: 'violino',
+  },
+  // Risata con i dentoni ("Smiling Buck Tooth Emoji", 2018, virale dal 2023): ridere di qualcosa di stupido
+  risata: {
+    nome: 'Risata con i dentoni',
+    svg: `<g class="m-arcobaleno" fill="none" stroke-width="5">
+        <path d="M10 70 A90 70 0 0 1 190 70" stroke="#ff4b4b"/><path d="M18 70 A82 62 0 0 1 182 70" stroke="#ffa53a"/>
+        <path d="M26 70 A74 54 0 0 1 174 70" stroke="#ffe14a"/><path d="M34 70 A66 46 0 0 1 166 70" stroke="#4fd46a"/>
+        <path d="M42 70 A58 38 0 0 1 158 70" stroke="#4aa8ff"/><path d="M50 70 A50 30 0 0 1 150 70" stroke="#9a6bff"/></g>
+      <g class="m-salta">
+        <path d="M52 56 q15 -18 30 0" stroke="${BIANCO}" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <path d="M118 56 q15 -18 30 0" stroke="${BIANCO}" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <path d="M62 72 Q100 146 138 72 Z" fill="#1d0f0f" stroke="${BIANCO}" stroke-width="4" stroke-linejoin="round"/>
+        <rect x="88" y="73" width="11" height="17" rx="2" fill="#fff"/><rect x="101" y="73" width="11" height="17" rx="2" fill="#fff"/>
+        <path d="M84 118 Q100 106 116 118 Q100 126 84 118Z" fill="#ff8a9a"/></g>`,
+    frasi: ['Ahahahah! Scusa, non ce la faccio.', 'Ahahah. Questa la salvo nei ricordi.', 'Ahahah! Nemmeno Fantozzi.'],
+    suono: 'risata',
+  },
+  // Faccia schifata in stile anime (sopracciglia aggrottate, smorfia): disgusto, rifiuto
+  schifo: {
+    nome: 'Faccia schifata',
+    svg: `<g stroke="${BIANCO}" stroke-linecap="round" fill="none">
+        <path d="M26 42 Q60 28 92 52" stroke-width="10"/><path d="M174 42 Q140 28 108 52" stroke-width="10"/>
+        <path d="M38 60 L84 66" stroke-width="5"/><path d="M162 60 L116 66" stroke-width="5"/>
+        <path d="M44 70 L74 72" stroke-width="3"/><path d="M156 70 L126 72" stroke-width="3"/>
+        <path d="M96 40 L98 56 M104 40 L102 56" stroke-width="3"/>
+        <path d="M101 64 L95 90 Q100 96 110 92" stroke-width="4"/></g>
+      <path d="M68 114 Q100 100 132 114 Q100 122 68 114Z" fill="${BIANCO}"/>
+      <path d="M84 132 Q100 126 116 132" stroke="${BIANCO}" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+    frasi: ['È una cagata pazzesca.', 'Che schifo. Ripigliati.', 'Ma anche no.'],
+    suono: 'arrabbiato',
+  },
+  // Awesome Face (faccina gialla con il sorrisone, 2008): epico, vittoria
+  epico: {
+    nome: 'Awesome face',
+    svg: `<circle cx="100" cy="74" r="66" fill="#f2c94c" stroke="${NERO}" stroke-width="4"/>
+      <ellipse cx="72" cy="54" rx="17" ry="19" fill="#fff" stroke="${NERO}" stroke-width="3"/>
+      <ellipse cx="128" cy="54" rx="17" ry="19" fill="#fff" stroke="${NERO}" stroke-width="3"/>
+      <circle cx="78" cy="46" r="7" fill="${NERO}"/><circle cx="134" cy="46" r="7" fill="${NERO}"/>
+      <path d="M50 80 H150 Q146 128 100 128 Q54 128 50 80Z" fill="#8a3a8c" stroke="${NERO}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M78 127 Q100 104 122 127Z" fill="#f7a8ef"/>`,
+    frasi: ['Epico.', 'Sono il re del mondo!', 'Io sono Iron Man. Più o meno.'],
+    suono: 'felice',
+  },
+  // Faccia strizzata (reazione virale: occhi chiusi stretti e labbra arricciate): "che cringe"
+  strizzata: {
+    nome: 'Faccia strizzata',
+    svg: `<g class="m-scuoti" stroke="${BIANCO}" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <path d="M60 20 Q100 12 140 20" stroke-width="3"/><path d="M68 30 Q100 23 132 30" stroke-width="3"/>
+        <path d="M44 46 L82 60 L44 72" stroke-width="7"/><path d="M156 46 L118 60 L156 72" stroke-width="7"/>
+        <path d="M88 76 L94 84 M112 76 L106 84" stroke-width="3"/>
+        <ellipse cx="100" cy="110" rx="20" ry="9" stroke-width="6"/></g>`,
+    frasi: ['Mmmh… no.', 'Ma che hai scritto? Sembra una tastiera calpestata.', 'Cringe. Livello massimo.'],
+    suono: 'dubbio',
+  },
+  // Sopracciglio alzato / "sus" (stile 🤨 ed eyebrow raise): sospetto
+  sus: {
+    nome: 'Sopracciglio sospetto',
+    svg: `<g class="m-inclina">
+        <path d="M40 30 Q64 12 90 30" stroke="${BIANCO}" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <path d="M110 48 L162 42" stroke="${BIANCO}" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <path d="M44 54 Q66 38 90 54 Q66 66 44 54Z" fill="${BIANCO}"/>
+        <path d="M112 60 Q136 50 160 60 Q136 67 112 60Z" fill="${BIANCO}"/>
+        <circle cx="80" cy="54" r="6" fill="${NERO}"/><circle cx="150" cy="60" r="4.5" fill="${NERO}"/>
+        <path d="M78 110 Q110 114 136 96" stroke="${BIANCO}" stroke-width="5" fill="none" stroke-linecap="round"/></g>`,
+    frasi: ['Mh. Sospetto.', 'Elementare, Watson. O forse no.', 'Non mi convinci.'],
+    suono: 'dubbio',
+  },
+  // "???" (reazione confusa con i punti interrogativi intorno, 2014): non ho capito niente
+  confuso: {
+    nome: 'Punti interrogativi',
+    svg: `<g class="m-inclina">
+        <rect x="58" y="40" width="30" height="40" rx="8" fill="${BIANCO}"/><rect x="112" y="40" width="30" height="40" rx="8" fill="${BIANCO}"/>
+        <path d="M70 104 Q100 122 130 102" stroke="${BIANCO}" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+      <g font-family="system-ui, sans-serif" font-weight="800" fill="${BIANCO}">
+        <text class="m-dondola" x="8" y="118" font-size="24">???</text>
+        <text class="m-dondola m-ritardo" x="148" y="34" font-size="24">???</text></g>`,
+    frasi: ['???', 'Non ho capito niente. Ma con stile.', 'Io sono Groot.'],
+    suono: 'dubbio',
+  },
+
+  // ---------------- seconda serie (dagli sticker) ----------------
+  // Among Us: "riunione d'emergenza", qualcuno e' "sus" (sospetto di mentire)
+  amongus: {
+    nome: 'Riunione d\'emergenza',
+    svg: `<rect class="m-lampeggia" x="0" y="0" width="200" height="140" rx="14" fill="#d92b2b"/>
+      <g transform="translate(100 78)"><path d="M-34 52 V-14 Q-34 -46 0 -46 Q34 -46 34 -14 V52 H10 V34 H-10 V52Z" fill="#c51111" stroke="${NERO}" stroke-width="4"/>
+      <rect x="-44" y="-12" width="12" height="36" rx="5" fill="#8a0c0c" stroke="${NERO}" stroke-width="3"/>
+      <rect x="-12" y="-30" width="46" height="24" rx="12" fill="#9fd8ef" stroke="${NERO}" stroke-width="4"/>
+      <rect x="0" y="-26" width="20" height="7" rx="3.5" fill="#fff" opacity=".8"/></g>
+      <text x="100" y="22" font-size="15" font-weight="800" text-anchor="middle" fill="#fff" font-family="system-ui, sans-serif">EMERGENZA</text>`,
+    frasi: ['Riunione d\'emergenza. Qualcuno qui è sus.', 'Sus. Molto sus.', 'Ti ho visto ventare. Ammettilo.'],
+    suono: 'allarme', verso: 'Sus.',
+  },
+  // "Dramatic chipmunk" (marmotta che si gira, 2007): momento drammatico, dun dun duuun
+  drammatico: {
+    nome: 'Momento drammatico',
+    svg: `<g class="m-zoom"><rect x="56" y="38" width="30" height="40" rx="8" fill="${BIANCO}"/><rect x="114" y="38" width="30" height="40" rx="8" fill="${BIANCO}"/>
+      <circle cx="74" cy="60" r="8" fill="${NERO}"/><circle cx="132" cy="60" r="8" fill="${NERO}"/>
+      <path d="M50 28 L90 36 M150 28 L110 36" stroke="${BIANCO}" stroke-width="6" stroke-linecap="round"/></g>
+      <text x="100" y="124" font-size="20" font-weight="800" text-anchor="middle" fill="${BIANCO}" font-family="Georgia, serif" font-style="italic">dun dun duuun</text>`,
+    frasi: ['Dun dun duuun.', 'Colpo di scena.', 'Momento drammatico.'],
+    suono: 'drammatico',
+  },
+  // Sopracciglio alzato + "vine boom" (il colpo di basso dei video): "davvero?"
+  boom: {
+    nome: 'Sopracciglio + boom',
+    svg: `<g class="m-boom"><path d="M44 30 Q66 6 92 26" stroke="${BIANCO}" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <path d="M110 44 L160 44" stroke="${BIANCO}" stroke-width="8" stroke-linecap="round"/>
+      <rect x="54" y="40" width="32" height="42" rx="8" fill="${BIANCO}"/><rect x="118" y="54" width="32" height="26" rx="8" fill="${BIANCO}"/>
+      <path d="M80 112 Q110 116 132 104" stroke="${BIANCO}" stroke-width="5" fill="none" stroke-linecap="round"/></g>`,
+    frasi: ['Ah sì? Davvero?', 'Interessante. Molto interessante.', 'Ripetilo, se hai il coraggio.'],
+    suono: 'vineboom',
+  },
+  // "Huh?" (il gatto con la bocca aperta che fa "huh"): confusione totale
+  huh: {
+    nome: 'Gatto Huh',
+    svg: `<path d="M44 46 L58 6 L82 34 M156 46 L142 6 L118 34" fill="${BIANCO}" stroke="${BIANCO}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M50 30 L58 14 L70 30 M150 30 L142 14 L130 30" fill="#ffb3c7"/>
+      <circle cx="74" cy="62" r="13" fill="${BIANCO}"/><circle cx="126" cy="62" r="13" fill="${BIANCO}"/>
+      <circle cx="74" cy="62" r="6" fill="${NERO}"/><circle cx="126" cy="62" r="6" fill="${NERO}"/>
+      <path d="M96 80 L104 80 L100 86Z" fill="#ffb3c7"/>
+      <ellipse class="m-huh" cx="100" cy="108" rx="14" ry="18" fill="#2a0f14" stroke="${BIANCO}" stroke-width="3"/>`,
+    frasi: ['Huh?', 'Huh? Ripeti in una lingua umana.'],
+    suono: 'huh', verso: 'Huh?',
+  },
+  // Spider-Man "No" (la posa con la scritta No): rifiuto secco
+  no: {
+    nome: 'No',
+    svg: `<path d="M56 56 L88 64 M144 56 L112 64" stroke="${BIANCO}" stroke-width="8" stroke-linecap="round"/>
+      <rect x="58" y="62" width="30" height="14" rx="6" fill="${BIANCO}"/><rect x="112" y="62" width="30" height="14" rx="6" fill="${BIANCO}"/>
+      <g class="m-no"><path d="M150 96 l20 -22 m-20 22 l26 -8 m-26 8 l24 6" stroke="${BIANCO}" stroke-width="5" stroke-linecap="round"/></g>
+      <text x="100" y="124" font-size="30" font-weight="800" text-anchor="middle" fill="${BIANCO}" font-family="system-ui, sans-serif">No</text>`,
+    frasi: ['No.', 'No. Semplicemente no.'],
+    suono: 'secco', verso: 'No.',
+  },
+  // Esultanza "Siuuu" (la celebrazione del calciatore): vittoria
+  siuuu: {
+    nome: 'Siuuu',
+    svg: `<g class="m-salta"><path d="M56 56 q16 -20 32 0 M112 56 q16 -20 32 0" stroke="${BIANCO}" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M70 80 Q100 112 130 80Z" fill="${BIANCO}"/></g>
+      <text class="m-zoom" x="100" y="130" font-size="26" font-weight="900" text-anchor="middle" fill="#ffd23a" font-family="system-ui, sans-serif" font-style="italic">SIUUU</text>`,
+    frasi: ['Siuuu!', 'Missione compiuta. Siuuu!'],
+    suono: 'siuuu', verso: 'Siuuuu!',
+  },
+  // Pingu "Noot noot" (il pinguino che fa il becco a trombetta): saluto
+  noot: {
+    nome: 'Noot noot',
+    svg: `<rect x="56" y="34" width="28" height="36" rx="8" fill="${BIANCO}"/><rect x="116" y="34" width="28" height="36" rx="8" fill="${BIANCO}"/>
+      <g class="m-noot"><path d="M76 86 Q100 78 124 86 L144 112 Q100 104 56 112Z" fill="#ff8a1f" stroke="${NERO}" stroke-width="3"/>
+      <ellipse cx="100" cy="112" rx="44" ry="8" fill="#2a1408"/></g>
+      <text x="168" y="40" font-size="13" font-weight="800" text-anchor="middle" fill="${BIANCO}" font-family="system-ui, sans-serif">noot</text>`,
+    frasi: ['Noot noot!'],
+    suono: 'noot', verso: 'Noot noot!',
+  },
+  // Pinguini di Madagascar: "Kowalski, analisi"
+  kowalski: {
+    nome: 'Kowalski, analisi',
+    svg: `<rect x="56" y="36" width="30" height="40" rx="8" fill="${BIANCO}"/><rect x="114" y="36" width="30" height="40" rx="8" fill="${BIANCO}"/>
+      <rect class="m-scansione" x="40" y="30" width="120" height="4" fill="#4ff3e6" opacity=".85"/>
+      <g transform="translate(70 88)"><rect width="60" height="44" rx="4" fill="#c9a46b" stroke="${NERO}" stroke-width="3"/>
+      <rect x="20" y="-5" width="20" height="9" rx="2" fill="#777"/>
+      <path d="M8 14 H52 M8 24 H44 M8 34 H48" stroke="${NERO}" stroke-width="3"/></g>`,
+    frasi: ['Kowalski, analisi.', 'Analisi in corso.'],
+    suono: 'tastiera', verso: 'Kowalski, analisi.',
+  },
+  // "Oof" (il suono del personaggio a blocchi che cade): piccolo disastro
+  oof: {
+    nome: 'Oof',
+    svg: `<g class="m-cade"><rect x="50" y="20" width="100" height="84" rx="10" fill="#f5cd30" stroke="${NERO}" stroke-width="4"/>
+      <path d="M68 46 l14 14 m0 -14 l-14 14 M118 46 l14 14 m0 -14 l-14 14" stroke="${NERO}" stroke-width="6" stroke-linecap="round"/>
+      <path d="M84 88 Q100 78 116 88" stroke="${NERO}" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+      <text x="100" y="132" font-size="22" font-weight="900" text-anchor="middle" fill="${BIANCO}" font-family="system-ui, sans-serif">OOF</text>`,
+    frasi: ['Oof.', 'Oof. Qualcosa è caduto.'],
+    suono: 'oof', verso: 'Oof.',
+  },
+  // "Ah shit, here we go again" (il protagonista di un famoso gioco di strada): di nuovo lo stesso errore
+  ciRisiamo: {
+    nome: 'Ci risiamo',
+    svg: `<rect x="54" y="52" width="34" height="20" rx="8" fill="${BIANCO}"/><rect x="112" y="52" width="34" height="20" rx="8" fill="${BIANCO}"/>
+      <path d="M50 46 L92 52 M150 46 L108 52" stroke="${BIANCO}" stroke-width="6" stroke-linecap="round"/>
+      <path d="M78 104 Q100 96 122 104" stroke="${BIANCO}" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <text x="100" y="132" font-size="13" text-anchor="middle" fill="${BIANCO}" font-family="Georgia, serif" font-style="italic">ah merda, ci risiamo</text>`,
+    frasi: ['Ah merda, ci risiamo.', 'Ci risiamo.'],
+    suono: 'sospiro', verso: 'Ah merda, ci risiamo.',
+  },
+  // Gatto che urla: esasperazione massima
+  urlo: {
+    nome: 'Gatto che urla',
+    svg: `<g class="m-scuoti"><path d="M46 44 L58 8 L80 34 M154 44 L142 8 L120 34" fill="${BIANCO}" stroke="${BIANCO}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M56 50 L86 58 M144 50 L114 58" stroke="${BIANCO}" stroke-width="7" stroke-linecap="round"/>
+      <path d="M62 82 Q100 150 138 82 Q100 70 62 82Z" fill="#2a0f14" stroke="${BIANCO}" stroke-width="4"/>
+      <path d="M70 84 l6 12 l6 -10 M118 84 l6 10 l6 -12" fill="#fff"/></g>`,
+    frasi: ['AAAAAAH!', 'Basta, sto urlando dentro. Anche fuori.'],
+    suono: 'urlo',
+  },
+  // Occhiata di lato (chihuahua / "side eye"): "certo, come no"
+  sideeye: {
+    nome: 'Occhiata di lato',
+    svg: `<path d="M52 52 Q72 40 92 52 Q72 62 52 52Z" fill="${BIANCO}"/><path d="M108 52 Q128 40 148 52 Q128 62 108 52Z" fill="${BIANCO}"/>
+      <circle class="m-occhiata" cx="86" cy="52" r="5" fill="${NERO}"/><circle class="m-occhiata" cx="142" cy="52" r="5" fill="${NERO}"/>
+      <path d="M52 42 L92 44 M108 44 L148 42" stroke="${BIANCO}" stroke-width="6" stroke-linecap="round"/>
+      <path d="M84 104 H118" stroke="${BIANCO}" stroke-width="5" stroke-linecap="round"/>`,
+    frasi: ['Certo. Come no.', 'Ah sì? Ti credo. Non ti credo.', 'Mh-mh.'],
+    suono: 'dubbio',
+  },
+  // Gatto che balla "happy happy happy": musica
+  gattoballa: {
+    nome: 'Gatto che balla',
+    svg: `<g class="m-balla"><path d="M52 44 L60 14 L78 36 M148 44 L140 14 L122 36" fill="${BIANCO}" stroke="${BIANCO}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M60 64 q12 -14 24 0 M116 64 q12 -14 24 0" stroke="${BIANCO}" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M86 86 q7 8 14 0 q7 8 14 0" stroke="${BIANCO}" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+      <text class="m-dondola" x="22" y="40" font-size="22" fill="${BIANCO}">♪</text><text class="m-dondola m-ritardo" x="170" y="64" font-size="22" fill="${BIANCO}">♫</text>`,
+    frasi: ['Happy happy happy.', 'Si balla.'],
+    suono: 'happy',
+  },
+  // Gatto calmo davanti all'esplosione: distruzione fatta con stile
+  esplosione: {
+    nome: 'Esplosione',
+    svg: `<g class="m-esplodi"><circle cx="100" cy="70" r="66" fill="#ff7a1a" opacity=".85"/><circle cx="100" cy="70" r="46" fill="#ffd23a"/>
+      <circle cx="100" cy="70" r="24" fill="#fff6c9"/></g>
+      <rect x="64" y="56" width="26" height="12" rx="5" fill="${NERO}"/><rect x="110" y="56" width="26" height="12" rx="5" fill="${NERO}"/>
+      <path d="M86 98 H114" stroke="${NERO}" stroke-width="5" stroke-linecap="round"/>`,
+    frasi: ['Fatto. Con stile.', 'Boom. Sparito tutto.'],
+    suono: 'esplosione',
+  },
+};
+
+// melodie extra per i meme (usano nota() di r1.js)
+// rumore bianco filtrato (esplosioni, urla, colpi)
+function rumore(inizio, durata, freq, tipo = 'lowpass', volume = 0.2) {
+  const c = audio();
+  if (!c) return;
+  const n = Math.floor(c.sampleRate * durata);
+  const buf = c.createBuffer(1, n, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = c.createBufferSource();
+  const f = c.createBiquadFilter();
+  const g = c.createGain();
+  src.buffer = buf; f.type = tipo; f.frequency.value = freq; g.gain.value = volume;
+  src.connect(f); f.connect(g); g.connect(c.destination);
+  src.start(c.currentTime + inizio);
+}
+const SUONI_MEME = {
+  violino: () => [659, 622, 587, 523, 494].forEach((f, i) => nota(f, f * 0.985, i * 0.32, 0.36, 'sawtooth', 0.025)),
+  risata: () => [0, 1, 2, 3, 4].forEach((i) => nota(900 - i * 40, 700 - i * 40, i * 0.11, 0.09, 'square', 0.05)),
+  allarme: () => [0, 1, 2, 3].forEach((i) => { nota(520, 820, i * 0.36, 0.17, 'square', 0.05); nota(820, 520, i * 0.36 + 0.17, 0.17, 'square', 0.05); }),
+  drammatico: () => { nota(196, 196, 0, 0.28, 'sawtooth', 0.06); nota(185, 185, 0.32, 0.28, 'sawtooth', 0.06); nota(147, 140, 0.66, 1.0, 'sawtooth', 0.07); },
+  vineboom: () => { nota(90, 38, 0, 0.9, 'sine', 0.5); rumore(0, 0.25, 180, 'lowpass', 0.35); },
+  huh: () => nota(300, 520, 0, 0.35, 'triangle', 0.06),
+  secco: () => { nota(180, 120, 0, 0.12, 'square', 0.06); rumore(0, 0.08, 900, 'bandpass', 0.15); },
+  siuuu: () => { rumore(0, 1.2, 1200, 'bandpass', 0.06); nota(400, 900, 0, 1.0, 'triangle', 0.05); },
+  noot: () => [0, 0.32].forEach((t) => { nota(392, 400, t, 0.24, 'square', 0.06); nota(196, 200, t, 0.24, 'sawtooth', 0.03); }),
+  tastiera: () => { for (let i = 0; i < 10; i++) nota(1500 + Math.random() * 900, 1400, i * 0.07, 0.03, 'square', 0.025); },
+  oof: () => nota(260, 140, 0, 0.22, 'square', 0.06),
+  sospiro: () => { rumore(0, 0.7, 700, 'lowpass', 0.08); nota(330, 220, 0.1, 0.5, 'sine', 0.04); },
+  urlo: () => { rumore(0, 0.9, 1600, 'bandpass', 0.25); nota(900, 1100, 0, 0.9, 'sawtooth', 0.04); },
+  happy: () => [523, 659, 523, 659, 784, 659, 784, 1046].forEach((f, i) => nota(f, f, i * 0.13, 0.1, 'square', 0.04)),
+  esplosione: () => { rumore(0, 1.4, 400, 'lowpass', 0.45); nota(70, 30, 0, 1.0, 'sine', 0.4); },
+};
+
+let timerMeme = null;
+function mostraMeme(chiave, durataMs = 3600) {
+  const m = MEME[chiave];
+  if (!m) return null;
+  const strato = document.getElementById('meme');
+  strato.innerHTML = `<svg viewBox="0 0 200 140" aria-label="${m.nome}" role="img">${m.svg}</svg>`;
+  strato.hidden = false;
+  document.getElementById('occhi').hidden = true;
+  try { (SUONI_MEME[m.suono] || (() => suono(m.suono)))(); } catch { /* audio */ }
+  // il "verso" del meme (Siuuu, Noot noot, Huh, Oof...) detto con la voce da robottino
+  if (m.verso && typeof parla === 'function') setTimeout(() => parla(m.verso), 250);
+  clearTimeout(timerMeme);
+  timerMeme = setTimeout(nascondiMeme, durataMs);
+  return m;
+}
+function nascondiMeme() {
+  clearTimeout(timerMeme);
+  const strato = document.getElementById('meme');
+  if (strato) { strato.hidden = true; strato.innerHTML = ''; }
+  const o = document.getElementById('occhi');
+  if (o) o.hidden = false;
+}
+const fraseMeme = (chiave) => { const f = MEME[chiave].frasi; return f[Math.floor(Math.random() * f.length)]; };

@@ -228,7 +228,16 @@ function voceBrowser(t) {
   });
 }
 
-async function parla(testo) {
+// le frasi vanno in coda: il verso del meme e la risposta non si sovrappongono
+let codaVoce = Promise.resolve();
+let generazioneVoce = 0; // zittisci() annulla anche le frasi in coda
+function parla(testo) {
+  const g = generazioneVoce;
+  codaVoce = codaVoce.then(() => (g === generazioneVoce ? parlaSubito(testo) : null)).catch(() => {});
+  return codaVoce;
+}
+
+async function parlaSubito(testo) {
   const t = perLaVoce(testo);
   if (!t) return;
   faccia.classList.add('parla');
@@ -255,6 +264,7 @@ async function parla(testo) {
 }
 
 function zittisci() {
+  generazioneVoce++;
   if (audioAttuale) { audioAttuale.pause(); audioAttuale.onended && audioAttuale.onended(); }
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
@@ -334,6 +344,7 @@ async function ascoltaVosk() {
 async function ascolta() {
   zittisci();
   occupato = true;
+  nascondiMeme();
   umore('ascolto');
   suono('ascolto');
   scriviStato('In ascolto…', true);
@@ -350,6 +361,116 @@ async function ascolta() {
     umore(umoreBase);
     scriviStato('Pronto');
   }
+}
+
+// =========================================================================
+// MEME: quando usarli (solo nei momenti adatti, non a ogni risposta)
+// =========================================================================
+let erroriDiFila = 0;
+let erroriSistema = 0;
+let okDiFila = 0;
+const RX_INSULTO_A_JV = /\b(sei|che) (proprio )?(stupid|scem|inutil|idiot|cretin|deficient|rott|lent)\w*|fai schifo|fai cagare|ti odio|robot (inutile|stupido|di merda)|vaffanculo|stai zitt/i;
+const RX_COMPLIMENTO = /^(bravo|bravissimo|grande|sei (un )?grande|sei forte|sei il migliore|complimenti|ottimo lavoro|grazie mille|ti voglio bene)\b/i;
+const RX_CRINGE = /\b(ti amo|sei bellissim\w*|sposami|baciami|amore mio)\b/i;
+const RX_BARZELLETTA = /\b(barzelletta|fammi ridere|fai ridere|fammi un meme|un meme|meme a caso)\b/i;
+const NOMI_MEME = [
+  [/questo va bene|va tutto bene|this is fine|fuoco|fiamme/, 'fine'], [/criceto|triste/, 'criceto'],
+  [/risata|dentoni|ridi/, 'risata'], [/schif/, 'schifo'], [/epico|awesome/, 'epico'],
+  [/strizzat|cringe/, 'strizzata'], [/among|emergenza|impostore/, 'amongus'], [/sus|sospett/, 'sus'],
+  [/\?\?\?|confus|punti interrogativi/, 'confuso'], [/drammatic|dun/, 'drammatico'], [/boom|sopracciglio/, 'boom'],
+  [/huh/, 'huh'], [/^no$|spider/, 'no'], [/siu/, 'siuuu'], [/noot|pingu/, 'noot'], [/kowalski|pinguini|analisi/, 'kowalski'],
+  [/oof|roblox/, 'oof'], [/risiamo|here we go/, 'ciRisiamo'], [/urlo|urla/, 'urlo'], [/side|occhiata/, 'sideeye'],
+  [/balla|happy/, 'gattoballa'], [/esplo/, 'esplosione'],
+];
+const RX_SALUTO = /^(ciao|ehi|hey|ehilà|buongiorno|buonasera|bella)( jv| jarvis)?[!.]*$/i;
+const RX_SCUSA_SOSPETTA = /\b(ho finito i compiti|non sono stato io|non è colpa mia|giuro|fidati|non ho fatto niente)\b/i;
+const RX_RIMANDO = /^(dopo|più tardi|lo faccio dopo|domani lo faccio|non ho voglia|ora no|adesso no)[.!]*$/i;
+const RX_DAVVERO = /^(sei sicuro|davvero|ma va|non ci credo|seriamente|sul serio)\??[!.]*$/i;
+let ultimoErrore = '';
+const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+function eTastieraCalpestata(t) {
+  const x = t.toLowerCase().replace(/[^a-z]/g, '');
+  return x.length >= 5 && !/\s/.test(t.trim()) && (!/[aeiou]/.test(x) || /(asdf|qwer|zxcv|hjkl|sdfg|wert|xcvb)/.test(x));
+}
+
+async function reazioneMeme(chiave, aVoce, frase) {
+  const f = frase || fraseMeme(chiave);
+  const m = mostraMeme(chiave); // se il meme ha un "verso" (Siuuu, Huh...) lo dice da solo
+  mostra(f);
+  if (aVoce && !(m && m.verso)) await parla(f);
+  else await codaVoce;
+}
+
+// frasi gestite da JV senza disturbare il server
+async function memeLocale(testo, aVoce) {
+  const t = testo.toLowerCase().trim();
+  if (/^(mostra|fammi vedere|fai vedere)?\s*(tutti )?i meme$/.test(t)) {
+    for (const k of Object.keys(MEME)) {
+      mostraMeme(k, 2300); mostra(`${MEME[k].nome}: ${fraseMeme(k)}`);
+      await pausa(2500);
+    }
+    nascondiMeme(); mostra('Fine dello spettacolo.');
+    return true;
+  }
+  const m = t.match(/^(?:fai |fammi )?(?:il |la )?meme (.+)$/);
+  if (m) {
+    const trovato = NOMI_MEME.find(([rx]) => rx.test(m[1]));
+    if (trovato) { await reazioneMeme(trovato[1], aVoce); return true; }
+  }
+  if (RX_BARZELLETTA.test(t)) {
+    const k = Object.keys(MEME)[Math.floor(Math.random() * Object.keys(MEME).length)];
+    await reazioneMeme(k, aVoce);
+    return true;
+  }
+  if (RX_INSULTO_A_JV.test(t)) { await reazioneMeme('criceto', aVoce); return true; }
+  if (RX_SALUTO.test(t)) { await reazioneMeme('noot', aVoce, 'Noot noot! Ciao.'); return true; }
+  if (RX_SCUSA_SOSPETTA.test(t)) { await reazioneMeme(Math.random() < 0.6 ? 'amongus' : 'sus', aVoce); return true; }
+  if (RX_RIMANDO.test(t)) { await reazioneMeme('sideeye', aVoce); return true; }
+  if (RX_DAVVERO.test(t)) { await reazioneMeme('boom', aVoce); return true; }
+  if (RX_CRINGE.test(t)) { await reazioneMeme('strizzata', aVoce, 'Cringe. Livello massimo.'); return true; }
+  if (RX_COMPLIMENTO.test(t)) { await reazioneMeme('epico', aVoce); return true; }
+  if (eTastieraCalpestata(testo)) { await reazioneMeme('strizzata', aVoce, 'Ma che hai scritto? Sembra una tastiera calpestata.'); return true; }
+  return false;
+}
+
+// meme mentre pensa: comandi lunghi (riepilogo, compiti, guide...)
+function memeMentrePensa(comando) {
+  return /\b(analizza|riepilogo|rapporto|controlla (i )?compiti|scansiona|guida|pulizia|novit)/i.test(comando) && Math.random() < 0.5
+    ? 'kowalski' : null;
+}
+
+// meme in reazione alla risposta del server
+function memePerRisposta(r, comando) {
+  const caso = Math.random();
+  const testo = r.testo || '';
+  if (r.esito === 'errore_utente') {
+    erroriDiFila++; okDiFila = 0;
+    const stesso = comando.trim().toLowerCase() === ultimoErrore;
+    ultimoErrore = comando.trim().toLowerCase();
+    if (stesso) return 'ciRisiamo';                      // stesso errore ripetuto
+    if (irritazione >= 5) return caso < 0.6 ? 'urlo' : 'schifo';
+    if (erroriDiFila >= 4) return caso < 0.35 ? 'risata' : caso < 0.6 ? 'schifo' : caso < 0.8 ? 'urlo' : null;
+    if (erroriDiFila === 3) return caso < 0.45 ? 'risata' : caso < 0.7 ? 'sideeye' : null;
+    if (erroriDiFila === 2) return caso < 0.35 ? 'strizzata' : null;
+    return null;
+  }
+  ultimoErrore = '';
+  if (r.esito === 'errore') {
+    erroriSistema++; okDiFila = 0;
+    if (/offline|spent|non collegat|non avviat/i.test(testo)) return 'oof';
+    return erroriSistema >= 2 || /non raggiungibile|non disponibile/i.test(testo) ? 'fine' : (caso < 0.25 ? 'oof' : null);
+  }
+  if (/\b(non posso|non lo faccio|rifiut|serve .*conferm|scrivi .*confermo|prima (devi|mostra|fammi))/i.test(testo)) return 'no';
+  if (r.esito === 'sconosciuto') return caso < 0.4 ? 'confuso' : caso < 0.75 ? 'huh' : null;
+  if (r.esito === 'incerto' || /^Dati insufficienti/.test(testo)) return caso < 0.35 ? 'sus' : caso < 0.55 ? 'boom' : null;
+  erroriDiFila = 0; erroriSistema = 0; okDiFila++;
+  if (/manda esercizio/i.test(comando) && /inviat|mandat/i.test(testo)) return 'siuuu';
+  if (/\b(svuota|elimina|cancella|pulisci)\b/i.test(comando)) return caso < 0.7 ? 'esplosione' : null;
+  if (/\b(spotify|riproduci|metti (su )?(la |una )?(canzone|musica|playlist)|play)\b/i.test(comando)) return caso < 0.6 ? 'gattoballa' : null;
+  if (/\b(verifica|interrogazione|compito in classe)\b/i.test(testo) && /\b(nuov|domani|oggi)/i.test(testo)) return caso < 0.6 ? 'drammatico' : null;
+  if (okDiFila % 6 === 0) return caso < 0.4 ? 'epico' : caso < 0.6 ? 'siuuu' : null;
+  return null;
 }
 
 // =========================================================================
@@ -376,11 +497,16 @@ async function invia(testo, aVoce) {
   if (!testo) return;
   ultimaAttivita = Date.now();
   if (comandoOcchi(testo)) { campo.value = ''; if (aVoce && !occhi.classList.contains('balla')) await parla('Fatto.'); return; }
+  nascondiMeme();
+  campo.value = '';
+  if (await memeLocale(testo, aVoce)) return;
   occupato = true;
   campo.value = '';
   mostra(testo);
   const umorePrima = faccia.classList.contains('umore-sonno') ? 'sonno' : umoreAttuale;
   umore('pensa');
+  const memePensa = memeMentrePensa(testo);
+  if (memePensa) mostraMeme(memePensa, 2600);
   scriviStato('Penso…', true);
   let r;
   try {
@@ -393,6 +519,8 @@ async function invia(testo, aVoce) {
   const errore = r.esito === 'errore' || r.esito === 'errore_utente';
   mostra(r.testo, errore);
   umorePerEsito(r.esito, r.testo);
+  const meme = memePerRisposta(r, testo);
+  if (meme) mostraMeme(meme, 4200);
   scriviStato('Pronto');
   // domanda a voce -> risposta a voce; domanda scritta -> risposta scritta
   if (aVoce) await parla(r.testo);

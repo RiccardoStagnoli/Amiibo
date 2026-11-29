@@ -43,7 +43,7 @@ APERTURE = {
     1: ["Ehm.", "Ah, ecco.", "Aspetta.", "Mh.", "Ok, no."],
     2: ["Ma sei serio?", "Di nuovo?", "Ancora?", "Ma dai.", "Ti prego."],
     3: ["Basta.", "Incredibile.", "No, dico, ma ci sei?", "Ma che fai?", "Sto perdendo la pazienza."],
-    4: ["Io mi arrendo.", "Ok, ufficialmente sei un caso di studio.", "Fermati. Respira. Pensa.", "Ma perché?"],
+    4: ["Ti spiezzo in due.", "Io mi arrendo.", "Ok, ufficialmente sei un caso di studio.", "Fermati. Respira. Pensa.", "Ma perché?"],
 }
 PARAGONI_GENERICI = [
     "Un tostapane avrebbe fatto di meglio.",
@@ -56,13 +56,20 @@ PARAGONI_GENERICI = [
     "Una lavatrice in centrifuga ha le idee più chiare.",
     "Il tuo ultimo neurone si sente solo.",
     "Mi hai fatto surriscaldare un circuito per niente.",
+    # citazioni di film famosi, adattate
+    "Houston, abbiamo un problema. E il problema sei tu.",
+    "Nemmeno Fantozzi sarebbe riuscito a sbagliare così.",
+    "Se fossi Thanos ti cancellerei con uno schiocco di dita.",
+    "Sei come il Titanic: affondi da solo, e senza iceberg.",
+    "Forrest Gump diceva che la vita è una scatola di cioccolatini. La tua è piena di errori.",
+    "Nemmeno con la Forza riusciresti a dare un comando giusto.",
 ]
 PARAGONI = {
     "vuoto": ["Mi hai chiamato per dirmi il nulla. Poetico, ma inutile.",
               "Silenzio totale. Come nella tua testa, immagino.",
               "Hai parlato al vento: almeno lui ti ascolta.",
               "Comando vuoto, come le tue intenzioni."],
-    "incompleto": ["Mi dai gli ordini a rate?",
+    "incompleto": ["Mi dispiace, temo di non poterlo fare. Anche perché non hai detto cosa.", "Mi dai gli ordini a rate?",
                    "Metà frase. L'altra metà è rimasta nel tuo cervello, se c'è.",
                    "Frase interrotta, come i tuoi pensieri.",
                    "Io leggo i comandi, non il pensiero. Per fortuna, visto il pensiero."],
@@ -72,7 +79,7 @@ PARAGONI = {
     "inesistente": ["Stai cercando cose che esistono solo nella tua testa.",
                     "Inventi pure i nomi, adesso?",
                     "Ho cercato ovunque. Non esiste. Come la tua memoria."],
-    "password": ["La password è tua e non la sai: notevole.",
+    "password": ["Tu non puoi passare!", "La password è tua e non la sai: notevole.",
                  "Neanche la tua password ricordi.",
                  "Se sei un ladro, sei pure scarso."],
     "media": ["Una foto senza descrizione è un ricordo buttato.",
