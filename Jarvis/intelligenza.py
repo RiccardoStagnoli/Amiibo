@@ -154,23 +154,53 @@ def chiedi_ia(messaggi, formato_json=False):
     return None
 
 
+# meme che l'IA puo' scegliere, con QUANDO usarli
+MEME_IA = {
+    "fine": "va tutto a rotoli ma fai finta di niente (This is fine)", "criceto": "tristezza, ti hanno trattato male",
+    "risata": "una cosa davvero stupida o divertente", "schifo": "disgusto, una cosa orribile o cringe",
+    "epico": "vittoria, complimento, cosa fantastica", "strizzata": "cringe, imbarazzo", "sus": "sospetto, bugia",
+    "confuso": "frase senza senso, non capisci", "amongus": "qualcuno mente, scusa sospetta", "drammatico": "colpo di scena, notizia grave",
+    "boom": "affermazione esagerata o incredibile", "huh": "frase assurda", "no": "rifiuto netto",
+    "siuuu": "successo, esultanza", "noot": "saluto", "kowalski": "analisi, ragionamento serio", "oof": "piccolo disastro",
+    "ciRisiamo": "lo stesso errore di nuovo", "urlo": "esasperazione, sei arrabbiatissimo", "sideeye": "non ci credi, rimandare le cose",
+    "gattoballa": "musica, festa, ballare", "esplosione": "distruzione, cancellare, caos",
+}
+EMOZIONI = ("normale", "felice", "arrabbiato", "triste", "dubbio")
+
+
+def personalita_jv():
+    """Il carattere di JV, uguale con o senza IA."""
+    import preferenze
+
+    p = preferenze.leggi()
+    insulti = {"spenti": "Non insultare mai.", "leggeri": "Puoi prendere in giro con ironia, senza parolacce.",
+               "normali": "Puoi insultare con fantasia (anche 'coglione') SOLO se l'utente sbaglia o ti insulta.",
+               "pesanti": "Se l'utente sbaglia o ti insulta, insultalo pesantemente e con fantasia."}[p["insulti"]]
+    return ("Sei JV, piccolo robot assistente di Riccardo (studente italiano, appassionato di moto). Carattere: sarcastico, "
+            "diretto, mai leccapiedi, a volte cita film famosi e meme (Fantozzi, Thanos, Houston...). " + insulti + " "
+            "Prendi in giro gli errori, mai l'aspetto, l'origine, la religione o la salute. Frasi brevi.")
+
+
 def instrada(frase, storia, catalogo):
-    """Chiede all'IA cosa vuole l'utente. Restituisce un dict:
-       {"azione": "comando", "comando": "..."} | {"azione": "rispondi", "testo": "..."} |
-       {"azione": "domanda"} (domanda di cultura: meglio cercarla nelle fonti) | {"azione": "chiarisci", "testo": "..."}"""
+    """Chiede all'IA cosa vuole l'utente e COME deve reagire JV. Restituisce un dict:
+       azione: "comando" (+ "comando") | "rispondi" (+ "testo") | "domanda" | "chiarisci" (+ "testo")
+       emozione: normale/felice/arrabbiato/triste/dubbio · meme: chiave di MEME_IA o null · insulto: l'utente ha insultato JV"""
     import preferenze
 
     contesto = "\n".join(f"{'Utente' if r == 'io' else 'JV'}: {t[:300]}" for r, t in storia[-6:])
+    meme = "; ".join(f"{k} = {v}" for k, v in MEME_IA.items())
     sistema = (
-        "Sei il cervello di JV, l'assistente personale di Riccardo (studente italiano). Capisci cosa vuole anche se "
-        "lo dice in modo vago, con errori o in dialetto. Hai questi COMANDI (riscrivili come nel catalogo, "
-        "sostituendo i <segnaposto>):\n" + catalogo + "\n\n"
-        "Rispondi SOLO con un JSON:\n"
-        '- {"azione":"comando","comando":"<comando del catalogo>"} se la richiesta corrisponde a un comando;\n'
-        '- {"azione":"domanda"} se e\' una domanda di cultura/fatti (da cercare nelle fonti);\n'
-        '- {"azione":"rispondi","testo":"..."} per chiacchiere, consigli, ragionamenti, opinioni: rispondi tu, in '
-        "italiano, breve e diretto, senza complimenti; se non sei sicuro almeno al 90% di un fatto, dillo;\n"
-        '- {"azione":"chiarisci","testo":"<una domanda breve>"} se manca un\'informazione indispensabile.\n'
+        personalita_jv() + " Capisci cosa vuole Riccardo anche se lo dice in modo vago, con errori o in dialetto.\n"
+        "COMANDI disponibili (riscrivili come nel catalogo, sostituendo i <segnaposto> con i dati veri):\n" + catalogo + "\n\n"
+        "Rispondi SOLO con un JSON con questi campi:\n"
+        '"azione": "comando" se la richiesta corrisponde a un comando (allora metti "comando": "<comando>"); '
+        '"domanda" se e\' una domanda di cultura/fatti da cercare nelle fonti; '
+        '"rispondi" per chiacchiere, consigli, ragionamenti, insulti ricevuti (allora metti "testo": la tua risposta col tuo '
+        "carattere; se non sei sicuro almeno al 90% di un fatto dillo); "
+        '"chiarisci" se manca un\'informazione indispensabile (allora "testo": una domanda breve).\n'
+        '"emozione": una tra ' + ", ".join(EMOZIONI) + " (come ti fa sentire la richiesta).\n"
+        '"insulto": true se Riccardo ti ha insultato o offeso, altrimenti false (se true: emozione "arrabbiato").\n'
+        '"meme": il nome di un meme SOLO se l\'argomento ci sta davvero bene, altrimenti null. Meme: ' + meme + ".\n"
         + preferenze.per_ia()
     )
     utente = (f"Conversazione recente:\n{contesto}\n\n" if contesto else "") + f"Richiesta: {frase}"
@@ -181,7 +211,14 @@ def instrada(frase, storia, catalogo):
         d = json.loads(re.search(r"\{.*\}", testo, re.S).group(0))
     except (AttributeError, ValueError):
         return None
-    return d if d.get("azione") in ("comando", "rispondi", "domanda", "chiarisci") else None
+    if d.get("azione") not in ("comando", "rispondi", "domanda", "chiarisci"):
+        return None
+    d["emozione"] = d.get("emozione") if d.get("emozione") in EMOZIONI else None
+    d["meme"] = d.get("meme") if d.get("meme") in MEME_IA else None
+    d["insulto"] = bool(d.get("insulto"))
+    if d["insulto"]:
+        d["emozione"] = "arrabbiato"
+    return d
 
 
 _stato_ollama = {"ora": 0.0, "vivo": False}

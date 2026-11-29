@@ -847,3 +847,24 @@ Non serve più dire i comandi esatti. JV prova in quest'ordine:
 - **Ollama** (PARTE 11 di DA_FARE): gira sul PC, offline e privata. Sul PC del 2015 è lenta (10-30 s); sul Msi va meglio.
 - **Gemini di Google**: veloce anche su un PC vecchio. Crea una chiave gratuita su **aistudio.google.com/apikey** (accedi con Google → *Create API key*), poi in `config.py` scrivi `GEMINI_API_KEY = "la-tua-chiave"` e, se vuoi che la usi per prima, `IA_PREFERITA = "gemini"`. Le tue frasi vengono mandate a Google. *Dati insufficienti per verificare* i limiti attuali del piano gratuito di Gemini: se smette di rispondere, JV passa a Ollama o ai livelli senza IA.
 - Senza nessuna IA funzionano comunque i livelli 1, 2, 4 e 5.
+
+
+## Ollama dentro Jarvis (installazione automatica)
+
+1. Doppio clic su **`C:\Jarvis\installa_ollama.bat`** sul PC dove gira Jarvis (es. il Msi).
+   Installa Ollama, sceglie il modello in base alla RAM (**qwen2.5:7b** con 16 GB o più, altrimenti **qwen2.5:3b**), lo scarica e lo scrive da solo in `config.py`. Alla fine chiede se vuoi anche **moondream** (per "Cos'è?" sulle foto).
+2. Riavvia `avvia_server_jarvis.bat`.
+3. Se Jarvis gira su un PC e Ollama su un altro (es. Jarvis sull'HP, Ollama sul Msi): sul Msi imposta la variabile di sistema `OLLAMA_HOST = 0.0.0.0` (Impostazioni di Windows → cerca "variabili d'ambiente"), riavvia Ollama, e in `config.py` del server metti `INDIRIZZO_OLLAMA = "http://IP-DEL-MSI:11434"`.
+
+**L'IA ha la personalità di JV**: risponde col suo carattere (sarcastico, citazioni, insulti secondo l'impostazione "Insulti"), e per ogni risposta decide anche come reagisce la faccia:
+- **capisce se lo insulti** (anche con frasi che non conosce) e si arrabbia: occhi rossi, voce più disturbata, meme tipo "gatto che urla";
+- **sceglie il meme** adatto all'argomento (Siuuu per un bel voto, sospetto per una scusa poco credibile, drammatico per una brutta notizia...), solo quando ci sta;
+- cambia **emozione** (contento, triste, dubbioso...).
+
+## WhatsApp: messaggi con un compito dentro
+
+JV esegue il compito e manda il **risultato**:
+- `scrivi su whatsapp a Marco conta tutti i numeri da uno a cento` → manda "1, 2, 3, ..., 100" (anche con i numeri scritti in lettere; massimo 5000 numeri);
+- `manda a Marco la tabellina del 7`, `scrivi a Marco quanto fa 12 per 7`, `manda a Marco che tempo fa domani a Idro` → calcola o esegue e manda la risposta;
+- `scrivi a Marco una poesia di natale`, `manda a mamma una scusa perché arrivo tardi` → lo scrive l'IA; JV ti mostra il testo e chiede «sì» prima di mandarlo (si può togliere: Impostazioni → *Azioni capite dall'IA* → *Fai subito*);
+- `scrivi a Marco che arrivo tardi`, `di' a mamma di comprare il pane`, `scrivi a Marco: ciao` → testo normale, parte subito.

@@ -335,6 +335,7 @@ function perLaVoce(testo) {
 
 let audioAttuale = null;
 let voceServer = true;
+let iaServer = false; // il server ha un'IA (Ollama o Gemini)?
 
 function voceBrowser(t) {
   return new Promise((ok) => {
@@ -587,7 +588,8 @@ async function memeLocale(testo, aVoce) {
     return true;
   }
   if (prefServer.meme === 'mai') return false; // con i meme spenti restano solo i comandi espliciti
-  if (RX_INSULTO_A_JV.test(t)) { await reazioneMeme('criceto', aVoce); return true; }
+  // con l'IA attiva gli insulti li capisce lei (e si arrabbia a modo suo); senza, criceto triste
+  if (RX_INSULTO_A_JV.test(t) && !iaServer) { await reazioneMeme('criceto', aVoce); return true; }
   if (RX_SALUTO.test(t)) { await reazioneMeme('noot', aVoce, 'Noot noot! Ciao.'); return true; }
   if (RX_SCUSA_SOSPETTA.test(t)) { await reazioneMeme(Math.random() < 0.6 ? 'amongus' : 'sus', aVoce); return true; }
   if (RX_RIMANDO.test(t)) { await reazioneMeme('sideeye', aVoce); return true; }
@@ -723,8 +725,15 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
   if (r.whatsapp) mostraSpeciale(r.whatsapp === 'invia' ? 'wa_invia' : 'wa_leggi'); // JV diventa una nuvoletta di chat
   else if (r.meteo && r.meteo.tipo) mostraMeteo(r.meteo.tipo); // JV diventa il sole, la nuvola, la pioggia...
   else {
-    const meme = memePerRisposta(r, testo);
+    // l'IA puo' scegliere lei il meme adatto all'argomento (se i meme non sono spenti)
+    const meme = r.meme && MEME[r.meme] && prefServer.meme !== 'mai' ? r.meme : memePerRisposta(r, testo);
     if (meme) mostraMeme(meme, 4200, umorePrima);
+  }
+  // e l'emozione: offeso, contento, triste, dubbioso...
+  if (r.emozione && r.esito !== 'errore_utente') {
+    const mappa = { felice: 'felice', arrabbiato: 'arrabbiato', triste: 'triste', dubbio: 'dubbio', normale: umoreBase };
+    if (r.emozione === 'arrabbiato') { irritazione = Math.min(5, irritazione + 1); suono('arrabbiato'); }
+    umore(mappa[r.emozione] || umoreBase, 4000);
   }
   scriviStato('Pronto');
   // domanda a voce -> risposta a voce; domanda scritta -> risposta scritta
@@ -1011,6 +1020,7 @@ async function controllaServer() {
     const pr = await api('/api/profilo');
     p.className = 'punto ok';
     if (pr.voce_server === false) voceServer = false;
+    iaServer = !!pr.ia;
     return pr;
   } catch { p.className = 'punto ko'; return null; }
 }

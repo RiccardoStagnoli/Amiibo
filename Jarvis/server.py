@@ -1630,7 +1630,10 @@ def profilo():
     import voce_jarvis
 
     voce_server = getattr(config, "VOCE_MOTORE", "piper") == "piper" and voce_jarvis.disponibile()
+    import intelligenza
+
     return jsonify(nome=config.NOME_UTENTE, stile_saggio=config.STILE_SAGGIO, voce_server=voce_server,
+                   ia=intelligenza.ia_disponibile(),
                    manuali=esperto.manuali_caricati(), insulti=getattr(config, "INSULTI_ATTIVI", True))
 
 

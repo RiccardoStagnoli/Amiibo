@@ -19,6 +19,7 @@ SCHEMA = {
     "meme": ("a volte", ("mai", "a volte", "spesso")),
     "istruzioni": ("", str),          # come le "preferenze personali" di Claude
     "voce_sempre": (False, bool),     # risponde a voce anche alle domande scritte
+    "conferma_ia": (True, bool),      # chiede "si'" prima di inviare/cancellare quando l'IA ha interpretato la frase
 }
 
 ISTRUZIONI_STILE = {

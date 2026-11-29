@@ -122,7 +122,11 @@ class Interprete:
         attesa = getattr(self, "in_attesa", None)
         if attesa and _profondita == 0:
             self.in_attesa = None
-            if re.match(r"^(si|ok|okay|confermo|conferma|vai|fallo|esatto|certo|giusto|procedi|si grazie)\b", t):
+            if re.match(r"^(si|ok|okay|confermo|conferma|vai|fallo|esatto|certo|giusto|procedi|si grazie|manda|invia)\b", t):
+                if isinstance(attesa, tuple):  # messaggio WhatsApp gia' pronto
+                    _, chat_id, nome_chat, contenuto = attesa
+                    self.s["wa"]("invia", {"chat": chat_id, "testo": contenuto})
+                    return risposta(f"Inviato a {nome_chat}.", whatsapp="invia")
                 return self.esegui(attesa, 1)
             if re.match(r"^(no|annulla|lascia stare|niente|non farlo|aspetta)\b", t):
                 return risposta("Annullato. Non ho fatto niente.")
@@ -183,16 +187,21 @@ class Interprete:
         if _profondita == 0 and intelligenza.ia_disponibile():
             catalogo = AIUTO + " Altri: " + ", ".join(f"'{c}'" for c in intelligenza.INTENTI)
             d = intelligenza.instrada(orig, getattr(self, "storia", []), catalogo)
+            reazione = {k: d[k] for k in ("emozione", "meme") if d and d.get(k)} if d else {}
             if d and d["azione"] == "comando" and d.get("comando") and self.riconosce(d["comando"]):
                 c = d["comando"].strip()
-                if intelligenza.RX_DELICATI.match(c):
+                import preferenze
+
+                if intelligenza.RX_DELICATI.match(c) and preferenze.leggi().get("conferma_ia", True):
                     self.in_attesa = c
-                    return risposta(f"Ho capito: «{c}». Lo faccio? Rispondi «sì» o «no».", "incerto")
-                return self.esegui(c, 1)
+                    return risposta(f"Ho capito: «{c}». Lo faccio? Rispondi «sì» o «no».", "incerto", **reazione)
+                r_cmd = self.esegui(c, 1)
+                return dict(r_cmd, **{k: v for k, v in reazione.items() if k not in r_cmd})
             if d and d["azione"] == "rispondi" and d.get("testo"):
-                return risposta(d["testo"].strip(), "ok", ia=True)
+                # insulto ricevuto: JV se la prende (conta come "errore dell'utente" per la rabbia)
+                return risposta(d["testo"].strip(), "errore_utente" if d.get("insulto") else "ok", ia=True, **reazione)
             if d and d["azione"] == "chiarisci" and d.get("testo"):
-                return risposta(d["testo"].strip(), "incerto")
+                return risposta(d["testo"].strip(), "incerto", **reazione)
             if d and d["azione"] == "domanda":
                 domanda = True
 
@@ -262,7 +271,11 @@ class Interprete:
             (r"^(leggi|leggimi|controlla|dimmi|ci sono) (i )?(nuovi )?(messaggi|whatsapp)( whatsapp| nuovi| su whatsapp)?$|^(chi mi ha scritto|ho messaggi|messaggi whatsapp|whatsapp)( su whatsapp)?$", self.wa_leggi),
             (r"^((leggi|leggimi|dimmi|mostrami) (gli ultimi |i )?messaggi (di|da|con) |cosa (mi )?ha scritto |che (mi )?ha scritto |ultimi messaggi (di|da|con) )(?P<n>.+?)( su whatsapp)?$", self.wa_chat),
             (r"^(rispondi|rispondigli|rispondile|rispondi su whatsapp) a (?P<n>[^:,]+)[:,] ?(?P<t>.*)$", self.wa_scrivi),
+            # "scrivi a Marco che arrivo", "di' a Marco che...", "manda un whatsapp a Marco con scritto ..."
+            (r"^(scrivi|manda un messaggio|manda un whatsapp|invia un messaggio|manda|di'?|dì|dici|digli|avvisa) (a )?(?P<n>[A-Za-zÀ-ÿ][\wÀ-ÿ' ]{0,30}?) (che|con scritto|dicendo che|dicendogli che|dicendole che|di) (?P<t>.+)$", self.wa_scrivi),
             (r"^(scrivi|manda un messaggio|invia un messaggio) a (?P<n>[^:,]+)[:,] ?(?P<t>.*)$", self.wa_scrivi),
+            # "scrivi su whatsapp a Marco conta tutti i numeri da 1 a 100": nome della chat + richiesta, senza ':'
+            (r"^(scrivi|manda|invia|mandami)( un messaggio| un whatsapp| un messaggio whatsapp)?( su whatsapp| con whatsapp| via whatsapp| su wa)? a (?P<resto>.+)$", self.wa_scrivi_libero),
             # --- Teams ---
             (r"^(leggi |controlla )?(teams|messaggi (dei|dei miei) prof(essori)?)$", self.teams),
             # --- Promemoria, note, modalita' ---
@@ -626,15 +639,119 @@ class Interprete:
         righe = [f"{'Tu' if x.get('da_me') else (x.get('autore') or c['nome'])}: {x.get('testo') or '[media]'}" for x in msg[-6:]]
         return risposta(f"Ultimi messaggi con {c['nome']}:\n" + "\n".join(righe), whatsapp="leggi")
 
+    RX_COMPITO = re.compile(
+        r"^(conta|contare|elenca|elencare|scrivi(gli|le)?|fai|calcola|genera|crea|componi|inventa|racconta|spiega|traduci|"
+        r"riassumi|preparagli|preparale|una poesia|una barzelletta|una canzone|un riassunto|un elenco|la tabellina|"
+        r"i numeri|tutti i numeri|il meteo|il risultato|le istruzioni|la lista|l'elenco|che tempo|quanto fa|il tempo)\b", re.I)
+
+    NUMERI_PAROLE = {"zero": 0, "uno": 1, "un": 1, "una": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sei": 6, "sette": 7,
+                     "otto": 8, "nove": 9, "dieci": 10, "undici": 11, "dodici": 12, "tredici": 13, "quattordici": 14,
+                     "quindici": 15, "sedici": 16, "diciassette": 17, "diciotto": 18, "diciannove": 19}
+    DECINE = {"venti": 20, "trenta": 30, "quaranta": 40, "cinquanta": 50, "sessanta": 60, "settanta": 70, "ottanta": 80, "novanta": 90}
+
+    @classmethod
+    def _parola_in_numero(cls, p):
+        """'cento' -> 100, 'ventitre' -> 23, 'duecentocinquanta' -> 250, 'mille' -> 1000 (fino a 9999)."""
+        p = p.lower().replace("é", "e").replace("è", "e")
+        if p.isdigit():
+            return int(p)
+        tot = 0
+        m = re.match(r"^(\w*?)mil(?:le|a)(.*)$", p)
+        if m:
+            tot += (cls._parola_in_numero(m.group(1)) if m.group(1) else 1) * 1000
+            p = m.group(2)
+        m = re.match(r"^(\w*?)cento(.*)$", p)
+        if m:
+            tot += (cls._parola_in_numero(m.group(1)) if m.group(1) else 1) * 100
+            p = m.group(2)
+        if not p:
+            return tot
+        for d, v in cls.DECINE.items():
+            radice = d[:-1]
+            if p.startswith(d) or p.startswith(radice):
+                resto = p[len(d):] if p.startswith(d) else p[len(radice):]
+                return tot + v + (cls.NUMERI_PAROLE.get(resto, None) if resto else 0) if (not resto or resto in cls.NUMERI_PAROLE) else None
+        return tot + cls.NUMERI_PAROLE[p] if p in cls.NUMERI_PAROLE else None
+
+    def _contenuto_messaggio(self, richiesta):
+        """Se il testo e' un COMPITO ("conta da 1 a 100", "una poesia sul mare", "che tempo fa domani"),
+        lo esegue e restituisce (contenuto, provenienza); altrimenti (testo, "letterale")."""
+        r = richiesta.strip()
+        if not self.RX_COMPITO.match(r):
+            return r, "letterale"
+        # numeri scritti in lettere -> cifre ("da uno a cento" -> "da 1 a 100")
+        r = re.sub(r"\b(?:da|dal|dall'|a|al|fino a|fino al|del)\s+([a-zàèéìòù]+)\b",
+                   lambda x: x.group(0).replace(x.group(1), str(self._parola_in_numero(x.group(1))))
+                   if self._parola_in_numero(x.group(1)) is not None else x.group(0), r, flags=re.I)
+        m = re.search(r"numeri (?:da|dall'?|dal) ?(-?\d+) (?:a|al|fino a|fino al) (-?\d+)", r, re.I) or \
+            re.search(r"^conta(?:re)? (?:da|dall'?|dal) ?(-?\d+) (?:a|al|fino a|fino al) (-?\d+)", r, re.I) or \
+            re.search(r"^conta(?:re)? fino a (\d+)()", r, re.I)
+        if m:
+            a = int(m.group(1)) if m.group(2) else 1
+            b = int(m.group(2) or m.group(1))
+            passo = 1 if b >= a else -1
+            if abs(b - a) > 5000:
+                return None, "troppo"
+            return ", ".join(str(x) for x in range(a, b + passo, passo)), "calcolo"
+        m = re.search(r"tabellina del (\d+)", r, re.I)
+        if m:
+            n = int(m.group(1))
+            return "\n".join(f"{n} x {k} = {n * k}" for k in range(1, 11)), "calcolo"
+        # e' un comando di Jarvis? (meteo, calcoli, agenda...)
+        prova = re.sub(r"^(il risultato di|il meteo di|il tempo di)\s+", "", r, flags=re.I)
+        try:
+            ris = self._esegui(prova, 1)
+            if ris.get("esito") == "ok" and ris.get("testo"):
+                return ris["testo"], "comando"
+        except Exception:
+            pass
+        import intelligenza
+
+        if intelligenza.ia_disponibile():
+            testo = intelligenza.chiedi_ia([
+                {"role": "system", "content": intelligenza.personalita_jv() + " Scrivi SOLO il testo del messaggio WhatsApp "
+                 "che Riccardo vuole mandare, pronto da inviare, senza commenti prima o dopo e senza virgolette."},
+                {"role": "user", "content": r}])
+            if testo:
+                return testo.strip().strip('"«»'), "ia"
+        return r, "letterale"
+
+    def _manda_whatsapp(self, c, richiesta):
+        contenuto, origine = self._contenuto_messaggio(richiesta)
+        if origine == "troppo":
+            return risposta(errore_utente("Troppi numeri: WhatsApp non è un elenco telefonico. Massimo 5000."), "errore_utente")
+        anteprima = contenuto if len(contenuto) <= 160 else contenuto[:160] + "…"
+        import preferenze
+
+        if origine == "ia" and preferenze.leggi().get("conferma_ia", True):
+            self.in_attesa = ("wa", c["id"], c["nome"], contenuto)
+            return risposta(f"Ecco cosa manderei a {c['nome']}:\n«{contenuto}»\nLo mando? Rispondi «sì» o «no».", "incerto")
+        self.s["wa"]("invia", {"chat": c["id"], "testo": contenuto})
+        return risposta(f"Inviato a {c['nome']}: «{anteprima}»", whatsapp="invia")
+
+    def wa_scrivi_libero(self, m):
+        """'scrivi a Marco Rossi conta da 1 a 100': prova 3, 2, 1 parole come nome della chat."""
+        parole = m["resto"].strip().split()
+        for k in (3, 2, 1):
+            if len(parole) <= k:
+                continue
+            c, errore = self._trova_chat(" ".join(parole[:k]))
+            if c:
+                testo = re.sub(r"^(che|di|con scritto|dicendo che|dicendogli che|dicendole che)\s+", "", " ".join(parole[k:]).lstrip(":,- "), flags=re.I)
+                return self._manda_whatsapp(c, testo)
+        return risposta(errore_utente("A chi lo mando? Non trovo la chat. Esempio: 'scrivi a Marco: arrivo'."), "errore_utente")
+
     def wa_scrivi(self, m):
         testo = m["t"].strip()
         if not testo:
             return risposta(errore_utente(f"Cosa devo scrivere a {m['n'].strip()}? Il messaggio è vuoto."), "errore_utente")
         c, errore = self._trova_chat(m["n"])
         if errore:
-            return errore
-        self.s["wa"]("invia", {"chat": c["id"], "testo": testo})
-        return risposta(f"Inviato a {c['nome']}.", whatsapp="invia")
+            # es. "scrivi a Marco una poesia di natale": il nome era piu' corto, riprovo leggendo parola per parola
+            resto = re.sub(r"^.*?\ba\s+", "", m.string, count=1)
+            libero = self.wa_scrivi_libero(re.match(r"(?P<resto>.+)", resto))
+            return libero if libero.get("esito") != "errore_utente" else errore
+        return self._manda_whatsapp(c, testo)
 
     # ------------------------------ Teams ------------------------------
     def teams(self, _m):
