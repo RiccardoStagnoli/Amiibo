@@ -278,7 +278,7 @@ class Interprete:
             (r"^(salva|metti|scrivi|esporta|trasforma) (l'?ultima risposta|la risposta|questa risposta|quello che hai detto|la tua risposta)\b(?P<r>.*)$", self.salva_risposta),
             (r"^(crea|fai|fammi|genera|prepara|preparami|scrivi|scrivimi) ?(mi )?(un |una |un' )?(nuov[oa] )?(file|documento|foglio|tabella|pdf|word|excel|pagina web|script|lista)\b.*$", self.crea_file),
             (r"^(leggi|leggimi|controlla|dimmi|ci sono) (i )?(nuovi )?(messaggi|whatsapp)( whatsapp| nuovi| su whatsapp)?$|^(chi mi ha scritto|ho messaggi|messaggi whatsapp|whatsapp)( su whatsapp)?$", self.wa_leggi),
-            (r"^((leggi|leggimi|dimmi|mostrami) (gli ultimi |i )?messaggi (di|da|con) |cosa (mi )?ha scritto |che (mi )?ha scritto |ultimi messaggi (di|da|con) )(?P<n>.+?)( su whatsapp)?$", self.wa_chat),
+            (r"^((leggi|leggimi|dimmi|mostrami) (gli ultimi |i )?messaggi (di|da|con) |cosa (mi )?ha scritto |che (mi )?ha scritto |ultimi messaggi (di|da|con) |(ho|hai|ci sono) (dei |nuovi |altri )?messaggi (di|da) |mi ha scritto )(?P<n>.+?)( su whatsapp)?\??$", self.wa_chat),
             (r"^(rispondi|rispondigli|rispondile|rispondi su whatsapp) a (?P<n>[^:,]+)[:,] ?(?P<t>.*)$", self.wa_scrivi),
             # "scrivi a Marco che arrivo", "di' a Marco che...", "manda un whatsapp a Marco con scritto ..."
             (r"^(scrivi|manda un messaggio|manda un whatsapp|invia un messaggio|manda|di'?|dì|dici|digli|avvisa) (a )?(?P<n>[A-Za-zÀ-ÿ][\wÀ-ÿ' ]{0,30}?) (che|con scritto|dicendo che|dicendogli che|dicendole che|di) (?P<t>.+)$", self.wa_scrivi),
