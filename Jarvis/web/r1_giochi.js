@@ -114,6 +114,19 @@ async function scacchiPartita(elo, mioColore) {
     G.el('button', { onclick: () => { G.parla(G.a_caso(FRASI_VITTORIA_JV), 'felice'); fine('Hai abbandonato.'); } }, '🏳 Abbandona'),
     G.el('button', { onclick: () => scacchiImposta() }, '↻ Nuova'));
   G.area().replaceChildren(stato, scacchiera, barra);
+  // case perfettamente quadrate: lato intero in pixel, uguale per tutte le 64 case
+  function dimensiona() {
+    const area = G.area();
+    const libero = area.clientHeight - stato.offsetHeight - barra.offsetHeight - 10;
+    const cella = Math.max(16, Math.floor(Math.min(area.clientWidth, libero) / 8));
+    scacchiera.style.gridTemplateColumns = scacchiera.style.gridTemplateRows = `repeat(8, ${cella}px)`;
+    scacchiera.style.width = scacchiera.style.height = cella * 8 + 'px';
+    scacchiera.style.setProperty('--cella', cella + 'px');
+  }
+  dimensiona();
+  window.addEventListener('resize', dimensiona);
+  const fermaMotore = giocoAttivo;
+  giocoAttivo = () => { fermaMotore(); window.removeEventListener('resize', dimensiona); };
   G.parla(mioColore === 'w' ? 'Muovi tu, col bianco.' : 'Inizio io. Preparati.', 'normale');
 
   function casa(r, c) { // r,c sullo schermo -> nome casa

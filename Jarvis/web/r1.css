@@ -467,3 +467,8 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 #giochi .g-stato { min-height: 13px; font-size: 10.5px; }
 #giochi .g-barra button { padding: 4px 8px; font-size: 10.5px; }
 .pezzo { font-size: min(22px, calc(var(--spazio) / 8 * 0.82)); }
+
+/* scacchiera: dimensioni decise in JS (case quadrate, lato intero in pixel) */
+.scacchiera { aspect-ratio: auto; flex: none; }
+.casa { width: var(--cella); height: var(--cella); overflow: hidden; }
+.pezzo { font-size: calc(var(--cella) * 0.8); }
