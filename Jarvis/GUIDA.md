@@ -754,3 +754,24 @@ Se nessuna fonte basta risponde "Dati insufficienti per verificare" invece di in
 - **Foto dalla galleria**: `+` → **Galleria**: scegli una foto già fatta e JV propone le stesse azioni della fotocamera (leggi la scritta, risolvi l'esercizio, cos'è, salva, un'altra). I video vanno salvati con una descrizione.
 - **Fotocamera**: `+` → **Fotocamera**. Scatta con il cerchio o con il **tasto laterale** del R1; poi: **Leggi la scritta**, **Risolvi l'esercizio** (legge e risolve), **Cos'è?** (serve Ollama con un modello che vede: sul server `ollama pull moondream`; risposta segnata come non verificata), **Salva**, **Rifai**. Se il R1 non permette l'accesso diretto alla fotocamera, si apre la fotocamera del sistema. *Dati insufficienti per verificare* che la fotocamera del R1 sia accessibile alle creations: va provato sul dispositivo.
 - La lettura della scrittura è quella della sezione **Scrittura** del pannello: più la correggi, più impara la tua grafia.
+
+
+## Impostazioni di JV (menu ☰ → ⚙ Impostazioni)
+
+**Aspetto** (vale solo sul dispositivo dove lo cambi): tema scuro / chiaro / nero, colore dei tasti (arancio, blu, verde, viola), grandezza del testo, animazioni complete o ridotte (risparmio batteria), colore degli occhi.
+
+**Risposte** (vale ovunque: PC, telefono, R1):
+- lunghezza: breve / normale / lunga;
+- stile: normale, conciso, spiega (passo per passo, come a uno studente), formale;
+- voce: risponde a voce solo se parli tu, oppure sempre;
+- **istruzioni personali**: scrivi come vuoi che ti risponda (es. "usa esempi di moto"), come nelle preferenze di Claude. Le usa l'IA locale (Ollama); le regole di precisione (90%, niente invenzioni) restano più importanti.
+
+**Carattere**: insulti spenti / leggeri (prese in giro senza parolacce) / normali / pesanti (cattivo da subito); meme mai / a volte / spesso.
+
+**Cosa so di te**: l'elenco delle cose che JV ricorda di te. Puoi aggiungerne o toccare ✕ per fargliele dimenticare.
+
+**Altre funzioni in stile Claude**:
+- sotto le risposte lunghe: **Copia**, **Riprova** (rifà la stessa domanda), **Modifica** (rimette la domanda nella barra per correggerla; anche toccando la domanda);
+- **tasto stop** ■: mentre JV parla, il tasto arancio diventa stop e lo zittisce;
+- **suggerimenti** sopra la barra in una conversazione nuova (che tempo fa, che giorno è, fammi ridere, rapporto);
+- **ricerca** nel menu delle conversazioni.

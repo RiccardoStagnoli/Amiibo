@@ -136,6 +136,15 @@ def frasi_migliori(domanda, brani, quante=3):
     return candidate[:quante]
 
 
+def _pref_ia():
+    try:
+        import preferenze
+
+        return preferenze.per_ia()
+    except Exception:
+        return ""
+
+
 def _ollama(messaggi, timeout=240):
     if not getattr(config, "MODELLO_OLLAMA", ""):
         return None
@@ -166,7 +175,7 @@ def _con_brani(domanda, brani):
                            for n, b in enumerate(usate, 1))
     testo = _ollama([
         {"role": "system", "content": (
-            "Sei Jarvis. Rispondi in italiano, serio, preciso e breve (massimo 4 frasi), senza complimenti. "
+            "Sei Jarvis. Rispondi in italiano, serio e preciso, senza complimenti. " + _pref_ia() + " "
             "Usa SOLO gli ESTRATTI. Se non contengono la risposta scrivi esattamente 'Dati insufficienti per verificare.' "
             "Cita la fonte tra parentesi quadre, es. [1].")},
         {"role": "user", "content": f"ESTRATTI:\n{estratti}\n\nDOMANDA: {domanda}"},
@@ -176,7 +185,9 @@ def _con_brani(domanda, brani):
     if testo:  # l'IA dice che i brani non bastano: mi fido
         return None
     # senza IA: le frasi piu' pertinenti, cosi' come sono scritte nella fonte
-    migliori = utili[:3]
+    import preferenze
+
+    migliori = utili[:preferenze.frasi_risposta()]
     return " ".join(f for _, f, _ in migliori), [b for b in usate if any(bb is b for _, _, bb in migliori)]
 
 
@@ -209,7 +220,7 @@ def rispondi(domanda):
     # 3) IA locale, segnalata come non verificata
     testo = _ollama([
         {"role": "system", "content": (
-            "Sei Jarvis. Rispondi in italiano, serio e breve (massimo 4 frasi). Se non sei sicuro almeno al 90%, "
+            "Sei Jarvis. Rispondi in italiano, serio. " + _pref_ia() + " Se non sei sicuro almeno al 90%, "
             "rispondi solo 'Dati insufficienti per verificare.' Non inventare nomi, numeri o date.")},
         {"role": "user", "content": domanda},
     ])

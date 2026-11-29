@@ -326,3 +326,54 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 #app.chiamata #faccia.trascina { cursor: grabbing; scale: 1.08; box-shadow: 0 10px 26px #000c; transition: none; }
 #app.chiamata #faccia.aggancia { transition: left .25s cubic-bezier(.2, .8, .3, 1), top .25s cubic-bezier(.2, .8, .3, 1); }
 #app.chiamata #lungo { padding-top: 6px; }
+
+/* ---------------- temi e colori (Impostazioni) ---------------- */
+:root { --scala: 1; }
+:root[data-tema="chiaro"] { --sfondo: #f5f4ef; --menu: #ece9e1; --testo: #1f1e1d; --tenue: #6b6a65; --barra: #ffffff;
+  --bordo: #d9d5cb; --icone: #55534e; --scelta: #e3dfd5; --bianco: #2b2a28; }
+:root[data-tema="nero"] { --sfondo: #000; --menu: #0a0a0a; --barra: #161616; --bordo: #2c2c2c; --scelta: #222; }
+:root[data-accento="blu"] { --blu: #3b6fe0; --blu-chiaro: #5b8af0; }
+:root[data-accento="verde"] { --blu: #2f9e5b; --blu-chiaro: #45b874; }
+:root[data-accento="viola"] { --blu: #7c5cd6; --blu-chiaro: #9a7ef0; }
+:root[data-tema="chiaro"] #lungo .msg.io { background: #ffffff; border-color: #d9d5cb; }
+:root[data-tema="chiaro"] #app.chiamata #faccia, :root[data-tema="chiaro"] #coda { background: #ffffff; }
+:root[data-tema="chiaro"] .msg.io { background: var(--blu); color: #fff; }
+#didascalia, #lungo, .lista-conv, .messaggi { zoom: var(--scala); }
+:root.ridotte .occhi, :root.ridotte .occhio, :root.ridotte #meme svg, :root.ridotte #meme svg * { animation: none !important; }
+
+/* ---------------- Impostazioni ---------------- */
+#impostazioni { position: fixed; inset: 0; z-index: 11; background: var(--menu); display: flex; flex-direction: column;
+  padding: max(5px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom)); animation: entra .2s ease-out; }
+#impostazioni[hidden] { display: none; }
+.imp-corpo { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 10px; }
+.imp-corpo h3 { font-family: Georgia, serif; font-weight: 500; font-size: 13px; color: var(--tenue); margin: 12px 2px 6px; }
+.opzione { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 5px 0; font-size: 12px; }
+.opzione > span { flex: none; color: var(--testo); }
+.scelte { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
+.scelte button { padding: 4px 7px; border-radius: 8px; background: var(--barra); border: 1px solid var(--bordo); font-size: 11px; color: var(--testo); }
+.scelte button.si { background: var(--blu); border-color: var(--blu); color: #fff; }
+.scelte.colori button { width: 22px; height: 22px; padding: 0; border-radius: 50%; background: var(--c); border: 2px solid transparent; }
+.scelte.colori button.si { border-color: var(--testo); }
+.etichetta { display: block; font-size: 11px; color: var(--tenue); margin: 8px 2px 4px; }
+#istruzioni, #nuovo-fatto, .cerca { width: 100%; box-sizing: border-box; background: var(--barra); color: var(--testo); border: 1px solid var(--bordo);
+  border-radius: 10px; padding: 7px 9px; font: inherit; font-size: 12px; resize: none; outline: none; }
+.cerca { flex: none; margin-bottom: 4px; }
+.lista-fatti { display: flex; flex-direction: column; gap: 3px; }
+.fatto { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px; border-radius: 9px; background: var(--barra); font-size: 11.5px; }
+.fatto span { flex: 1; }
+.fatto button { color: var(--tenue); }
+.riga-fatto { display: flex; gap: 4px; margin-top: 4px; }
+.riga-fatto button { flex: none; width: 32px; border-radius: 10px; background: var(--blu); color: #fff; font-size: 16px; }
+.nota-imp { font-size: 10px; color: var(--tenue); margin: 10px 2px 0; line-height: 1.4; }
+.piede { margin-top: auto; }
+
+/* ---------------- funzioni in stile Claude ---------------- */
+.azioni-risposta { display: flex; gap: 4px; margin: 10px 0 4px; font-family: system-ui, sans-serif; }
+.azioni-risposta button { padding: 4px 9px; border-radius: 8px; border: 1px solid var(--bordo); background: transparent; color: var(--tenue); font-size: 11px; }
+.azioni-risposta button:active { background: var(--scelta); }
+#lungo-domanda { cursor: pointer; }
+#suggerimenti { flex: none; display: flex; gap: 4px; overflow-x: auto; margin: 0 2px 5px; scrollbar-width: none; }
+#suggerimenti[hidden] { display: none; }
+#suggerimenti button { flex: none; padding: 5px 9px; border-radius: 999px; background: var(--barra); border: 1px solid var(--bordo); font-size: 11px; color: var(--testo); }
+.tasto-voce.stop { background: var(--testo); color: var(--sfondo); }
+:root[data-tema="chiaro"] #didascalia.errore, :root[data-tema="chiaro"] #lungo-testo.errore, :root[data-tema="chiaro"] .msg.errore { color: #b8391f; }

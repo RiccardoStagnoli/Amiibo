@@ -94,6 +94,7 @@ function eLunga(testo) {
   const parole = testo.trim().split(/\s+/).length;
   return parole > 30 || /\n/.test(testo.trim()) || /[=^√×÷∫∑]|\d\s*[+\-*/:]\s*\d|\[\d+\]/.test(testo);
 }
+let ultimaDomanda = '';
 function apriChiamata(domanda, testo, errore) {
   $('#lungo-domanda').textContent = domanda;
   $('#lungo-domanda').hidden = !domanda;
@@ -364,9 +365,21 @@ function parla(testo) {
   return codaVoce;
 }
 
+let parlando = false;
+const ICONA_VOCE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10v4M10 7v10M14 9v6M18 10v4"/></svg>';
+const ICONA_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>';
+function aggiornaStop() { // come su Claude: mentre risponde il tasto diventa "stop"
+  const b = $('#btn-voce');
+  const stop = parlando && !modoVoce;
+  b.classList.toggle('stop', stop);
+  b.innerHTML = stop ? ICONA_STOP : ICONA_VOCE;
+  b.setAttribute('aria-label', stop ? 'Ferma' : 'Conversazione a voce');
+}
+
 async function parlaSubito(testo, rabbia = 0) {
   const t = perLaVoce(testo);
   if (!t) return;
+  parlando = true; aggiornaStop();
   faccia.classList.add('parla');
   faccia.dataset.interferenza = rabbia || '';
   scriviStato('Parlo…', true);
@@ -389,6 +402,7 @@ async function parlaSubito(testo, rabbia = 0) {
     audioAttuale = null;
     faccia.classList.remove('parla');
     faccia.dataset.interferenza = '';
+    parlando = false; aggiornaStop();
   }
 }
 
@@ -572,6 +586,7 @@ async function memeLocale(testo, aVoce) {
     await reazioneMeme(k, aVoce);
     return true;
   }
+  if (prefServer.meme === 'mai') return false; // con i meme spenti restano solo i comandi espliciti
   if (RX_INSULTO_A_JV.test(t)) { await reazioneMeme('criceto', aVoce); return true; }
   if (RX_SALUTO.test(t)) { await reazioneMeme('noot', aVoce, 'Noot noot! Ciao.'); return true; }
   if (RX_SCUSA_SOSPETTA.test(t)) { await reazioneMeme(Math.random() < 0.6 ? 'amongus' : 'sus', aVoce); return true; }
@@ -585,13 +600,16 @@ async function memeLocale(testo, aVoce) {
 
 // meme mentre pensa: comandi lunghi (riepilogo, compiti, guide...)
 function memeMentrePensa(comando) {
+  if (prefServer.meme === 'mai') return null;
   return /\b(analizza|riepilogo|rapporto|controlla (i )?compiti|scansiona|guida|pulizia|novit)/i.test(comando) && Math.random() < 0.5
     ? 'kowalski' : null;
 }
 
 // meme in reazione alla risposta del server
 function memePerRisposta(r, comando) {
-  const caso = Math.random();
+  const freq = prefServer.meme;
+  if (freq === 'mai') return null;
+  const caso = Math.random() * (freq === 'spesso' ? 0.55 : 1); // "spesso": soglie raggiunte piu' facilmente
   const testo = r.testo || '';
   if (r.esito === 'errore_utente') {
     erroriDiFila++; okDiFila = 0;
@@ -667,6 +685,8 @@ async function invia(testo, aVoce, foto = null) {
 }
 
 async function eseguiRichiesta(testo, aVoce, foto = null) {
+  mostraSuggerimenti(false);
+  if (!foto) ultimaDomanda = testo;
   ultimaAttivita = Date.now();
   if (comandoOcchi(testo)) { campo.value = ''; if (aVoce && !occhi.classList.contains('balla')) await parla('Fatto.'); return; }
   nascondiMeme();
@@ -701,7 +721,7 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
   }
   scriviStato('Pronto');
   // domanda a voce -> risposta a voce; domanda scritta -> risposta scritta
-  if (aVoce) await parla(r.testo);
+  if (aVoce || prefServer.voce_sempre) await parla(r.testo);
   occupato = false;
 }
 
@@ -748,6 +768,7 @@ function fermaModoVoce() {
   zittisci();
 }
 $('#btn-voce').addEventListener('click', async () => {
+  if (parlando && !modoVoce) { zittisci(); return; } // tasto stop
   if (modoVoce) { fermaModoVoce(); mostra('Conversazione a voce chiusa.'); return; }
   modoVoce = true;
   $('#btn-voce').classList.add('attivo');
@@ -821,6 +842,7 @@ async function apriMenu() {
   try {
     const conv = await api('/api/conversazioni');
     if (!conv.length) { lista.replaceChildren(el('p', { class: 'vuoto' }, 'Nessuna conversazione salvata.')); return; }
+    tutteConv = conv;
     lista.replaceChildren(...conv.map((c) => el('button', {
       class: 'voce-conv' + (c.id === idConversazione ? ' attuale' : ''), onclick: () => apriConversazione(c.id),
     }, el('b', {}, c.titolo), el('small', {}, `${quando(c.aggiornata)} · ${Math.ceil(c.messaggi / 2)} domande`))));
@@ -847,6 +869,7 @@ $('#btn-chiudi-menu').addEventListener('click', () => { $('#menu').hidden = true
 $('#btn-nuova').addEventListener('click', () => {
   idConversazione = null; memoria.scrivi('jarvis_r1_conv', null);
   $('#menu').hidden = true; mostra('Nuova conversazione.'); umore('felice', 1500);
+  chiudiChiamata(); mostraSuggerimenti(true);
 });
 $('#btn-indietro').addEventListener('click', () => { $('#storico').hidden = true; apriMenu(); });
 $('#btn-continua').addEventListener('click', () => {
@@ -985,7 +1008,10 @@ async function controllaServer() {
   } catch { p.className = 'punto ko'; return null; }
 }
 
-(async () => {
+async function avvioJV() {
+  applicaLocali();
+  try { prefServer = await api('/api/preferenze'); } catch { /* server non raggiungibile: valori base */ }
+  if (!idConversazione) mostraSuggerimenti(true);
   umoreBase = memoria.leggi('jarvis_r1_occhi') || 'normale';
   occhiScelti = umoreBase !== 'normale';
   if (!UMORI.includes(umoreBase)) umoreBase = 'normale';
@@ -996,4 +1022,105 @@ async function controllaServer() {
   mostra(pr ? `${saluto}, ${pr.nome || 'Riccardo'}.` : 'Server non raggiungibile.', !pr);
   if (!pr) umore('rosso', 3000);
   setInterval(controllaServer, 30000);
-})();
+}
+
+
+// =========================================================================
+// IMPOSTAZIONI (tema, colori, testo, risposte, carattere, memoria)
+// =========================================================================
+let prefServer = { lunghezza: 'normale', stile: 'normale', insulti: 'normali', meme: 'a volte', istruzioni: '', voce_sempre: false };
+const PREF_BASE = { tema: 'scuro', accento: 'arancio', testo: 'normale', animazioni: 'complete', occhi: 'normale' };
+let prefLocali = (() => { try { return { ...PREF_BASE, ...JSON.parse(localStorage.getItem('jv_pref') || '{}') }; } catch { return { ...PREF_BASE }; } })();
+
+function applicaLocali() {
+  const r = document.documentElement;
+  r.dataset.tema = prefLocali.tema;
+  r.dataset.accento = prefLocali.accento;
+  r.style.setProperty('--scala', { piccolo: 0.9, normale: 1, grande: 1.18 }[prefLocali.testo] || 1);
+  r.classList.toggle('ridotte', prefLocali.animazioni === 'ridotte');
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(r).getPropertyValue('--sfondo').trim() || '#262624';
+}
+function salvaLocali() { try { localStorage.setItem('jv_pref', JSON.stringify(prefLocali)); } catch { /* */ } }
+
+function segnaScelte() {
+  document.querySelectorAll('#impostazioni .scelte').forEach((g) => {
+    const v = g.dataset.locale ? prefLocali[g.dataset.locale] : String(prefServer[g.dataset.server]);
+    g.querySelectorAll('button').forEach((b) => b.classList.toggle('si', b.dataset.v === v));
+  });
+  $('#istruzioni').value = prefServer.istruzioni || '';
+}
+
+async function caricaFatti() {
+  const box = $('#lista-fatti');
+  try {
+    const m = await api('/api/memoria');
+    const fatti = m.fatti || [];
+    box.replaceChildren(...(fatti.length ? fatti.map((f) => el('div', { class: 'fatto' }, el('span', {}, f.testo),
+      el('button', { 'aria-label': 'Dimentica', onclick: async () => { await api('/api/memoria/elimina', { tipo: 'fatto', id: f.id }); caricaFatti(); } }, '✕')))
+      : [el('p', { class: 'vuoto' }, 'Niente, per ora. Insegnami qualcosa qui sotto o dimmi "ricorda che...".')]));
+  } catch (e) { box.replaceChildren(el('p', { class: 'vuoto' }, e.message)); }
+}
+
+$('#btn-impostazioni').addEventListener('click', async () => {
+  $('#menu').hidden = true; $('#impostazioni').hidden = false;
+  try { prefServer = await api('/api/preferenze'); } catch { /* restano quelle note */ }
+  segnaScelte(); caricaFatti();
+  $('#info-imp').textContent = 'Aspetto: vale solo su questo dispositivo. Risposte, carattere e memoria: valgono ovunque (PC, telefono, R1).';
+});
+$('#btn-chiudi-imp').addEventListener('click', () => { $('#impostazioni').hidden = true; });
+$('#impostazioni').addEventListener('click', async (e) => {
+  const b = e.target.closest('.scelte button');
+  if (!b) return;
+  const g = b.parentElement;
+  if (g.dataset.locale) {
+    prefLocali[g.dataset.locale] = b.dataset.v; salvaLocali(); applicaLocali();
+    if (g.dataset.locale === 'occhi') { umoreBase = b.dataset.v; occhiScelti = umoreBase !== 'normale'; memoria.scrivi('jarvis_r1_occhi', umoreBase); umore(umoreBase); }
+  } else {
+    const v = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : b.dataset.v;
+    try { prefServer = await api('/api/preferenze', { [g.dataset.server]: v }); } catch (err) { mostra(err.message, true); }
+  }
+  segnaScelte(); suono('clic');
+});
+$('#btn-salva-istruzioni').addEventListener('click', async () => {
+  try { prefServer = await api('/api/preferenze', { istruzioni: $('#istruzioni').value }); $('#btn-salva-istruzioni').textContent = 'Salvate ✓'; }
+  catch (err) { $('#btn-salva-istruzioni').textContent = err.message; }
+  setTimeout(() => { $('#btn-salva-istruzioni').textContent = 'Salva istruzioni'; }, 1800);
+});
+async function aggiungiFatto() {
+  const t = $('#nuovo-fatto').value.trim();
+  if (!t) return;
+  try { await api('/api/memoria/fatto', { testo: t }); $('#nuovo-fatto').value = ''; caricaFatti(); } catch (err) { $('#info-imp').textContent = err.message; }
+}
+$('#btn-nuovo-fatto').addEventListener('click', aggiungiFatto);
+$('#nuovo-fatto').addEventListener('keydown', (e) => { if (e.key === 'Enter') aggiungiFatto(); });
+
+// =========================================================================
+// IN STILE CLAUDE: copia / riprova / modifica, suggerimenti, ricerca conversazioni
+// =========================================================================
+$('#btn-copia').addEventListener('click', async () => {
+  const t = $('#lungo-testo').textContent;
+  try { await navigator.clipboard.writeText(t); }
+  catch { const r = document.createRange(); r.selectNodeContents($('#lungo-testo')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand('copy'); }
+  $('#btn-copia').textContent = 'Copiato ✓'; setTimeout(() => { $('#btn-copia').textContent = 'Copia'; }, 1500);
+});
+$('#btn-riprova').addEventListener('click', () => { if (ultimaDomanda) invia(ultimaDomanda, false); });
+function modificaDomanda() {
+  if (!ultimaDomanda) return;
+  chiudiChiamata(); campo.value = ultimaDomanda; aggiornaBarra(); campo.focus();
+}
+$('#btn-modifica').addEventListener('click', modificaDomanda);
+$('#lungo-domanda').addEventListener('click', modificaDomanda);
+
+function mostraSuggerimenti(si) { $('#suggerimenti').hidden = !si; }
+$('#suggerimenti').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) invia(b.textContent, prefServer.voce_sempre); });
+
+let tutteConv = [];
+$('#cerca-conv').addEventListener('input', () => {
+  const q = $('#cerca-conv').value.trim().toLowerCase();
+  $('#lista-conv').querySelectorAll('.voce-conv').forEach((b, i) => {
+    b.hidden = q && !(tutteConv[i] && tutteConv[i].titolo.toLowerCase().includes(q));
+  });
+});
+SUONI.clic = () => nota(1200, 900, 0, 0.04, 'square', 0.03);
+
+avvioJV();

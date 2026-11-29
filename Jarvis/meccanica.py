@@ -263,6 +263,12 @@ def _chiedi_a_ollama(domanda, brani):
         "Indica tra parentesi quadre il numero dell'estratto usato, ad esempio [1]. "
         "Se usi il manuale 'la_vettura_automobile_1907', ricorda che e' del 1907."
     )
+    try:
+        import preferenze
+
+        istruzioni += " " + preferenze.per_ia()
+    except Exception:
+        pass
     corpo = {
         "model": config.MODELLO_OLLAMA,
         "stream": False,

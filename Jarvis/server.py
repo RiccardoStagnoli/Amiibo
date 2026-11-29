@@ -664,6 +664,17 @@ def comando():
     return jsonify(r)
 
 
+# ============================== PREFERENZE ==============================
+@app.route("/api/preferenze", methods=["GET", "POST"])
+@richiede_accesso
+def api_preferenze():
+    import preferenze
+
+    if request.method == "POST":
+        return jsonify(preferenze.aggiorna(request.get_json(silent=True) or {}))
+    return jsonify(preferenze.leggi())
+
+
 # ============================ CONVERSAZIONI ============================
 @app.route("/api/conversazioni")
 @richiede_accesso

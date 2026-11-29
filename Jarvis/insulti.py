@@ -230,6 +230,11 @@ def componi(spiegazione):
     """Insulto + spiegazione secca dell'errore."""
     if not getattr(config, "INSULTI_ATTIVI", True):
         return spiegazione
+    import preferenze
+
+    livello_pref = preferenze.leggi()["insulti"]
+    if livello_pref == "spenti":
+        return spiegazione
     n, minuti = _registra_errore()
     umore = getattr(_contesto, "umore", "")
     umore = {"rosso": "arrabbiato", "dubbio": "", "pensa": "", "ascolto": "", "normale": ""}.get(umore, umore)
@@ -239,7 +244,13 @@ def componi(spiegazione):
     if getattr(config, "INSULTI_CON_IA", False):
         insulto = _con_ia(spiegazione, n, minuti, umore, richiesta)
     if not insulto:
-        insulto = _combina(spiegazione, n, minuti, umore, richiesta, irritazione)
+        if livello_pref == "leggeri":  # prese in giro gentili: niente parolacce, al massimo livello 1
+            insulto = _combina(spiegazione, 1, minuti, "", "", 0)
+            for parola in ("coglione", "pirla", "capra", "babbeo", "somaro"):
+                insulto = insulto.replace(parola, "genio").replace(parola.capitalize(), "Genio")
+        else:
+            extra = 2 if livello_pref == "pesanti" else 0  # piu' cattivo da subito
+            insulto = _combina(spiegazione, n + extra, minuti, umore, richiesta, irritazione + (2 if extra else 0))
     return f"{insulto} {spiegazione}".strip()
 
 

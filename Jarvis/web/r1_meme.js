@@ -390,7 +390,8 @@ function mostraMeme(chiave, durataMs = 3600, umoreDiPrima = null) {
   const m = MEME[chiave];
   if (!m) return null;
   const nomeUmore = umoreDiPrima || (typeof umoreAttuale !== 'undefined' ? umoreAttuale : 'normale');
-  const colore = COLORI_UMORE[nomeUmore] || BIANCO;
+  let colore = COLORI_UMORE[nomeUmore] || BIANCO;
+  if (colore === BIANCO) colore = getComputedStyle(document.documentElement).getPropertyValue('--bianco').trim() || BIANCO; // tema chiaro: tratti scuri
   const strato = document.getElementById('meme');
   // i tratti della faccia (occhi, bocca, sopracciglia, scritte) prendono il colore dell'umore;
   // gli oggetti del meme (fiamme, fiocco, arcobaleno...) restano dei loro colori

@@ -30,9 +30,21 @@
   </main>
 
   <section id="lungo" aria-live="polite">
-    <div class="msg io" id="lungo-domanda"></div>
+    <div class="msg io" id="lungo-domanda" title="Tocca per modificare la domanda"></div>
     <div id="lungo-testo"></div>
+    <div class="azioni-risposta">
+      <button type="button" id="btn-copia">Copia</button>
+      <button type="button" id="btn-riprova">Riprova</button>
+      <button type="button" id="btn-modifica">Modifica</button>
+    </div>
   </section>
+
+  <div id="suggerimenti" hidden>
+    <button type="button">Che tempo fa?</button>
+    <button type="button">Che giorno è oggi?</button>
+    <button type="button">Fammi ridere</button>
+    <button type="button">Rapporto</button>
+  </div>
 
   <div id="coda" hidden>
     <span id="coda-testo"></span>
@@ -70,7 +82,9 @@
     </button>
   </div>
   <button class="nuova" id="btn-nuova">+ Nuova conversazione</button>
+  <input id="cerca-conv" class="cerca" placeholder="Cerca nelle conversazioni" aria-label="Cerca nelle conversazioni">
   <div id="lista-conv" class="lista-conv"></div>
+  <button class="nuova piede" id="btn-impostazioni">⚙ Impostazioni</button>
 </aside>
 
 <section id="camera" hidden>
@@ -97,6 +111,40 @@
     <button type="button" data-azione="rifai">Rifai</button>
   </div>
 </section>
+
+<aside id="impostazioni" hidden>
+  <div class="menu-testa">
+    <button class="tasto-icona" id="btn-chiudi-imp" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong>Impostazioni</strong>
+  </div>
+  <div class="imp-corpo">
+    <h3>Aspetto</h3>
+    <div class="opzione"><span>Tema</span><div class="scelte" data-locale="tema"><button data-v="scuro">Scuro</button><button data-v="chiaro">Chiaro</button><button data-v="nero">Nero</button></div></div>
+    <div class="opzione"><span>Colore</span><div class="scelte colori" data-locale="accento"><button data-v="arancio" style="--c:#c96442"></button><button data-v="blu" style="--c:#3b6fe0"></button><button data-v="verde" style="--c:#2f9e5b"></button><button data-v="viola" style="--c:#7c5cd6"></button></div></div>
+    <div class="opzione"><span>Testo</span><div class="scelte" data-locale="testo"><button data-v="piccolo">A−</button><button data-v="normale">A</button><button data-v="grande">A+</button></div></div>
+    <div class="opzione"><span>Animazioni</span><div class="scelte" data-locale="animazioni"><button data-v="complete">Complete</button><button data-v="ridotte">Ridotte</button></div></div>
+    <div class="opzione"><span>Occhi</span><div class="scelte" data-locale="occhi"><button data-v="normale">Bianchi</button><button data-v="ascolto">Verdi</button><button data-v="azzurro">Azzurri</button><button data-v="rosso">Rossi</button></div></div>
+
+    <h3>Risposte</h3>
+    <div class="opzione"><span>Lunghezza</span><div class="scelte" data-server="lunghezza"><button data-v="breve">Breve</button><button data-v="normale">Normale</button><button data-v="dettagliata">Lunga</button></div></div>
+    <div class="opzione"><span>Stile</span><div class="scelte" data-server="stile"><button data-v="normale">Normale</button><button data-v="conciso">Conciso</button><button data-v="spiegazione">Spiega</button><button data-v="formale">Formale</button></div></div>
+    <div class="opzione"><span>Voce</span><div class="scelte" data-server="voce_sempre"><button data-v="false">Solo se parlo</button><button data-v="true">Sempre</button></div></div>
+    <label class="etichetta" for="istruzioni">Come vuoi che ti risponda? (istruzioni personali)</label>
+    <textarea id="istruzioni" rows="3" maxlength="600" placeholder="Es. usa esempi di moto; dammi sempre le unità di misura"></textarea>
+    <button class="nuova" id="btn-salva-istruzioni">Salva istruzioni</button>
+
+    <h3>Carattere</h3>
+    <div class="opzione"><span>Insulti</span><div class="scelte" data-server="insulti"><button data-v="spenti">No</button><button data-v="leggeri">Leggeri</button><button data-v="normali">Normali</button><button data-v="pesanti">Pesanti</button></div></div>
+    <div class="opzione"><span>Meme</span><div class="scelte" data-server="meme"><button data-v="mai">Mai</button><button data-v="a volte">A volte</button><button data-v="spesso">Spesso</button></div></div>
+
+    <h3>Cosa so di te</h3>
+    <div id="lista-fatti" class="lista-fatti"></div>
+    <div class="riga-fatto"><input id="nuovo-fatto" placeholder="Insegnami qualcosa su di te"><button id="btn-nuovo-fatto" aria-label="Aggiungi">＋</button></div>
+    <p class="nota-imp" id="info-imp"></p>
+  </div>
+</aside>
 
 <section id="storico" hidden>
   <div class="menu-testa">
