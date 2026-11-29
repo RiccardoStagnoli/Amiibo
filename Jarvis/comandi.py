@@ -201,6 +201,7 @@ class Interprete:
                 return self.esegui(comando_simile, 1)
 
         domanda = originale.rstrip().endswith("?") or re.match(PAROLE_DOMANDA, t)
+        d = None
         # 2) con un'IA (Ollama sul PC o Gemini): capisce richieste qualunque
         if _profondita == 0 and intelligenza.ia_disponibile():
             catalogo = AIUTO + " Altri: " + ", ".join(f"'{c}'" for c in intelligenza.INTENTI)
@@ -230,6 +231,18 @@ class Interprete:
         # 3) domanda: cerco nelle mie fonti (memoria, manuali, documenti, Wikipedia, notizie)
         if domanda or len(t.split()) >= 4:
             solo = self._fonte(t)
+            meccanica = intelligenza.e_meccanica(t) or bool(ia_attiva and d and d.get("meccanica"))
+            if ia_attiva and solo is None and not meccanica:
+                # con l'IA attiva: i manuali solo per la meccanica, le notizie dalle fonti, il resto all'IA
+                import sapere
+
+                if sapere.RX_ATTUALITA.search(orig):
+                    g = sapere.rispondi(orig)
+                    if g["esito"] == "ok":
+                        return risposta(g["testo"], g["esito"], fonti=g["fonti"])
+                libera = self._chiacchiera(orig, ia_attiva, reazione)
+                if libera:
+                    return libera
             testo, brani = self.s["chiedi"](t, solo=solo)
             if brani:
                 return risposta(testo, "ok", fonti=[{"manuale": b["manuale"], "sezione": b["sezione"]} for b in brani])
@@ -972,7 +985,8 @@ class Interprete:
     @staticmethod
     def _fonte(t):
         """Domande personali ('la mia moto', 'il mio prof') solo dalla memoria, mai dai manuali."""
-        return "memoria" if re.search(r"\b(mio|mia|miei|mie|me|io|mi|ho|sono)\b", t) else None
+        # "mi spieghi...", "ci sono..." non sono domande su di me
+        return "memoria" if re.search(r"\b(mio|mia|miei|mie|me|io|ho)\b", t) else None
 
     def chiedi(self, domanda):
         if not domanda.strip():

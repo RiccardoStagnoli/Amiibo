@@ -320,12 +320,29 @@ def e_un_insulto(frase):
     return True
 
 
+# domande da cercare nei manuali (meccanica): le altre, con l'IA attiva, le risponde l'IA
+RX_MECCANICA = re.compile(
+    r"\b(meccanic\w*|motor\w*|moto|motocicl\w*|scooter|auto|automobil\w*|macchin\w*|vettur\w*|carburator\w*|pistone|pistoni|"
+    r"cilindr\w*|biell\w*|albero (motore|a camme|di trasmissione)|camme|valvol\w*|candel\w*|frizion\w*|cambio|marce|"
+    r"trasmission\w*|ingranagg\w*|cuscinett\w*|freni|freno|frenat\w*|sospension\w*|ammortizzator\w*|forcell\w*|"
+    r"telaio|catena|pignone|corona|olio motore|lubrific\w*|radiator\w*|raffreddament\w*|iniezion\w*|iniettor\w*|"
+    r"turbo\w*|compression\w*|cilindrata|coppia motrice|coppia|potenza|cavalli|giri al minuto|rpm|scarico|marmitt\w*|"
+    r"accension\w*|spinterogeno|alternator\w*|differenzial\w*|semiass\w*|pneumatic\w*|gomme|cerchi|bullon\w*|vite|viti|"
+    r"filettatur\w*|tornio|fresa\w*|saldatur\w*|tolleranz\w*|disegno tecnico|materiali|acciai\w*|ghisa|lega|leghe|"
+    r"resistenza dei materiali|termodinamic\w*|ciclo otto|ciclo diesel|due tempi|quattro tempi|2t|4t|officina)\b", re.I)
+
+
+def e_meccanica(frase):
+    return bool(RX_MECCANICA.search(frase))
+
+
 def chiacchiera(frase, storia):
     """Risposta libera col carattere di JV, quando non e' un comando e le fonti non bastano."""
     import preferenze
 
     contesto = [{"role": "user" if r == "io" else "assistant", "content": t[:400]} for r, t in storia[-6:]]
-    sistema = (personalita_jv() + " Rispondi in italiano. Se e' una domanda su fatti (storia, scienza, numeri, date, "
+    sistema = (personalita_jv() + " Rispondi in italiano. Se e' una domanda vera (spiegazioni, consigli, cultura), "
+               "rispondi in modo completo e corretto, anche con piu' frasi, mantenendo il tuo carattere. Se e' una domanda su fatti (storia, scienza, numeri, date, "
                "persone reali) e non sei sicuro almeno al 90%, rispondi solo 'Dati insufficienti per verificare.' "
                "Non inventare nomi, numeri o date. " + preferenze.per_ia())
     return chiedi_ia([{"role": "system", "content": sistema}, *contesto, {"role": "user", "content": frase}])
@@ -351,6 +368,8 @@ def instrada(frase, storia, catalogo):
         "carattere; se non sei sicuro almeno al 90% di un fatto dillo); "
         '"chiarisci" se manca un\'informazione indispensabile (allora "testo": una domanda breve).\n'
         '"emozione": una tra ' + ", ".join(EMOZIONI) + " (come ti fa sentire la richiesta).\n"
+        '"meccanica": true se la richiesta riguarda meccanica, motori, moto, auto, macchine, materiali o '
+        'disegno tecnico (si cerca nei manuali), altrimenti false.\n'
         '"insulto": true se Riccardo ti ha insultato o offeso, altrimenti false (se true: emozione "arrabbiato").\n'
         '"meme": il nome di un meme SOLO se l\'argomento ci sta davvero bene, altrimenti null. Meme: ' + meme + ".\n"
         + preferenze.per_ia() + "\nEsempi:\n"
