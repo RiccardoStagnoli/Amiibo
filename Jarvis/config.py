@@ -102,6 +102,8 @@ EFFETTO_VOCE = "jarvis"
 VELOCITA_PIPER = 1.0
 # Voce di JV sul Rabbit R1: "robottino" (acuta, da piccolo robot), "jarvis" o "nessuno"
 VOCE_R1 = "robottino"
+# Voce di base usata da JV (scaricata da sola la prima volta, 63 MB). Piu' dolce di quella di Jarvis.
+VOCE_PIPER_R1 = "it_IT-paola-medium"
 
 # ------------------------- APP PER TELEFONO (GUIDA, Fase 19) -------------------------
 # Indirizzo da aprire sul telefono (mostrato come QR in Impostazioni), es. l'indirizzo

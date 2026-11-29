@@ -7,8 +7,9 @@ github.com/OHF-Voice/piper1-gpl, licenza GPL).
 - L'audio e' mandato al browser (PC, telefono, Rabbit R1), che lo riproduce:
   stessa voce su tutti i dispositivi.
 - EFFETTO_VOCE = "jarvis" aggiunge un leggero effetto metallico da assistente.
-- "robottino" (usato da JV sul Rabbit R1): voce piu' acuta e da piccolo robot,
-  stessa durata (tono alzato, leggero tremolo e suono "digitale").
+- "robottino" (usato da JV sul Rabbit R1): voce dolce da piccolo robot, piu' acuta e
+  piu' veloce ma chiara (tono alzato, leggero luccichio metallico, niente distorsioni).
+  JV usa una sua voce (config.VOCE_PIPER_R1, di base it_IT-paola-medium).
 
 Voci italiane disponibili (config.VOCE_PIPER):
   it_IT-riccardo-x_low  maschile, qualita' bassa (28 MB)
@@ -30,8 +31,7 @@ CARTELLA_VOCI = os.path.join(CARTELLA, "modelli", "voci")
 CARTELLA_CACHE = os.path.join(CARTELLA, "dati", "cache_voce")
 MAX_CACHE = 300  # file audio tenuti in cache
 
-_voce = None
-_nome_caricato = None
+_voci = {}  # nome -> voce Piper caricata
 _blocco = threading.Lock()
 
 
@@ -41,13 +41,12 @@ def disponibile():
     return importlib.util.find_spec("piper") is not None
 
 
-def _carica():
-    global _voce, _nome_caricato
+def _carica(nome=None):
     from piper import PiperVoice
 
-    nome = getattr(config, "VOCE_PIPER", "it_IT-riccardo-x_low")
-    if _voce is not None and _nome_caricato == nome:
-        return _voce
+    nome = nome or getattr(config, "VOCE_PIPER", "it_IT-riccardo-x_low")
+    if nome in _voci:
+        return _voci[nome]
     modello = os.path.join(CARTELLA_VOCI, nome + ".onnx")
     if not os.path.exists(modello) or not os.path.exists(modello + ".json"):
         os.makedirs(CARTELLA_VOCI, exist_ok=True)
@@ -57,9 +56,8 @@ def _carica():
 
         print(f"Scarico la voce {nome} (solo la prima volta)...")
         download_voice(nome, Path(CARTELLA_VOCI))
-    _voce = PiperVoice.load(modello)
-    _nome_caricato = nome
-    return _voce
+    _voci[nome] = PiperVoice.load(modello)
+    return _voci[nome]
 
 
 def _effetto_jarvis(campioni, frequenza):
@@ -75,25 +73,26 @@ def _effetto_jarvis(campioni, frequenza):
     return (y / picco * 30000).astype(np.int16)
 
 
-ALTEZZA_ROBOTTINO = 1.45  # quanto alzare il tono (1.0 = voce normale)
+ALTEZZA_ROBOTTINO = 1.22  # quanto alzare il tono (1.0 = voce normale)
+DURATA_ROBOTTINO = 0.82   # durata finale rispetto alla voce normale (minore = piu' veloce)
 
 
 def _effetto_robottino(campioni, frequenza):
-    """Voce da piccolo robot: (l'audio arriva gia' rallentato) tono alzato ricampionando,
-    tremolo veloce e leggera riduzione di risoluzione per il suono digitale."""
+    """Voce dolce da piccolo robot: tono alzato ricampionando, un velo metallico
+    leggerissimo e alti ammorbiditi (niente tremolo forte ne' distorsione: resta chiara)."""
     import numpy as np
 
     x = campioni.astype(np.float32)
     n = int(len(x) / ALTEZZA_ROBOTTINO)
     x = np.interp(np.arange(n) * ALTEZZA_ROBOTTINO, np.arange(len(x)), x)
-    t = np.arange(n) / frequenza
-    x = x * (0.82 + 0.18 * np.sin(2 * np.pi * 38 * t))  # tremolo "elettronico"
     y = x.copy()
-    d = int(frequenza * 0.004)
-    y[d:] += 0.3 * x[:-d]  # eco cortissimo, metallico
+    d = max(1, int(frequenza * 0.0025))
+    y[d:] += 0.18 * x[:-d]  # velo metallico, appena percettibile
+    t = np.arange(n) / frequenza
+    y = y * (0.95 + 0.05 * np.sin(2 * np.pi * 24 * t))  # vibrazione elettronica minima
+    y = np.convolve(y, np.ones(3) / 3, mode="same")  # ammorbidisce le frequenze aspre
     picco = float(np.max(np.abs(y))) or 1.0
-    y = np.round(y / picco * 64) / 64  # 7 bit circa: suono digitale
-    return (y * 29000).astype(np.int16)
+    return (y / picco * 27000).astype(np.int16)
 
 
 def sintetizza(testo, effetto=None):
@@ -102,11 +101,17 @@ def sintetizza(testo, effetto=None):
     testo = (testo or "").strip()[:1500]
     if not testo:
         raise ValueError("Testo vuoto")
-    nome = getattr(config, "VOCE_PIPER", "it_IT-riccardo-x_low")
+    import re
+
+    testo = re.sub(r"\bJV\b", "Gei Vi", testo)  # pronuncia del nome
     if effetto is None:
         effetto = getattr(config, "EFFETTO_VOCE", "jarvis")
+    nome = getattr(config, "VOCE_PIPER", "it_IT-riccardo-x_low")
+    if effetto == "robottino":
+        nome = getattr(config, "VOCE_PIPER_R1", "it_IT-paola-medium") or nome
     velocita = float(getattr(config, "VELOCITA_PIPER", 1.0))
-    chiave = hashlib.sha1(f"{nome}|{effetto}|{velocita}|{testo}".encode("utf-8")).hexdigest()
+    chiave = hashlib.sha1(f"{nome}|{effetto}|{velocita}|{ALTEZZA_ROBOTTINO}|{DURATA_ROBOTTINO}|{testo}"
+                          .encode("utf-8")).hexdigest()
     os.makedirs(CARTELLA_CACHE, exist_ok=True)
     in_cache = os.path.join(CARTELLA_CACHE, chiave + ".wav")
     if os.path.exists(in_cache):
@@ -117,10 +122,10 @@ def sintetizza(testo, effetto=None):
     from piper import SynthesisConfig
 
     with _blocco:
-        voce = _carica()
+        voce = _carica(nome)
         grezzo = io.BytesIO()
         with wave.open(grezzo, "wb") as w:
-            lunghezza = velocita * (ALTEZZA_ROBOTTINO if effetto == "robottino" else 1.0)
+            lunghezza = velocita * (ALTEZZA_ROBOTTINO * DURATA_ROBOTTINO if effetto == "robottino" else 1.0)
             voce.synthesize_wav(testo, w, syn_config=SynthesisConfig(length_scale=lunghezza))
     grezzo.seek(0)
     with wave.open(grezzo, "rb") as r:
