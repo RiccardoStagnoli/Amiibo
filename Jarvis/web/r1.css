@@ -1,11 +1,16 @@
 /* JARVIS - versione Rabbit R1 (schermo piccolo, va bene anche su telefono) */
 :root {
-  --sfondo: #000;
-  --testo: #f2f2f2;
-  --tenue: #8a8f98;
-  --barra: #2e2f33;
-  --bordo: #45474d;
-  --blu: #3268e8;
+  /* toni caldi in stile Claude */
+  --sfondo: #262624;
+  --menu: #1f1e1d;
+  --testo: #f5f4ef;
+  --tenue: #a6a39a;
+  --barra: #30302e;
+  --bordo: #4a4945;
+  --icone: #c2c0b6;
+  --blu: #c96442;       /* tasto principale: arancio terracotta */
+  --blu-chiaro: #d97757;
+  --scelta: #3a3936;
   --bianco: #f4f6f8;
   --verde: #3dff6e;
   --rosso: #ff4b2b;
@@ -22,7 +27,8 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 
 /* ----------------------------- testa ----------------------------- */
 .testa { display: flex; align-items: center; gap: 8px; height: 32px; flex: none; }
-#stato { flex: 1; text-align: center; font-size: 13px; color: var(--tenue); letter-spacing: .02em; }
+.nome { font-family: Georgia, "Times New Roman", serif; font-size: 17px; font-weight: 600; color: var(--testo); letter-spacing: .04em; }
+#stato { flex: 1; text-align: right; margin-right: 4px; font-size: 13px; color: var(--tenue); letter-spacing: .02em; }
 #stato.vivo { color: var(--testo); }
 .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--tenue); margin-right: 8px; }
 .punto.ok { background: var(--verde); }
@@ -45,10 +51,11 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 }
 #didascalia {
   margin: 0; max-width: 94%; max-height: 4.2em; overflow: hidden; text-align: center;
-  font-size: clamp(12px, calc(var(--u) * 4.2), 18px); line-height: 1.4; color: var(--testo);
+  font-size: clamp(13px, calc(var(--u) * 4.4), 19px); line-height: 1.4; color: var(--testo);
+  font-family: Georgia, "Times New Roman", serif;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; cursor: pointer;
 }
-#didascalia.errore { color: #ffb4a6; }
+#didascalia.errore { color: #f0a58c; }
 
 /* sbattere le palpebre */
 .palpebre .occhio { transform: scaleY(.08); transition-duration: .09s; }
@@ -84,42 +91,46 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 /* ----------------------------- barra ----------------------------- */
 .barra {
   flex: none; display: flex; align-items: center; gap: 4px; height: 48px;
-  padding: 0 4px 0 6px; background: var(--barra); border: 1px solid var(--bordo); border-radius: 999px;
+  padding: 0 5px 0 6px; background: var(--barra); border: 1px solid var(--bordo); border-radius: 18px;
+  box-shadow: 0 2px 10px #00000040;
 }
 #testo {
   flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; color: var(--testo);
   font: inherit; font-size: 15px;
 }
-#testo::placeholder { color: #a9abb0; }
-.tasto-voce { width: 38px; height: 38px; padding: 8px; border-radius: 50%; background: var(--blu); color: #fff; flex: none; }
-.tasto-voce.attivo, #btn-mic.attivo { background: var(--rosso); color: #fff; animation: respira 1.2s infinite; }
-#btn-mic.attivo { border-radius: 50%; }
+#testo::placeholder { color: #8f8c84; }
+.barra .tasto-icona { color: var(--icone); }
+.tasto-voce { width: 36px; height: 36px; padding: 8px; border-radius: 11px; background: var(--blu); color: #fff; flex: none; }
+.tasto-voce:active { background: var(--blu-chiaro); }
+.tasto-voce.attivo, #btn-mic.attivo { background: var(--blu-chiaro); color: #fff; animation: respira 1.2s infinite; }
+#btn-mic.attivo { border-radius: 11px; }
 
 /* --------------------------- menu e storico --------------------------- */
 #menu, #storico {
-  position: fixed; inset: 0; z-index: 10; background: #0b0c0e; display: flex; flex-direction: column;
+  position: fixed; inset: 0; z-index: 10; background: var(--menu); display: flex; flex-direction: column;
   padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
 }
 #menu[hidden], #storico[hidden] { display: none; }
 #menu { animation: entra .2s ease-out; }
 @keyframes entra { from { transform: translateX(-30%); opacity: 0; } }
 .menu-testa { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 36px; flex: none; }
-.menu-testa strong { flex: 1; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-testa strong { flex: 1; font-size: 16px; font-family: Georgia, "Times New Roman", serif; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nuova {
-  flex: none; margin: 6px 0; padding: 10px; border-radius: 12px; background: var(--barra);
-  border: 1px solid var(--bordo); text-align: left; font-size: 14px;
+  flex: none; margin: 6px 0; padding: 10px 12px; border-radius: 10px; background: var(--barra);
+  border: 1px solid var(--bordo); text-align: left; font-size: 14px; color: var(--testo);
 }
 .lista-conv, .messaggi { flex: 1; overflow-y: auto; min-height: 0; }
-.voce-conv { display: block; width: 100%; text-align: left; padding: 9px 6px; border-bottom: 1px solid #1e2024; }
+.voce-conv { display: block; width: 100%; text-align: left; padding: 9px 10px; border-radius: 10px; margin: 1px 0; }
+.voce-conv:active { background: var(--barra); }
 .voce-conv b { display: block; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voce-conv small { color: var(--tenue); font-size: 11px; }
-.voce-conv.attuale b { color: var(--verde); }
+.voce-conv.attuale { background: var(--scelta); }
 .vuoto { color: var(--tenue); font-size: 13px; padding: 10px 4px; }
 .msg { margin: 6px 0; padding: 8px 10px; border-radius: 14px; font-size: 14px; line-height: 1.4; max-width: 88%; white-space: pre-wrap; overflow-wrap: anywhere; }
-.msg.io { margin-left: auto; background: var(--blu); }
-.msg.jarvis { background: var(--barra); }
-.msg.errore { color: #ffb4a6; }
-.msg small { display: block; color: #c9ccd2; opacity: .7; font-size: 10px; margin-top: 3px; }
+.msg.io { margin-left: auto; background: #141413; border: 1px solid #3a3936; }
+.msg.jarvis { background: none; padding-left: 2px; max-width: 100%; font-family: Georgia, "Times New Roman", serif; font-size: 15px; }
+.msg.errore { color: #f0a58c; }
+.msg small { display: block; color: var(--tenue); font-family: system-ui, sans-serif; opacity: .7; font-size: 10px; margin-top: 3px; }
 
 @media (max-height: 300px) {
   .testa { height: 26px; }

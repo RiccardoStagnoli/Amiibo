@@ -360,7 +360,7 @@ async function caricaAllegato() {
     await api('/api/media', fd, true);
     mostra('Salvato. Ritrovalo con "cerca foto ' + campo.value.trim().split(/\s+/)[0] + '".');
     umore('felice', 2000);
-    allegato = null; campo.value = ''; campo.placeholder = 'Scrivi a Jarvis'; $('#file').value = '';
+    allegato = null; campo.value = ''; campo.placeholder = 'Scrivi a JV'; $('#file').value = '';
   } catch (err) {
     mostra(err.message, true); umore('arrabbiato', 3000);
   } finally { scriviStato('Pronto'); }

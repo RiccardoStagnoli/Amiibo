@@ -295,7 +295,7 @@ Regola del 90%: se il nome del programma o del gioco non corrisponde almeno al 9
 
 **Rabbit R1:** sul R1 non si può installare Tailscale, quindi serve un indirizzo pubblico HTTPS:
 1. Sul server, nel Prompt dei comandi: `tailscale funnel --bg 8080`. La prima volta Tailscale può mostrare un link per abilitare HTTPS/Funnel nel pannello di amministrazione: aprilo e conferma, poi ripeti il comando. Tailscale mostra un indirizzo tipo `https://nome-pc.tuo-nome.ts.net`. Con `ACCESSO_REMOTO = True` e la password, chi apre quell'indirizzo deve fare l'accesso. Dopo 5 password sbagliate l'IP viene bloccato per 10 minuti.
-2. Indirizzo da usare sul R1: `https://nome-pc.tuo-nome.ts.net/r1`. È una versione dedicata (va bene anche sul telefono):
+2. Indirizzo da usare sul R1: `https://nome-pc.tuo-nome.ts.net/r1`. È una versione dedicata chiamata **JV** (nome corto per lo schermo piccolo; colori caldi con tasto arancio, in stile Claude; va bene anche sul telefono):
    - **faccina**: due occhi che sbattono le palpebre e si guardano intorno. **Bianchi** normale, **verdi** quando ascolta o ha fatto, **rossi** errore, **rossi arrabbiati** quando sbagli tu, **dubbiosi** quando non è sicuro (sotto il 90%), **socchiusi** dopo 3 minuti di inattività. Ogni tanto cambia espressione da sola;
    - comandi per gli occhi: `occhi rossi`, `occhi verdi`, `occhi bianchi`, `occhi arrabbiati`, `occhi felici`, `occhi tristi` (resta così finché non lo cambi);
    - **barra in basso**: `+` allega foto/video (serve una descrizione di almeno 2 parole), campo di testo (risposta scritta), microfono (domanda a voce → risposta a voce), tasto blu = conversazione a voce continua (di' "basta" o "grazie" per chiudere);
