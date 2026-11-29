@@ -1,0 +1,120 @@
+/* JV per PC: stessa estetica della versione Rabbit R1, schermo diviso: JV da una parte, chat dall'altra.
+   Si carica DOPO r1.css e cambia solo l'impaginazione e le misure per lo schermo grande. */
+
+html, body { overflow: hidden; }
+body { font-size: 15px; }
+
+#app {
+  display: grid; height: 100dvh; box-sizing: border-box; padding: 12px 18px 16px; gap: 8px 22px;
+  grid-template-columns: minmax(300px, 38%) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+  grid-template-areas:
+    "testa testa"
+    "faccia chat"
+    "faccia sugg"
+    "faccia coda"
+    "faccia allega"
+    "faccia barra";
+}
+#app.destra {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 38%);
+  grid-template-areas:
+    "testa testa"
+    "chat faccia"
+    "sugg faccia"
+    "coda faccia"
+    "allega faccia"
+    "barra faccia";
+}
+.testa { grid-area: testa; height: 40px; }
+.nome { font-size: 22px; }
+#stato { font-size: 13px; }
+.tasto-icona { width: 36px; height: 36px; padding: 7px; }
+
+/* ---- JV, sempre visibile ---- */
+#faccia {
+  grid-area: faccia; position: relative; min-height: 0; border-radius: 26px;
+  background: radial-gradient(120% 90% at 50% 40%, color-mix(in srgb, var(--barra) 70%, transparent), transparent 70%), var(--menu);
+  border: 1px solid var(--bordo); padding: 20px; justify-content: center; gap: 22px;
+}
+.occhio { width: clamp(70px, 8.5vw, 170px); height: clamp(92px, 11vw, 220px); max-width: none; max-height: none; min-width: 0; min-height: 0; }
+.occhi { gap: clamp(30px, 3.6vw, 70px); }
+#meme { width: min(90%, 520px); }
+#didascalia { font-size: 17px; max-width: 88%; max-height: 7em; -webkit-line-clamp: unset; }
+
+/* la modalita' "videochiamata" del R1 non serve: JV resta sempre grande */
+#app.chiamata #faccia { position: relative; inset: auto; width: auto; height: auto; animation: none; padding: 20px;
+  border-radius: 26px; background: var(--menu); box-shadow: none; top: auto; right: auto; }
+#app.chiamata .occhio { width: clamp(70px, 8.5vw, 170px); height: clamp(92px, 11vw, 220px); border-radius: 22%; }
+#app.chiamata #didascalia { display: block; }
+#app.chiamata .occhi { gap: clamp(30px, 3.6vw, 70px); }
+#lungo, #app.chiamata #lungo { display: none !important; }
+
+/* ---- chat, come su Claude ---- */
+#chat { grid-area: chat; min-height: 0; overflow-y: auto; padding: 6px 4px 10px; scroll-behavior: smooth; }
+#chat > * { max-width: 780px; margin-left: auto; margin-right: auto; }
+.chat-vuota { text-align: center; color: var(--tenue); margin-top: 14vh !important; }
+.chat-vuota h2 { font-family: Georgia, serif; font-weight: 400; font-size: 34px; color: var(--testo); margin: 0 0 8px; }
+.chat-vuota p { font-size: 15px; line-height: 1.5; }
+.m-io { display: flex; justify-content: flex-end; margin: 18px auto 6px !important; }
+.m-io .bolla { max-width: 78%; padding: 10px 14px; border-radius: 18px; background: var(--barra); border: 1px solid var(--bordo);
+  white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; line-height: 1.45; }
+.m-io .bolla img { display: block; max-width: 220px; border-radius: 10px; margin-top: 6px; }
+.m-jv { display: flex; gap: 12px; margin: 10px auto !important; }
+.m-jv .avatar { flex: none; display: flex; gap: 3px; padding: 6px 6px; height: fit-content; border-radius: 9px; background: var(--barra); margin-top: 2px; }
+.m-jv .avatar i { display: block; width: 6px; height: 10px; border-radius: 2px; background: var(--bianco); }
+.m-jv.errore .avatar i { background: #ff4b2b; }
+.m-jv .corpo { min-width: 0; flex: 1; }
+.m-jv .testo { font-family: Georgia, "Times New Roman", serif; font-size: 16.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.m-jv.errore .testo { color: #f0a58c; }
+:root[data-tema="chiaro"] .m-jv.errore .testo { color: #b8391f; }
+.m-jv .azioni { display: flex; gap: 4px; margin-top: 6px; opacity: 0; transition: opacity .15s; }
+.m-jv:hover .azioni, .m-jv:last-child .azioni { opacity: 1; }
+.m-jv .azioni button { padding: 3px 9px; border-radius: 7px; border: 1px solid var(--bordo); color: var(--tenue); font-size: 12px; }
+.m-jv .azioni button:hover { background: var(--scelta); color: var(--testo); }
+.file-creato { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  background: var(--barra); border: 1px solid var(--bordo); max-width: 420px; text-decoration: none; color: var(--testo); }
+.file-creato .ico { width: 38px; height: 46px; border-radius: 6px; background: var(--blu); color: #fff; font: 700 11px system-ui;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; box-sizing: border-box; }
+.file-creato b { display: block; font-size: 14px; } .file-creato small { color: var(--tenue); font-size: 12px; }
+.file-creato:hover { border-color: var(--blu); }
+.immagine-creata { display: block; margin-top: 10px; max-width: min(100%, 520px); border-radius: 14px; border: 1px solid var(--bordo); }
+.pensa-chat { color: var(--tenue); font-style: italic; }
+.pensa-chat::after { content: '…'; animation: respira 1s infinite; }
+
+/* ---- parte bassa (stesse barre del R1, piu' grandi) ---- */
+#suggerimenti { grid-area: sugg; justify-content: center; margin: 0; }
+#suggerimenti button { font-size: 13px; padding: 7px 13px; }
+#coda { grid-area: coda; margin: 0 auto; width: min(100%, 780px); font-size: 13px; }
+#menu-allega { grid-area: allega; margin: 0 auto; width: min(100%, 780px); flex-direction: row; }
+#menu-allega button { font-size: 14px; flex: 1; }
+.barra { grid-area: barra; height: 58px; width: min(100%, 780px); margin: 0 auto; box-sizing: border-box; border-radius: 22px; padding: 0 8px 0 10px; }
+#testo { font-size: 16px; }
+.tasto-voce { width: 42px; height: 42px; padding: 10px; border-radius: 13px; }
+
+/* ---- finestre sopra (menu, impostazioni, giochi, fotocamera): pannelli, non schermo intero ---- */
+#menu { inset: 0 auto 0 0; width: 340px; border-right: 1px solid var(--bordo); box-shadow: 10px 0 40px #0006; padding: 14px; }
+#app.destra ~ #menu { inset: 0 0 0 auto; border-right: 0; border-left: 1px solid var(--bordo); }
+#impostazioni, #storico { inset: 5vh auto auto 50%; transform: translateX(-50%); width: min(620px, 94vw); height: 90vh;
+  border-radius: 20px; border: 1px solid var(--bordo); box-shadow: 0 30px 80px #000a; padding: 16px 18px; animation: none; }
+#impostazioni .opzione { font-size: 14px; } #impostazioni .scelte button { font-size: 13px; padding: 6px 11px; }
+#impostazioni .imp-corpo h3 { font-size: 16px; }
+#giochi { inset: 4vh auto auto 50%; transform: translateX(-50%); width: min(560px, 94vw); height: 92vh; border-radius: 20px;
+  border: 1px solid var(--bordo); box-shadow: 0 30px 80px #000a; padding: 14px; animation: none; --spazio: calc(92vh - 150px); }
+#giochi .menu-testa { height: 36px; } #gioco-frase { font-size: 15px; }
+#camera { inset: 8vh auto auto 50%; transform: translateX(-50%); width: min(720px, 94vw); height: 80vh; border-radius: 20px; overflow: hidden; }
+.sfondo-modale { position: fixed; inset: 0; background: #0008; z-index: 9; }
+.sfondo-modale[hidden] { display: none; }
+.link-pannello { display: block; text-align: center; text-decoration: none; }
+
+@media (max-width: 760px) { /* finestra stretta: JV sopra, chat sotto */
+  #app, #app.destra { grid-template-columns: 1fr; grid-template-rows: auto 34% minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas: "testa" "faccia" "chat" "sugg" "coda" "allega" "barra"; }
+}
+/* giochi su PC: testi e pulsanti piu' grandi */
+#giochi .g-stato { font-size: 14px; min-height: 18px; }
+#giochi .g-barra button, #giochi .scelte button { font-size: 13px; padding: 6px 12px; }
+#giochi .g-opzione, #giochi .g-nota { font-size: 14px; }
+#giochi .voce-gioco b { font-size: 15px; } #giochi .voce-gioco small { font-size: 12px; } #giochi .icona-gioco { font-size: 30px; }
+#giochi .lista-giochi { gap: 10px; } #giochi .voce-gioco { padding: 16px 6px; }
+#giochi .lettere button { font-size: 15px; padding: 7px 0; }

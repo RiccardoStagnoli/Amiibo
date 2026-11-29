@@ -807,3 +807,26 @@ JV (la versione per Rabbit R1) manda ogni richiesta allo **stesso cervello** del
 - `mandami l'ultima risposta su whatsapp` → manda l'ultima risposta.
 
 Su JV, quando legge i messaggi diventa una **nuvoletta di chat verde con i suoi occhi** che scorrono le righe (con suono di notifica e messaggi che spuntano); quando invia, la nuvoletta sorride, parte un aeroplanino e compaiono le spunte blu. È una nuvoletta generica, non il logo ufficiale di WhatsApp (marchio registrato).
+
+
+## JV per PC (il "gemello" del Rabbit R1)
+
+Aprendo **http://localhost:8080** (o l'app installata) ora si apre **JV per PC**: stessa estetica, stessa faccina, stessi meme, voce, giochi e impostazioni della versione R1, ma con lo **schermo diviso**: JV sempre visibile da un lato, la **chat** (come su Claude) dall'altro.
+- **⇄** in alto: sposta JV a destra o a sinistra (lo ricorda).
+- **⚙** in alto (o menu ☰ → Impostazioni): le impostazioni del R1 più la sezione **Computer**: lato di JV, **"Jarvis attivazione" sempre in ascolto** (come Alexa), link al **pannello avanzato** e alla versione R1.
+- Nella chat: le tue domande a destra (clic per modificarle e rimandarle), le risposte di JV con **Copia** e **Riprova**; i file creati compaiono come schede da scaricare, le immagini direttamente.
+- Menu ☰: le conversazioni salvate si aprono nella chat. Invio manda il messaggio, Esc chiude le finestre.
+- Il **pannello classico** con tutte le sezioni (QR di WhatsApp, Teams, Google, Msi, GitHub, compiti, documenti...) è su **http://localhost:8080/pannello**.
+- La versione R1 (`/r1`) è invariata.
+
+## Creare file e immagini
+
+- `crea un file lista.txt con scritto: latte / pane / uova` → file di testo (" / " = a capo). Funziona con **qualunque estensione di testo**: .md, .csv, .json, .html, .py, .js, .xml, .ini, .sql...
+- `crea un documento word chiamato appunti con scritto: # Titolo / testo...` → **Word (.docx)** (le righe che iniziano con "# " diventano titoli).
+- `crea un excel chiamato voti con scritto: materia;voto / matematica;8 / storia;7,5` → **Excel (.xlsx)** (colonne separate da ; , o tab; i numeri restano numeri).
+- `fammi un pdf chiamato prova con scritto: ...` → **PDF**.
+- `salva l'ultima risposta in un pdf` (o word, txt...) → salva quello che JV ha appena risposto.
+- `crea un pdf sulla fotosintesi` → il contenuto lo scrive l'**IA locale** (serve Ollama): segnato come **non verificato**.
+- `crea un'immagine di una moto rossa al tramonto` → **immagine generata dall'IA** con Pollinations (gratis, senza chiave; la descrizione viene mandata a quel servizio online). È inventata, non una foto vera. Se il servizio è occupato riprova da solo un paio di volte.
+- I file finiscono in `C:\Jarvis\dati\creati` e si scaricano dalla chat. Per sicurezza non crea .exe, .dll, .msi, .ps1, .vbs e simili.
+- Non crea presentazioni PowerPoint (.pptx).

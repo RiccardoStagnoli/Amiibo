@@ -32,7 +32,7 @@ CARTELLA = os.path.dirname(os.path.abspath(__file__))
 CARTELLA_WEB = os.path.join(CARTELLA, "web")
 CARTELLA_DATI = os.path.join(CARTELLA, "dati")
 API_WHATSAPP = "http://127.0.0.1:3010"
-FILE_WEB = ("r1.css", "r1.js", "r1_meme.js", "r1_giochi.js", "r1_scacchi_motore.js", "chess.js", "style.css", "app.js", "manifest.json", "icona.svg", "icona-192.png", "icona-512.png")
+FILE_WEB = ("pc.css", "pc.js", "r1.css", "r1.js", "r1_meme.js", "r1_giochi.js", "r1_scacchi_motore.js", "chess.js", "style.css", "app.js", "manifest.json", "icona.svg", "icona-192.png", "icona-512.png")
 
 os.makedirs(CARTELLA_DATI, exist_ok=True)
 
@@ -101,7 +101,7 @@ def accesso():
             session["autorizzato"] = True
             extra.registra("accesso", "riuscito", ip)
             dopo = session.pop("dopo", "")
-            return redirect(dopo if dopo in ("/r1", "/r1/installa") else "/")
+            return redirect(dopo if dopo in ("/r1", "/r1/installa", "/pannello", "/whatsapp-qr") else "/")
         else:
             _tentativi.setdefault(ip, []).append(time.time())
             extra.registra("accesso", "PASSWORD ERRATA", ip)
@@ -119,6 +119,14 @@ def accesso():
 @app.route("/")
 @richiede_accesso
 def pagina():
+    """JV per PC: stessa estetica del Rabbit R1, JV da un lato e la chat dall'altro."""
+    return send_from_directory(CARTELLA_WEB, "pc.html")
+
+
+@app.route("/pannello")
+@richiede_accesso
+def pannello_avanzato():
+    """Il pannello classico con tutte le sezioni (QR WhatsApp, Teams, Google, Msi, GitHub, compiti...)."""
     return send_from_directory(CARTELLA_WEB, "index.html")
 
 
