@@ -805,3 +805,5 @@ JV (la versione per Rabbit R1) manda ogni richiesta allo **stesso cervello** del
 - `scrivi a Marco: arrivo` / `rispondi a Marco: sì alle 18` → invia. Basta una parte del nome ("Marco" per "Marco Rossi") se è l'unica chat che corrisponde; se ce n'è più d'una JV chiede il nome esatto (regola del 90%);
 - `<qualunque domanda> e rispondimi su whatsapp` (o `..., mandamelo su whatsapp`) → risponde qui **e** ti manda la risposta su WhatsApp, nella chat con te stesso;
 - `mandami l'ultima risposta su whatsapp` → manda l'ultima risposta.
+
+Su JV, quando legge i messaggi diventa una **nuvoletta di chat verde con i suoi occhi** che scorrono le righe (con suono di notifica e messaggi che spuntano); quando invia, la nuvoletta sorride, parte un aeroplanino e compaiono le spunte blu. È una nuvoletta generica, non il logo ufficiale di WhatsApp (marchio registrato).

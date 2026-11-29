@@ -317,6 +317,38 @@ function mostraMeteo(tipo) {
   return mostraMeme('meteo_' + tipo, m.durata, 'normale');
 }
 
+
+// ---------------- WHATSAPP: JV diventa una nuvoletta di chat verde con i suoi occhi ----------------
+// (forma generica di nuvoletta, non il logo ufficiale di WhatsApp)
+const VERDE_CHAT = '#25d366';
+const NUVOLETTA = `<path d="M100 18 C64 18 40 40 40 68 C40 82 46 94 56 102 L50 124 L74 112 C82 116 90 118 100 118 C136 118 160 96 160 68 C160 40 136 18 100 18Z" fill="${VERDE_CHAT}"/>
+  <path d="M100 24 C68 24 46 44 46 68 C46 80 51 90 60 98 L56 114 L74 105 C82 109 90 112 100 112 C132 112 154 92 154 68 C154 44 132 24 100 24Z" fill="#2be071" opacity=".55"/>`;
+const SPECIALI = {
+  wa_leggi: { nome: 'Leggo WhatsApp', durata: 2800, suono: 'notifica_wa', sottofondo: ['tastieraPiano', 900],
+    svg: `<g class="m-pulsa">${NUVOLETTA}</g>
+      <g class="m-legge"><rect x="76" y="50" width="16" height="22" rx="5" fill="#fff"/><rect x="108" y="50" width="16" height="22" rx="5" fill="#fff"/>
+        <circle class="m-pupilla" cx="84" cy="62" r="4.5" fill="${NERO}"/><circle class="m-pupilla" cx="116" cy="62" r="4.5" fill="${NERO}"/></g>
+      <g class="m-messaggi">
+        <g class="m-msg" style="animation-delay:0s"><rect x="150" y="30" width="44" height="14" rx="7" fill="#fff"/><rect x="156" y="35" width="28" height="4" rx="2" fill="#9aa4ae"/></g>
+        <g class="m-msg" style="animation-delay:.5s"><rect x="6" y="64" width="40" height="14" rx="7" fill="#dcf8c6"/><rect x="12" y="69" width="26" height="4" rx="2" fill="#7a9a6a"/></g>
+        <g class="m-msg" style="animation-delay:1s"><rect x="152" y="92" width="42" height="14" rx="7" fill="#fff"/><rect x="158" y="97" width="22" height="4" rx="2" fill="#9aa4ae"/></g>
+      </g>
+      <circle cx="146" cy="26" r="11" fill="#ff3b30"/><text x="146" y="30.5" font-size="12" font-weight="800" text-anchor="middle" fill="#fff" font-family="system-ui">!</text>` },
+  wa_invia: { nome: 'Invio su WhatsApp', durata: 2600, suono: 'invio_wa',
+    svg: `<g class="m-salta">${NUVOLETTA}
+        <path d="M78 64 q7 -9 14 0 M108 64 q7 -9 14 0" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M88 82 Q100 92 112 82" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+      <g class="m-vola"><path d="M150 70 L190 52 L176 92 L168 76Z" fill="#fff"/><path d="M168 76 L190 52" stroke="#c9d3dc" stroke-width="2"/></g>
+      <g class="m-spunte"><path d="M64 128 l6 6 l12 -12 M76 128 l6 6 l12 -12" stroke="#34b7f1" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>` },
+};
+function mostraSpeciale(chiave) {
+  const m = SPECIALI[chiave];
+  if (!m) return null;
+  MEME[chiave] = { nome: m.nome, svg: m.svg, frasi: [m.nome], suono: m.suono };
+  if (m.sottofondo) SOTTOFONDO[chiave] = m.sottofondo; else delete SOTTOFONDO[chiave];
+  return mostraMeme(chiave, m.durata, 'normale');
+}
+
 // melodie extra per i meme (usano nota() di r1.js)
 // rumore bianco filtrato (esplosioni, urla, colpi)
 function rumore(inizio, durata, freq, tipo = 'lowpass', volume = 0.2) {
@@ -364,6 +396,8 @@ const SUONI_MEME = {
   vento: () => rumore(0, 1.6, 500 + Math.random() * 300, 'bandpass', 0.14),
   pioggia: () => { rumore(0, 1.6, 3500, 'highpass', 0.12); for (let i = 0; i < 6; i++) rumore(Math.random() * 1.4, 0.02, 5000, 'highpass', 0.15); },
   temporale: () => { rumore(0, 1.6, 3500, 'highpass', 0.12); if (Math.random() < 0.55) { rumore(0.2, 1.3, 140, 'lowpass', 0.5); nota(60, 35, 0.2, 1.1, 'sine', 0.3); } },
+  notifica_wa: () => { nota(1318, 1318, 0, 0.09, 'sine', 0.12); nota(1760, 1760, 0.11, 0.14, 'sine', 0.12); },
+  invio_wa: () => { rumore(0, 0.35, 2500, 'bandpass', 0.12); nota(900, 1800, 0, 0.22, 'sine', 0.06); nota(1568, 1568, 0.35, 0.07, 'sine', 0.08); },
   campanelli: () => [1568, 2093, 1760].forEach((f, i) => nota(f, f, i * 0.35 + Math.random() * 0.1, 0.5, 'sine', 0.045)),
 };
 

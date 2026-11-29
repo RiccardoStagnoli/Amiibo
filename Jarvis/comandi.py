@@ -88,7 +88,7 @@ class Interprete:
                 inviata = self._manda_a_me(r.get("testo", ""), "")
                 self.ultima_risposta = r.get("testo", "")
                 if inviata["esito"] == "ok":
-                    r = dict(r, testo=r.get("testo", "") + "\n(Mandato anche su WhatsApp.)")
+                    r = dict(r, testo=r.get("testo", "") + "\n(Mandato anche su WhatsApp.)", whatsapp="invia")
                 else:
                     r = dict(r, testo=r.get("testo", "") + "\n" + inviata["testo"])
                 return r
@@ -105,7 +105,7 @@ class Interprete:
             self.s["wa"]("invia_a_me", {"testo": "🤖 JV: " + testo[:4000]})
         except Exception as e:
             return risposta(f"WhatsApp non collegato o servizio spento ({e}). Collegalo dal pannello: Impostazioni.", "errore")
-        return risposta(conferma or "Mandato su WhatsApp.")
+        return risposta(conferma or "Mandato su WhatsApp.", whatsapp="invia")
 
     def _esegui(self, frase, _profondita=0):
         originale = (frase or "").strip()
@@ -480,7 +480,7 @@ class Interprete:
         """Messaggi non letti: chi ti ha scritto e COSA (ultimi messaggi di ogni chat). Non li segna come letti."""
         chat = [c for c in self.s["wa"]("chat") if c["non_letti"] > 0]
         if not chat:
-            return risposta("Nessun messaggio WhatsApp non letto.")
+            return risposta("Nessun messaggio WhatsApp non letto.", whatsapp="leggi")
         parti = []
         for c in chat[:6]:
             try:
@@ -492,7 +492,8 @@ class Interprete:
                                for x in msg[-min(c["non_letti"], 5):])
             parti.append(f"{c['nome']} ({c['non_letti']}): {testi or c.get('ultimo', '')}")
         altre = f" Altre {len(chat) - 6} chat con messaggi non letti." if len(chat) > 6 else ""
-        return risposta(f"{len(chat)} chat con messaggi non letti.\n" + "\n".join(parti) + altre, azione_pannello="rapporto")
+        return risposta(f"{len(chat)} chat con messaggi non letti.\n" + "\n".join(parti) + altre, azione_pannello="rapporto",
+                        whatsapp="leggi")
 
     def _trova_chat(self, nome):
         """Chat con il nome piu' simile; (chat, None) se sicuro al 90%, altrimenti (None, risposta d'errore)."""
@@ -522,7 +523,7 @@ class Interprete:
         if not msg:
             return risposta(f"Nessun messaggio con {c['nome']}.")
         righe = [f"{'Tu' if x.get('da_me') else (x.get('autore') or c['nome'])}: {x.get('testo') or '[media]'}" for x in msg[-6:]]
-        return risposta(f"Ultimi messaggi con {c['nome']}:\n" + "\n".join(righe))
+        return risposta(f"Ultimi messaggi con {c['nome']}:\n" + "\n".join(righe), whatsapp="leggi")
 
     def wa_scrivi(self, m):
         testo = m["t"].strip()
@@ -532,7 +533,7 @@ class Interprete:
         if errore:
             return errore
         self.s["wa"]("invia", {"chat": c["id"], "testo": testo})
-        return risposta(f"Inviato a {c['nome']}.")
+        return risposta(f"Inviato a {c['nome']}.", whatsapp="invia")
 
     # ------------------------------ Teams ------------------------------
     def teams(self, _m):

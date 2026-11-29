@@ -715,9 +715,13 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
     r = { testo: e.message === 'Failed to fetch' ? 'Server non raggiungibile.' : e.message, esito: 'errore' };
   }
   const errore = r.esito === 'errore' || r.esito === 'errore_utente';
-  mostraRisposta(testo, r.testo, errore);
+  if (r.whatsapp && eLunga(r.testo)) { // prima l'animazione grande, poi il testo a tutto schermo
+    mostra(r.whatsapp === 'invia' ? 'Invio…' : 'Leggo WhatsApp…');
+    setTimeout(() => mostraRisposta(testo, r.testo, errore), 2700);
+  } else mostraRisposta(testo, r.testo, errore);
   umorePerEsito(r.esito, r.testo);
-  if (r.meteo && r.meteo.tipo) mostraMeteo(r.meteo.tipo); // JV diventa il sole, la nuvola, la pioggia...
+  if (r.whatsapp) mostraSpeciale(r.whatsapp === 'invia' ? 'wa_invia' : 'wa_leggi'); // JV diventa una nuvoletta di chat
+  else if (r.meteo && r.meteo.tipo) mostraMeteo(r.meteo.tipo); // JV diventa il sole, la nuvola, la pioggia...
   else {
     const meme = memePerRisposta(r, testo);
     if (meme) mostraMeme(meme, 4200, umorePrima);

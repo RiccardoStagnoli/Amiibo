@@ -486,3 +486,13 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .tessera.v1024, .tessera.v2048, .tessera.v4096 { font-size: calc(var(--cella) * 0.24); }
 .cm { font-size: calc(var(--cella) * 0.55); }
 .carta.su { transform: none; }
+
+/* ---------------- animazioni WhatsApp ---------------- */
+.m-pupilla { animation: leggi-riga 1.1s ease-in-out infinite; }
+@keyframes leggi-riga { 0% { transform: translateX(-4px); } 45% { transform: translateX(4px); } 50% { transform: translate(-4px, 2px); } 100% { transform: translate(4px, 2px); } }
+.m-msg { opacity: 0; animation: msg-entra 2.2s ease-out infinite; transform-box: fill-box; }
+@keyframes msg-entra { 0% { opacity: 0; transform: translateY(8px) scale(.6); } 18%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+.m-vola { animation: vola 1.3s ease-in infinite; }
+@keyframes vola { 0% { transform: translate(-30px, 14px) scale(.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(14px, -26px) scale(1); opacity: 0; } }
+.m-spunte { opacity: 0; animation: spunte 2.6s ease-out forwards .9s; }
+@keyframes spunte { 0% { opacity: 0; transform: scale(.5); } 30%, 100% { opacity: 1; transform: none; } }
