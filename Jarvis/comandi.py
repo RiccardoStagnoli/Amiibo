@@ -118,6 +118,15 @@ class Interprete:
         if not t:
             return risposta(errore_utente("Non hai detto niente."), "errore_utente")
 
+        # cartella "info": solo se chiesta esplicitamente ("usando la cartella info dimmi ...")
+        import info
+
+        domanda_info = info.richiesta(orig) if _profondita == 0 else None
+        if domanda_info is not None:
+            self.in_attesa = None
+            g = info.rispondi(domanda_info)
+            return risposta(g["testo"], g["esito"], fonti=g["fonti"])
+
         # conferma di un'azione delicata capita "a intuito"
         attesa = getattr(self, "in_attesa", None)
         if attesa and _profondita == 0:

@@ -719,6 +719,12 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
   const memePensa = memeMentrePensa(testo);
   if (memePensa) mostraMeme(memePensa, 2600, umorePrima);
   scriviStato('Penso…', true);
+  // cartella info: JV annuncia prima che la sta usando
+  if (!foto && /\b(cartella|file|documenti)\s+(\"|«)?info\b|\b(usando|usa|secondo|cerca|controlla|guarda)\s+(in |nella |la )?info\b/i.test(testo)) {
+    scriviStato('Cerco nella cartella info…', true);
+    mostra('📁 Guardo nella cartella info…');
+    if (aVoce) parla('Guardo nella cartella info.');
+  }
   let r;
   try {
     const comando = /^(rapporto|novit[aà])$/i.test(testo) ? 'riepilogo' : testo;

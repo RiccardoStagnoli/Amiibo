@@ -891,3 +891,11 @@ All'avvio Jarvis legge tutti i manuali della cartella `manuali` e divide ogni br
 - Le domande di meccanica vanno direttamente ai manuali, senza passare prima dall'IA. Le altre domande le risponde l'IA in una sola chiamata.
 - Il modello di Ollama resta in memoria per 30 minuti, così dopo la prima domanda le risposte partono subito.
 - Comando: `di cosa parlano i manuali?` mostra ogni manuale con i suoi argomenti.
+
+## Cartella info (file personali, usati solo su richiesta)
+
+In `C:\Jarvis\info` puoi mettere foto, Word, PDF, PowerPoint, Excel e testi con informazioni utili. JV non li usa mai da solo: devi chiederlo nella frase, per esempio "usando la cartella info dimmi come si chiama il prof di disegno" oppure "cerca nella cartella info il numero di telaio".
+- JV prima annuncia "Guardo nella cartella info…" (anche a voce, se gli parli), poi risponde indicando il file da cui ha preso l'informazione.
+- Se nei file la risposta non c'è, lo dice: non inventa niente.
+- I file sono letti una volta sola (testo salvato in `dati/info_testo`) e riletti solo se li modifichi.
+- Dettagli e limiti: `info/_LEGGIMI.md`.
