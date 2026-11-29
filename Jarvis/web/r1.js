@@ -59,9 +59,54 @@ function umore(nome, durataMs = 0, spontaneo = false) {
 
 function scriviStato(t, vivo = false) { stato.textContent = t; stato.classList.toggle('vivo', vivo); }
 
+let animScorri = null;
 function mostra(testo, errore = false) {
+  cancelAnimationFrame(animScorri);
   didascalia.textContent = testo;
   didascalia.classList.toggle('errore', errore);
+  didascalia.scrollTop = 0;
+  scorriPiano();
+}
+
+// frase corta che non ci sta: scorre piano piano verso l'alto per farla leggere
+function scorriPiano() {
+  const inizio = performance.now() + 1400; // prima lascia leggere l'inizio
+  const velocita = 11; // pixel al secondo
+  let ultimo = null;
+  const passo = (t) => {
+    const max = didascalia.scrollHeight - didascalia.clientHeight;
+    if (max <= 1) return;
+    if (t >= inizio) {
+      if (ultimo !== null) didascalia.scrollTop = Math.min(max, didascalia.scrollTop + velocita * (t - ultimo) / 1000);
+      ultimo = t;
+      if (didascalia.scrollTop >= max - 0.5) return;
+    }
+    animScorri = requestAnimationFrame(passo);
+  };
+  animScorri = requestAnimationFrame(passo);
+}
+didascalia.addEventListener('pointerdown', () => cancelAnimationFrame(animScorri));
+
+// risposte lunghe, calcoli, formule, elenchi: JV va nell'angolo (come in videochiamata)
+// e il testo occupa tutto lo schermo, come una conversazione
+const app = document.getElementById('app');
+function eLunga(testo) {
+  const parole = testo.trim().split(/\s+/).length;
+  return parole > 30 || /\n/.test(testo.trim()) || /[=^√×÷∫∑]|\d\s*[+\-*/:]\s*\d|\[\d+\]/.test(testo);
+}
+function apriChiamata(domanda, testo, errore) {
+  $('#lungo-domanda').textContent = domanda;
+  $('#lungo-domanda').hidden = !domanda;
+  const t = $('#lungo-testo');
+  t.textContent = testo;
+  t.classList.toggle('errore', errore);
+  app.classList.add('chiamata');
+  $('#lungo').scrollTop = 0;
+}
+function chiudiChiamata() { app.classList.remove('chiamata'); }
+function mostraRisposta(domanda, testo, errore) {
+  if (eLunga(testo)) { apriChiamata(domanda, testo, errore); mostra(testo, errore); }
+  else { chiudiChiamata(); mostra(testo, errore); }
 }
 
 // =========================================================================
@@ -173,6 +218,7 @@ function balla(conVoce) {
 let tocchi = [];
 let offesoFino = 0; // dopo essersi arrabbiato resta offeso per un po'
 faccia.addEventListener('pointerdown', (e) => {
+  if (app.classList.contains('chiamata')) { chiudiChiamata(); return; } // tocco sul riquadro: torna la faccia grande
   if (e.target === didascalia) return;
   if (sveglia()) return;
   if (occupato) return;
@@ -538,14 +584,38 @@ function umorePerEsito(esito, testo) {
   return umore('felice', 2200);
 }
 
-async function invia(testo, aVoce) {
-  testo = testo.trim();
+// ---- coda: se JV sta ancora lavorando, le domande nuove aspettano il loro turno ----
+const coda = [];
+let lavorando = false;
+function aggiornaCoda() {
+  const box = $('#coda');
+  box.hidden = coda.length === 0;
+  if (coda.length) $('#coda-testo').textContent = `In coda (${coda.length}): ` + coda.map((c) => `«${c.testo}»`).join(' · ');
+}
+$('#btn-svuota-coda').addEventListener('click', () => { coda.length = 0; aggiornaCoda(); });
+
+async function invia(testo, aVoce, foto = null) {
+  testo = (testo || '').trim();
   if (!testo) return;
+  if (lavorando) { coda.push({ testo, aVoce, foto }); campo.value = ''; aggiornaBarra(); aggiornaCoda(); suono('ascolto'); return; }
+  lavorando = true;
+  try {
+    await eseguiRichiesta(testo, aVoce, foto);
+    while (coda.length) {
+      const prossima = coda.shift();
+      aggiornaCoda();
+      await eseguiRichiesta(prossima.testo, prossima.aVoce, prossima.foto);
+    }
+  } finally { lavorando = false; aggiornaCoda(); }
+}
+
+async function eseguiRichiesta(testo, aVoce, foto = null) {
   ultimaAttivita = Date.now();
   if (comandoOcchi(testo)) { campo.value = ''; if (aVoce && !occhi.classList.contains('balla')) await parla('Fatto.'); return; }
   nascondiMeme();
+  chiudiChiamata();
   campo.value = '';
-  if (await memeLocale(testo, aVoce)) return;
+  if (!foto && await memeLocale(testo, aVoce)) return;
   occupato = true;
   campo.value = '';
   mostra(testo);
@@ -557,16 +627,21 @@ async function invia(testo, aVoce) {
   let r;
   try {
     const comando = /^(rapporto|novit[aà])$/i.test(testo) ? 'riepilogo' : testo;
-    r = await api('/api/comando', { testo: comando, conversazione: idConversazione || '', umore: umorePrima, irritazione });
+    r = foto
+      ? await api('/api/foto/analizza', { immagine: foto.foto, azione: foto.azione, conversazione: idConversazione || '' })
+      : await api('/api/comando', { testo: comando, conversazione: idConversazione || '', umore: umorePrima, irritazione });
     if (r.conversazione) { idConversazione = r.conversazione; memoria.scrivi('jarvis_r1_conv', idConversazione); }
   } catch (e) {
     r = { testo: e.message === 'Failed to fetch' ? 'Server non raggiungibile.' : e.message, esito: 'errore' };
   }
   const errore = r.esito === 'errore' || r.esito === 'errore_utente';
-  mostra(r.testo, errore);
+  mostraRisposta(testo, r.testo, errore);
   umorePerEsito(r.esito, r.testo);
-  const meme = memePerRisposta(r, testo);
-  if (meme) mostraMeme(meme, 4200, umorePrima);
+  if (r.meteo && r.meteo.tipo) mostraMeteo(r.meteo.tipo); // JV diventa il sole, la nuvola, la pioggia...
+  else {
+    const meme = memePerRisposta(r, testo);
+    if (meme) mostraMeme(meme, 4200, umorePrima);
+  }
   scriviStato('Pronto');
   // domanda a voce -> risposta a voce; domanda scritta -> risposta scritta
   if (aVoce) await parla(r.testo);
@@ -579,8 +654,18 @@ let allegato = null;
 $('#barra').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (allegato) { await caricaAllegato(); return; }
-  await invia(campo.value, false);
+  const t = campo.value;
+  campo.value = ''; aggiornaBarra();
+  await invia(t, false);
 });
+
+// come su Claude: appena scrivi qualcosa il tasto arancio diventa la freccia per inviare
+function aggiornaBarra() {
+  const pieno = campo.value.trim().length > 0 || !!allegato;
+  $('#btn-invia').hidden = !pieno;
+  $('#btn-voce').hidden = pieno;
+}
+campo.addEventListener('input', aggiornaBarra);
 
 $('#btn-mic').addEventListener('click', async () => {
   if (fermaAscolto) { fermaAscolto(); return; }
@@ -624,10 +709,16 @@ $('#btn-voce').addEventListener('click', async () => {
   fermaModoVoce();
 });
 
-// tasto +: foto o video (anche scattati al momento)
-$('#btn-allega').addEventListener('click', () => $('#file').click());
+// tasto +: fotocamera oppure foto/video dal dispositivo
+$('#btn-allega').addEventListener('click', () => { $('#menu-allega').hidden = !$('#menu-allega').hidden; });
+$('#btn-galleria').addEventListener('click', () => { $('#menu-allega').hidden = true; $('#file').click(); });
+$('#btn-fotocamera').addEventListener('click', () => { $('#menu-allega').hidden = true; apriCamera(); });
+document.addEventListener('pointerdown', (e) => {
+  if (!$('#menu-allega').hidden && !e.target.closest('#menu-allega, #btn-allega')) $('#menu-allega').hidden = true;
+});
 $('#file').addEventListener('change', (e) => {
   allegato = e.target.files[0] || null;
+  aggiornaBarra();
   if (!allegato) return;
   mostra(`Allegato: ${allegato.name}. Scrivi una descrizione (almeno 2 parole) e premi invio.`);
   campo.placeholder = 'Descrivi la foto o il video';
@@ -642,7 +733,7 @@ async function caricaAllegato() {
     await api('/api/media', fd, true);
     mostra('Salvato. Ritrovalo con "cerca foto ' + campo.value.trim().split(/\s+/)[0] + '".');
     umore('felice', 2000);
-    allegato = null; campo.value = ''; campo.placeholder = 'Scrivi a JV'; $('#file').value = '';
+    allegato = null; campo.value = ''; campo.placeholder = 'Scrivi a JV'; $('#file').value = ''; aggiornaBarra();
   } catch (err) {
     mostra(err.message, true); umore('arrabbiato', 3000);
   } finally { scriviStato('Pronto'); }
@@ -710,6 +801,68 @@ $('#btn-elimina').addEventListener('click', async () => {
 didascalia.addEventListener('click', () => { if (idConversazione) apriConversazione(idConversazione); });
 
 // =========================================================================
+// FOTOCAMERA (quella del Rabbit R1, o del telefono/PC)
+// =========================================================================
+let flussoCamera = null;
+let verso = 'environment';
+let fotoScattata = null; // dataURL JPEG
+const cameraAperta = () => !$('#camera').hidden;
+
+async function apriCamera() {
+  $('#camera').hidden = false;
+  $('#camera-foto').hidden = true; $('#camera-video').hidden = false;
+  $('#camera-scatto').hidden = false; $('#camera-azioni').hidden = true;
+  $('#camera-stato').textContent = 'Fotocamera';
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('non disponibile');
+    flussoCamera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: verso }, audio: false });
+    $('#camera-video').srcObject = flussoCamera;
+  } catch (e) {
+    // niente accesso diretto: si usa la fotocamera del sistema tramite il selettore di file
+    chiudiCamera();
+    const f = $('#file');
+    f.setAttribute('capture', 'environment'); f.accept = 'image/*';
+    f.click();
+    setTimeout(() => { f.removeAttribute('capture'); f.accept = 'image/*,video/*'; }, 1000);
+  }
+}
+function fermaFlusso() { if (flussoCamera) { flussoCamera.getTracks().forEach((t) => t.stop()); flussoCamera = null; } }
+function chiudiCamera() { fermaFlusso(); $('#camera').hidden = true; fotoScattata = null; }
+function scatta() {
+  const v = $('#camera-video');
+  if (!v.videoWidth) return;
+  const tela = $('#camera-tela');
+  const lato = Math.min(1280, v.videoWidth);
+  tela.width = lato; tela.height = Math.round(v.videoHeight * lato / v.videoWidth);
+  tela.getContext('2d').drawImage(v, 0, 0, tela.width, tela.height);
+  fotoScattata = tela.toDataURL('image/jpeg', 0.85);
+  nota(1800, 1200, 0, 0.05, 'square', 0.05); // "clic"
+  $('#camera-foto').src = fotoScattata; $('#camera-foto').hidden = false; $('#camera-video').hidden = true;
+  $('#camera-scatto').hidden = true; $('#camera-azioni').hidden = false;
+  $('#camera-stato').textContent = 'Cosa ne faccio?';
+  fermaFlusso();
+}
+$('#btn-scatta').addEventListener('click', scatta);
+$('#btn-chiudi-camera').addEventListener('click', chiudiCamera);
+$('#btn-gira-camera').addEventListener('click', () => { verso = verso === 'environment' ? 'user' : 'environment'; fermaFlusso(); apriCamera(); });
+$('#camera-azioni').addEventListener('click', async (e) => {
+  const azione = e.target.dataset && e.target.dataset.azione;
+  if (!azione || !fotoScattata) return;
+  if (azione === 'rifai') { apriCamera(); return; }
+  const foto = fotoScattata;
+  chiudiCamera();
+  if (azione === 'salva') {
+    const blob = await (await fetch(foto)).blob();
+    allegato = new File([blob], `foto_${Date.now()}.jpg`, { type: 'image/jpeg' });
+    aggiornaBarra();
+    mostra('Foto pronta. Scrivi una descrizione (almeno 2 parole) e premi la freccia.');
+    campo.placeholder = 'Descrivi la foto'; campo.focus();
+    return;
+  }
+  await invia({ scritta: '📷 Leggi la scritta', esercizio: '📷 Risolvi l\'esercizio', descrivi: '📷 Cos\'è?' }[azione], false, { azione, foto });
+});
+
+// =========================================================================
 // TASTI DEL RABBIT R1: tasto laterale e rotella
 // =========================================================================
 let ultimoClicLaterale = 0;
@@ -717,6 +870,7 @@ window.addEventListener('sideClick', () => {
   const adesso = Date.now();
   if (adesso - ultimoClicLaterale < 400) return; // il doppio clic manda due eventi vicini
   ultimoClicLaterale = adesso;
+  if (cameraAperta()) { if (!$('#camera-scatto').hidden) scatta(); return; } // fotocamera: il tasto scatta
   sveglia();
   $('#btn-voce').click(); // clic: apre/chiude la conversazione a voce
 });
@@ -724,7 +878,8 @@ window.addEventListener('longPressStart', () => { sveglia(); if (!fermaAscolto) 
 window.addEventListener('longPressEnd', () => { if (fermaAscolto) fermaAscolto(); });
 function scorri(verso) {
   sveglia();
-  const aperto = !$('#storico').hidden ? $('#messaggi') : !$('#menu').hidden ? $('#lista-conv') : null;
+  const aperto = !$('#storico').hidden ? $('#messaggi') : !$('#menu').hidden ? $('#lista-conv')
+    : app.classList.contains('chiamata') ? $('#lungo') : null;
   if (aperto) aperto.scrollBy({ top: verso * 60, behavior: 'smooth' });
   else didascalia.scrollBy({ top: verso * 24, behavior: 'smooth' });
 }

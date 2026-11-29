@@ -743,3 +743,13 @@ Quando fai una domanda che non è un comando, Jarvis cerca la risposta in quest'
 5. **IA locale (Ollama)**, se l'hai installata (PARTE 11 di DA_FARE): per domande senza una voce di enciclopedia (consigli, ragionamenti, "come faccio a..."). Queste risposte iniziano sempre con **"Non verificato con fonti"**, perché l'IA può sbagliare.
 
 Se nessuna fonte basta risponde "Dati insufficienti per verificare" invece di inventare. Senza Ollama, da Wikipedia riporta le frasi più pertinenti così come sono scritte; con Ollama le riassume in poche righe (sul PC del 2015 può richiedere 10-30 secondi).
+
+
+## JV sul Rabbit R1: testi, meteo, coda e fotocamera
+
+- **Testi**: le frasi corte che non stanno nello schermo scorrono piano verso l'alto. Le risposte lunghe (più di 30 parole), con calcoli, formule o elenchi aprono la **modalità videochiamata**: JV va in un riquadro piccolo in alto a destra e il testo occupa tutto lo schermo, come una conversazione. La rotella lo fa scorrere; un tocco sul riquadro di JV torna alla faccia grande.
+- **Meteo animato**: `che tempo fa oggi a Idro BS`, `come sarà il tempo domani a Idro (Brescia)`, `piove a Roma?`. Funziona con qualunque località (la sigla della provincia aiuta a scegliere quella giusta). JV diventa sole, luna, sole con nuvole, nuvola, pioggia, temporale (con fulmini e tuoni), neve o nebbia, con i suoni (uccellini, pioggia, tuoni, vento, campanelli).
+- **Freccia per inviare**: appena scrivi, il tasto arancio diventa la freccia ↑ (come su Claude); con il campo vuoto torna il tasto della conversazione a voce.
+- **Coda**: se fai una domanda mentre JV sta ancora rispondendo, finisce in coda (si vede sopra la barra) e viene eseguita dopo; ✕ svuota la coda.
+- **Fotocamera**: `+` → **Fotocamera**. Scatta con il cerchio o con il **tasto laterale** del R1; poi: **Leggi la scritta**, **Risolvi l'esercizio** (legge e risolve), **Cos'è?** (serve Ollama con un modello che vede: sul server `ollama pull moondream`; risposta segnata come non verificata), **Salva**, **Rifai**. Se il R1 non permette l'accesso diretto alla fotocamera, si apre la fotocamera del sistema. *Dati insufficienti per verificare* che la fotocamera del R1 sia accessibile alle creations: va provato sul dispositivo.
+- La lettura della scrittura è quella della sezione **Scrittura** del pannello: più la correggi, più impara la tua grafia.

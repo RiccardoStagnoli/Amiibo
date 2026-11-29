@@ -266,6 +266,57 @@ const MEME = {
   },
 };
 
+
+// ---------------- METEO: JV diventa il tempo che fa (stessi occhi, stessa anima) ----------------
+const METEO = {
+  sole: { nome: 'Sole', durata: 7000, suono: 'uccellini',
+    svg: `<g class="m-ruota" stroke="#ffd23a" stroke-width="7" stroke-linecap="round">
+        ${[...Array(12)].map((_, i) => { const a = i * Math.PI / 6; return `<line x1="${100 + Math.cos(a) * 50}" y1="${70 + Math.sin(a) * 50}" x2="${100 + Math.cos(a) * 64}" y2="${70 + Math.sin(a) * 64}"/>`; }).join('')}</g>
+      <circle class="m-pulsa" cx="100" cy="70" r="42" fill="#ffd23a"/><circle cx="100" cy="70" r="42" fill="#ffb000" opacity=".25"/>
+      <g class=""><rect x="82" y="58" width="12" height="16" rx="4" fill="${NERO}"/><rect x="106" y="58" width="12" height="16" rx="4" fill="${NERO}"/></g><path d="M86 86 Q100 98 114 86" stroke="${NERO}" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="78" cy="84" r="5" fill="#ff8a5c" opacity=".7"/><circle cx="122" cy="84" r="5" fill="#ff8a5c" opacity=".7"/>` },
+  luna: { nome: 'Notte serena', durata: 7000, suono: 'grilli',
+    svg: `<g fill="#fff8d6"><circle class="m-brilla" cx="30" cy="30" r="2.5"/><circle class="m-brilla m-ritardo" cx="170" cy="22" r="2"/><circle class="m-brilla" cx="160" cy="110" r="2.5"/><circle class="m-brilla m-ritardo" cx="40" cy="112" r="2"/></g>
+      <circle cx="100" cy="70" r="44" fill="#f3e9b8"/><circle cx="122" cy="58" r="40" fill="#262624"/>
+      <path d="M72 70 q6 5 12 0 M92 76 q6 5 12 0" stroke="${NERO}" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <text class="m-dondola" x="128" y="96" font-size="13" fill="#f3e9b8" font-family="system-ui">z z</text>` },
+  parziale: { nome: 'Sole e nuvole', durata: 7000, suono: 'vento',
+    svg: `<g transform="translate(36 -18)"><g class="m-ruota" stroke="#ffd23a" stroke-width="6" stroke-linecap="round">
+        ${[...Array(10)].map((_, i) => { const a = i * Math.PI / 5; return `<line x1="${100 + Math.cos(a) * 34}" y1="${70 + Math.sin(a) * 34}" x2="${100 + Math.cos(a) * 45}" y2="${70 + Math.sin(a) * 45}"/>`; }).join('')}</g>
+        <circle cx="100" cy="70" r="28" fill="#ffd23a"/></g>
+      <g class="m-deriva"><g transform="translate(0 14)" fill="#eef2f6"><circle cx="70" cy="70" r="26"/><circle cx="100" cy="56" r="34"/><circle cx="133" cy="72" r="24"/><rect x="48" y="68" width="108" height="30" rx="15"/></g><g class=""><rect x="82" y="76" width="12" height="16" rx="4" fill="${NERO}"/><rect x="106" y="76" width="12" height="16" rx="4" fill="${NERO}"/></g><path d="M90 98 Q100 104 110 98" stroke="${NERO}" stroke-width="3.5" fill="none" stroke-linecap="round"/></g>` },
+  nuvole: { nome: 'Nuvoloso', durata: 7000, suono: 'vento',
+    svg: `<g class="m-deriva-lenta" opacity=".55"><g transform="translate(-50 -30) scale(.6)" fill="#9aa4ae"><circle cx="70" cy="70" r="26"/><circle cx="100" cy="56" r="34"/><circle cx="133" cy="72" r="24"/><rect x="48" y="68" width="108" height="30" rx="15"/></g></g>
+      <g class="m-deriva"><g transform="translate(0 6)" fill="#cfd6dd"><circle cx="70" cy="70" r="26"/><circle cx="100" cy="56" r="34"/><circle cx="133" cy="72" r="24"/><rect x="48" y="68" width="108" height="30" rx="15"/></g><g class=""><rect x="82" y="70" width="12" height="16" rx="4" fill="${NERO}"/><rect x="106" y="70" width="12" height="16" rx="4" fill="${NERO}"/></g><path d="M90 92 H110" stroke="${NERO}" stroke-width="3.5" stroke-linecap="round"/></g>` },
+  pioggia: { nome: 'Pioggia', durata: 7000, suono: 'pioggia',
+    svg: `<g stroke="#7fb8ff" stroke-width="3" stroke-linecap="round">
+        ${[...Array(9)].map((_, i) => `<line class="m-goccia" style="animation-delay:${(i * 0.17).toFixed(2)}s" x1="${58 + i * 11}" y1="100" x2="${55 + i * 11}" y2="110"/>`).join('')}</g>
+      <g class="m-deriva"><g transform="translate(0 -6)" fill="#8c97a3"><circle cx="70" cy="70" r="26"/><circle cx="100" cy="56" r="34"/><circle cx="133" cy="72" r="24"/><rect x="48" y="68" width="108" height="30" rx="15"/></g><path d="M80 52 l14 6 M120 52 l-14 6" stroke="${NERO}" stroke-width="3" stroke-linecap="round"/><g class=""><rect x="82" y="60" width="12" height="16" rx="4" fill="${NERO}"/><rect x="106" y="60" width="12" height="16" rx="4" fill="${NERO}"/></g><path d="M90 86 Q100 78 110 86" stroke="${NERO}" stroke-width="3.5" fill="none" stroke-linecap="round"/></g>` },
+  temporale: { nome: 'Temporale', durata: 7000, suono: 'temporale',
+    svg: `<polygon class="m-fulmine" points="104,86 90,112 101,112 92,136 118,104 106,104 116,86" fill="#ffe14a"/>
+      <g stroke="#7fb8ff" stroke-width="3" stroke-linecap="round">
+        ${[...Array(6)].map((_, i) => `<line class="m-goccia" style="animation-delay:${(i * 0.21).toFixed(2)}s" x1="${52 + i * 20}" y1="100" x2="${48 + i * 20}" y2="112"/>`).join('')}</g>
+      <g class="m-scuoti-piano"><g transform="translate(0 -8)" fill="#4b525b"><circle cx="70" cy="70" r="26"/><circle cx="100" cy="56" r="34"/><circle cx="133" cy="72" r="24"/><rect x="48" y="68" width="108" height="30" rx="15"/></g><path d="M78 50 l16 8 M122 50 l-16 8" stroke="#ff4b2b" stroke-width="4" stroke-linecap="round"/><g class=""><rect x="82" y="60" width="12" height="16" rx="4" fill="#ff4b2b"/><rect x="106" y="60" width="12" height="16" rx="4" fill="#ff4b2b"/></g></g>` },
+  neve: { nome: 'Neve', durata: 7000, suono: 'campanelli',
+    svg: `<g fill="#fff">${[...Array(10)].map((_, i) => `<circle class="m-fiocco" style="animation-delay:${(i * 0.3).toFixed(1)}s" cx="${50 + (i * 37) % 110}" cy="98" r="${2 + (i % 3)}"/>`).join('')}</g>
+      <g class="m-deriva"><g transform="translate(0 -6)" fill="#e9eef3"><circle cx="70" cy="70" r="26"/><circle cx="100" cy="56" r="34"/><circle cx="133" cy="72" r="24"/><rect x="48" y="68" width="108" height="30" rx="15"/></g><g class=""><rect x="82" y="60" width="12" height="16" rx="4" fill="${NERO}"/><rect x="106" y="60" width="12" height="16" rx="4" fill="${NERO}"/></g><ellipse cx="100" cy="84" rx="5" ry="4" fill="${NERO}"/></g>
+      <g class="m-ruota-piano" transform="translate(164 30)" stroke="#bfe3ff" stroke-width="2.5" stroke-linecap="round"><path d="M0 -12 V12 M-10 -6 L10 6 M-10 6 L10 -6"/></g>` },
+  nebbia: { nome: 'Nebbia', durata: 7000, suono: 'vento',
+    svg: `<g class=""><rect x="82" y="52" width="12" height="16" rx="4" fill="${BIANCO}"/><rect x="106" y="52" width="12" height="16" rx="4" fill="${BIANCO}"/></g>
+      <g stroke="#b9c0c7" stroke-width="9" stroke-linecap="round" opacity=".75">
+        <line class="m-banco" x1="20" y1="66" x2="140" y2="66"/><line class="m-banco m-ritardo" x1="60" y1="84" x2="185" y2="84"/>
+        <line class="m-banco" x1="10" y1="102" x2="120" y2="102"/><line class="m-banco m-ritardo" x1="70" y1="48" x2="180" y2="48"/></g>` },
+};
+
+// mostra JV trasformato nel meteo (usa lo stesso spazio dei meme)
+function mostraMeteo(tipo) {
+  const m = METEO[tipo];
+  if (!m) return null;
+  MEME['meteo_' + tipo] = { nome: m.nome, svg: m.svg, frasi: [m.nome], suono: m.suono };
+  SOTTOFONDO['meteo_' + tipo] = [m.suono, 1500];
+  return mostraMeme('meteo_' + tipo, m.durata, 'normale');
+}
+
 // melodie extra per i meme (usano nota() di r1.js)
 // rumore bianco filtrato (esplosioni, urla, colpi)
 function rumore(inizio, durata, freq, tipo = 'lowpass', volume = 0.2) {
@@ -309,6 +360,11 @@ const SUONI_MEME = {
   tamburi: () => { nota(110, 55, 0, 0.3, 'sine', 0.2); nota(110, 55, 0.5, 0.3, 'sine', 0.2); },
   folla: () => rumore(0, 1.5, 1000, 'bandpass', 0.035),
   grilli: () => [0, 0.15, 0.3].forEach((t) => nota(4200, 4300, t, 0.05, 'sine', 0.012)),
+  uccellini: () => { for (let i = 0; i < 3; i++) { const t = Math.random() * 1.2; nota(2400 + Math.random() * 900, 3600, t, 0.07, 'sine', 0.03); nota(3600, 2600, t + 0.09, 0.06, 'sine', 0.025); } },
+  vento: () => rumore(0, 1.6, 500 + Math.random() * 300, 'bandpass', 0.06),
+  pioggia: () => { rumore(0, 1.6, 3500, 'highpass', 0.05); for (let i = 0; i < 6; i++) rumore(Math.random() * 1.4, 0.02, 5000, 'highpass', 0.08); },
+  temporale: () => { rumore(0, 1.6, 3500, 'highpass', 0.05); if (Math.random() < 0.55) { rumore(0.2, 1.3, 140, 'lowpass', 0.5); nota(60, 35, 0.2, 1.1, 'sine', 0.3); } },
+  campanelli: () => [1568, 2093, 1760].forEach((f, i) => nota(f, f, i * 0.35 + Math.random() * 0.1, 0.5, 'sine', 0.018)),
 };
 
 // sottofondo di ogni meme: [suono, ogni quanti ms] (suoni rifatti da zero, nessun audio originale)

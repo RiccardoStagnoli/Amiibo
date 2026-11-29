@@ -47,6 +47,8 @@ INSULTI_ATTIVI = True
 # Insulti composti in base a situazione, richiesta, stato d'animo e numero di errori recenti.
 # True = li inventa anche l'IA locale (Ollama, se attivo): piu' vari ma piu' lenti. False = solo combinazioni.
 INSULTI_CON_IA = False
+# Modello di Ollama che "vede" le foto (per "Cos'è?" dalla fotocamera di JV). Installalo con: ollama pull moondream
+MODELLO_VISIONE = "moondream"
 
 # ------------------------- METEO (Open-Meteo, gratis) -------------------------
 CITTA_METEO = "Milano"

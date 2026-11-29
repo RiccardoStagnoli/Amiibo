@@ -29,6 +29,21 @@
     <p id="didascalia">Ciao Riccardo.</p>
   </main>
 
+  <section id="lungo" aria-live="polite">
+    <div class="msg io" id="lungo-domanda"></div>
+    <div id="lungo-testo"></div>
+  </section>
+
+  <div id="coda" hidden>
+    <span id="coda-testo"></span>
+    <button type="button" id="btn-svuota-coda" aria-label="Svuota la coda">✕</button>
+  </div>
+
+  <div id="menu-allega" hidden>
+    <button type="button" id="btn-fotocamera">📷 Fotocamera</button>
+    <button type="button" id="btn-galleria">🖼 Foto o video dal dispositivo</button>
+  </div>
+
   <form class="barra" id="barra" autocomplete="off">
     <button type="button" class="tasto-icona" id="btn-allega" aria-label="Allega foto o video">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -39,6 +54,9 @@
     </button>
     <button type="button" class="tasto-voce" id="btn-voce" aria-label="Conversazione a voce">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10v4M10 7v10M14 9v6M18 10v4"/></svg>
+    </button>
+    <button type="submit" class="tasto-voce" id="btn-invia" aria-label="Invia" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
     </button>
     <input type="file" id="file" accept="image/*,video/*" hidden>
   </form>
@@ -54,6 +72,31 @@
   <button class="nuova" id="btn-nuova">+ Nuova conversazione</button>
   <div id="lista-conv" class="lista-conv"></div>
 </aside>
+
+<section id="camera" hidden>
+  <video id="camera-video" autoplay playsinline muted></video>
+  <img id="camera-foto" alt="Foto scattata" hidden>
+  <canvas id="camera-tela" hidden></canvas>
+  <div class="camera-sopra">
+    <button class="tasto-icona" id="btn-chiudi-camera" aria-label="Chiudi fotocamera">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <span id="camera-stato">Fotocamera</span>
+    <button class="tasto-icona" id="btn-gira-camera" aria-label="Cambia fotocamera">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4"/></svg>
+    </button>
+  </div>
+  <div class="camera-sotto" id="camera-scatto">
+    <button id="btn-scatta" aria-label="Scatta"></button>
+  </div>
+  <div class="camera-sotto azioni-foto" id="camera-azioni" hidden>
+    <button type="button" data-azione="scritta">Leggi la scritta</button>
+    <button type="button" data-azione="esercizio">Risolvi l'esercizio</button>
+    <button type="button" data-azione="descrivi">Cos'è?</button>
+    <button type="button" data-azione="salva">Salva</button>
+    <button type="button" data-azione="rifai">Rifai</button>
+  </div>
+</section>
 
 <section id="storico" hidden>
   <div class="menu-testa">

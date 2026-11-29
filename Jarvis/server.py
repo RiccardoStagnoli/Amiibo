@@ -490,7 +490,7 @@ def teams_visti():
 
 
 # ============================= METEO / SISTEMA =============================
-_cache_meteo = {"ora": 0, "dati": None}
+_cache_meteo = {}  # (citta, giorno) -> (ora, dati)
 CODICI_METEO = {
     0: "sereno", 1: "quasi sereno", 2: "parzialmente nuvoloso", 3: "coperto", 45: "nebbia", 48: "nebbia",
     51: "pioviggine", 53: "pioviggine", 55: "pioviggine", 61: "pioggia debole", 63: "pioggia", 65: "pioggia forte",
@@ -504,23 +504,87 @@ def _json_url(url):
         return json.loads(r.read().decode("utf-8"))
 
 
-def meteo():
-    if _cache_meteo["dati"] and time.time() - _cache_meteo["ora"] < 900:
-        return _cache_meteo["dati"]
-    citta = getattr(config, "CITTA_METEO", "Milano")
-    g = _json_url("https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&name="
-                  + urllib.parse.quote(citta))["results"][0]
+def tipo_meteo(codice, di_giorno=True):
+    """Categoria per l'animazione di JV."""
+    if codice in (0, 1):
+        return "sole" if di_giorno else "luna"
+    if codice == 2:
+        return "parziale"
+    if codice == 3:
+        return "nuvole"
+    if codice in (45, 48):
+        return "nebbia"
+    if codice in (71, 73, 75, 77, 85, 86):
+        return "neve"
+    if codice in (95, 96, 99):
+        return "temporale"
+    if codice in (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82):
+        return "pioggia"
+    return "nuvole"
+
+
+def _sigla_compatibile(sigla, provincia):
+    """'BS' -> 'Brescia': le lettere della sigla compaiono in ordine nel nome, la prima e' l'iniziale."""
+    sigla, provincia = sigla.lower(), (provincia or "").lower()
+    if not provincia or provincia[0] != sigla[0]:
+        return False
+    i = 0
+    for c in provincia:
+        if i < len(sigla) and c == sigla[i]:
+            i += 1
+    return i == len(sigla)
+
+
+def _trova_luogo(nome):
+    """Geocodifica 'Idro BS', 'Idro (Brescia)', 'Roma'. Preferisce l'Italia e la provincia indicata."""
+    nome = re.sub(r"[()]", " ", nome).strip()
+    sigla = None
+    m = re.match(r"^(.+?)[\s,]+([A-Za-z]{2})$", nome)
+    if m and len(m.group(1)) > 2:
+        nome, sigla = m.group(1).strip(), m.group(2)
+    nome = re.sub(r"\s+", " ", nome)
+    cerca = lambda n: _json_url("https://geocoding-api.open-meteo.com/v1/search?count=10&language=it&name="
+                                + urllib.parse.quote(n)).get("results") or []
+    risultati = cerca(nome)
+    if not risultati and " " in nome:  # "Idro Brescia": paese + provincia scritta per intero
+        paese, provincia = nome.rsplit(" ", 1)
+        risultati = [r for r in cerca(paese) if provincia.lower() in (r.get("admin2") or "").lower()] or cerca(paese)
+    if not risultati:
+        raise ValueError(f"luogo '{nome}' non trovato")
+    if sigla:
+        con_sigla = [r for r in risultati if r.get("country_code") == "IT" and _sigla_compatibile(sigla, r.get("admin2"))]
+        if con_sigla:
+            return con_sigla[0]
+    italiani = [r for r in risultati if r.get("country_code") == "IT"]
+    return (italiani or risultati)[0]
+
+
+def meteo(citta=None, giorno=0):
+    """Meteo di oggi (giorno=0) o domani (giorno=1) per una localita' (di base CITTA_METEO)."""
+    citta = (citta or getattr(config, "CITTA_METEO", "Milano")).strip()
+    chiave = (citta.lower(), giorno)
+    vecchio = _cache_meteo.get(chiave)
+    if vecchio and time.time() - vecchio[0] < 900:
+        return vecchio[1]
+    g = _trova_luogo(citta)
     m = _json_url(
-        "https://api.open-meteo.com/v1/forecast?timezone=auto&forecast_days=1"
+        "https://api.open-meteo.com/v1/forecast?timezone=auto&forecast_days=2"
         f"&latitude={g['latitude']}&longitude={g['longitude']}"
-        "&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m"
-        "&daily=temperature_2m_max,temperature_2m_min")
-    c = m["current"]
-    dati = {"citta": g["name"], "temperatura": round(c["temperature_2m"]),
-            "descrizione": CODICI_METEO.get(c["weather_code"], "n.d."), "codice": c["weather_code"],
-            "vento": round(c["wind_speed_10m"]), "umidita": c["relative_humidity_2m"],
-            "minima": round(m["daily"]["temperature_2m_min"][0]), "massima": round(m["daily"]["temperature_2m_max"][0])}
-    _cache_meteo.update(ora=time.time(), dati=dati)
+        "&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m,is_day"
+        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max")
+    c, d = m["current"], m["daily"]
+    if giorno == 0:
+        codice, di_giorno = c["weather_code"], bool(c.get("is_day", 1))
+    else:
+        codice, di_giorno = d["weather_code"][giorno], True
+    provincia = re.sub(r"^(Provincia|Citt[aà] metropolitana) d[i']\s*", "", g.get("admin2") or "").strip()
+    luogo = g["name"] + (f" ({provincia})" if provincia and provincia != g["name"] and g.get("country_code") == "IT" else "")
+    dati = {"citta": luogo, "temperatura": round(c["temperature_2m"]),
+            "descrizione": CODICI_METEO.get(codice, "n.d."), "codice": codice, "tipo": tipo_meteo(codice, di_giorno),
+            "vento": round(c["wind_speed_10m"]), "umidita": c["relative_humidity_2m"], "giorno": giorno,
+            "minima": round(d["temperature_2m_min"][giorno]), "massima": round(d["temperature_2m_max"][giorno]),
+            "pioggia": (d.get("precipitation_probability_max") or [None, None])[giorno]}
+    _cache_meteo[chiave] = (time.time(), dati)
     return dati
 
 
@@ -1299,6 +1363,70 @@ def api_scrittura_riconosci():
         return jsonify(errore=str(e)), 400
     except Exception as e:
         return jsonify(errore=f"Immagine non leggibile: {e}"), 400
+
+
+@app.route("/api/foto/analizza", methods=["POST"])
+@richiede_accesso
+def api_foto_analizza():
+    """Foto dalla fotocamera (R1/telefono): leggi la scritta, risolvi l'esercizio scritto, oppure 'cos'e''?'."""
+    global interprete
+    d = request.get_json(silent=True) or {}
+    immagine, azione = d.get("immagine") or "", d.get("azione") or "scritta"
+    if not immagine:
+        return jsonify(errore=errore_utente("Non c'è nessuna foto.")), 400
+    import scrittura
+
+    if azione in ("scritta", "esercizio"):
+        try:
+            letto = scrittura.riconosci(immagine)
+        except ValueError as e:
+            r = {"testo": str(e), "esito": "incerto"}
+        else:
+            testo = letto["testo"].strip()
+            dubbi = f" ({letto['dubbi']} parole incerte: correggile nella sezione Scrittura del pannello)" if letto["dubbi"] else ""
+            if azione == "scritta":
+                r = {"testo": f"Ho letto: {testo}{dubbi}", "esito": "incerto" if letto["dubbi"] else "ok"}
+            else:
+                if interprete is None:
+                    interprete = Interprete(_servizi())
+                ris = interprete.esegui(testo.replace("\n", " "))
+                r = {"testo": f"Ho letto: {testo}{dubbi}\n\n{ris['testo']}", "esito": ris["esito"]}
+    elif azione == "descrivi":
+        r = _descrivi_foto(immagine)
+    else:
+        return jsonify(errore="Azione sconosciuta"), 400
+    if "conversazione" in d:
+        import conversazioni
+
+        r["conversazione"] = conversazioni.aggiungi(str(d.get("conversazione") or ""), f"[foto] {azione}",
+                                                    r["testo"], r["esito"])
+    return jsonify(r)
+
+
+def _descrivi_foto(immagine):
+    """Descrizione con un modello di IA locale che vede le immagini (Ollama, es. moondream). Gratis e offline."""
+    import base64
+
+    modello = getattr(config, "MODELLO_VISIONE", "moondream")
+    dati = immagine.split(",", 1)[1] if immagine.startswith("data:") else immagine
+    try:
+        base64.b64decode(dati[:100] + "==", validate=False)
+    except Exception:
+        return {"testo": "Foto non leggibile.", "esito": "errore"}
+    corpo = json.dumps({"model": modello, "stream": False, "options": {"temperature": 0.2},
+                        "prompt": "Describe this photo in 2 short sentences. Only state what you clearly see.",
+                        "images": [dati]}).encode()
+    try:
+        req = urllib.request.Request(config.INDIRIZZO_OLLAMA.rstrip("/") + "/api/generate", data=corpo,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=240) as risposta_http:
+            descr = (json.loads(risposta_http.read()).get("response") or "").strip()
+    except (urllib.error.URLError, OSError, ValueError):
+        return {"testo": f"Per descrivere le foto serve Ollama con un modello che vede: sul server esegui "
+                         f"'ollama pull {modello}' (gratis). Intanto posso leggere scritte ed esercizi.", "esito": "errore"}
+    if not descr:
+        return {"testo": "Dati insufficienti per verificare: non riesco a capire cosa c'è nella foto.", "esito": "incerto"}
+    return {"testo": "Non verificato (IA locale, può sbagliare): " + descr, "esito": "incerto"}
 
 
 @app.route("/api/scrittura/correggi", methods=["POST"])

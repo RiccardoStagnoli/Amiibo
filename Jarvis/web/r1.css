@@ -225,3 +225,98 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
   30% { translate: 0 -3%; rotate: -1.6deg; scale: 1.018; }
   62% { translate: 1% 1.4%; rotate: 1.3deg; scale: .99; }
 }
+
+/* ---------------- animazioni del meteo ---------------- */
+.m-ruota { transform-box: view-box; transform-origin: 100px 70px; animation: ruota 9s linear infinite; }
+.m-ruota-piano { animation: dondola 1.4s ease-in-out infinite alternate; }
+@keyframes ruota { to { transform: rotate(360deg); } }
+.m-pulsa { transform-box: fill-box; transform-origin: 50% 50%; animation: pulsa 1.6s ease-in-out infinite alternate; }
+.m-brilla { animation: brilla 1.4s ease-in-out infinite alternate; }
+@keyframes brilla { from { opacity: .2; } }
+.m-deriva { animation: deriva 3.2s ease-in-out infinite alternate; }
+.m-deriva-lenta { animation: deriva 6s ease-in-out infinite alternate-reverse; }
+@keyframes deriva { from { transform: translateX(-5px); } to { transform: translateX(5px); } }
+.m-goccia { animation: goccia .8s linear infinite; }
+@keyframes goccia { from { transform: translateY(-8px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(30px); opacity: 0; } }
+.m-fiocco { animation: fiocco 3s linear infinite; }
+@keyframes fiocco { from { transform: translate(0, -10px); opacity: 0; } 15% { opacity: 1; } 50% { transform: translate(6px, 14px); } to { transform: translate(-4px, 40px); opacity: 0; } }
+.m-fulmine { animation: fulmine 2.2s steps(1) infinite; }
+@keyframes fulmine { 0%, 100% { opacity: 0; } 8%, 14% { opacity: 1; } 11% { opacity: .2; } 60% { opacity: 0; } 62% { opacity: 1; } 66% { opacity: 0; } }
+.m-scuoti-piano { animation: scuoti .5s linear infinite; }
+.m-banco { animation: banco 4s ease-in-out infinite alternate; }
+@keyframes banco { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+
+/* ---------------- testi: scorrimento lento e modalita' "videochiamata" ---------------- */
+#didascalia { scroll-behavior: auto; }
+#lungo { display: none; }
+#app.chiamata #lungo {
+  display: block; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 4px 10px; margin-top: 2px;
+  font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.5; color: var(--testo);
+  animation: entra-testo .3s ease-out;
+}
+@keyframes entra-testo { from { opacity: 0; transform: translateY(10px); } }
+#lungo .msg.io { font-family: system-ui, sans-serif; font-size: 13px; margin: 4px 0 10px auto; max-width: 85%;
+  padding: 7px 10px; border-radius: 12px; background: #141413; border: 1px solid #3a3936; width: fit-content; }
+#lungo-testo { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 70px; }
+#lungo-testo.errore { color: #f0a58c; }
+#app.chiamata #lungo-testo { padding-right: 0; }
+#app.chiamata #faccia {
+  position: fixed; z-index: 6; top: max(36px, calc(env(safe-area-inset-top) + 30px)); right: 8px;
+  width: 78px; height: 66px; flex: none; gap: 0; padding: 0;
+  background: #1f1e1d; border: 1px solid var(--bordo); border-radius: 14px; box-shadow: 0 6px 18px #0009;
+  animation: rimpicciolisci .35s cubic-bezier(.2, .8, .3, 1);
+}
+@keyframes rimpicciolisci { from { transform: translate(-60px, 70px) scale(2.4); opacity: .4; } }
+#app.chiamata #didascalia { display: none; }
+#app.chiamata .occhi { gap: 9px; }
+#app.chiamata .occhio { width: 17px; height: 22px; min-width: 0; min-height: 0; border-radius: 6px; }
+#app.chiamata #meme { width: 72px; }
+#app.chiamata #lungo { padding-top: 70px; }
+
+/* ---------------- tasto invia, coda, menu +, fotocamera ---------------- */
+#btn-invia[hidden], #btn-voce[hidden] { display: none; }
+#btn-invia { animation: compare .15s ease-out; }
+#coda { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 4px 4px; padding: 4px 8px; border-radius: 10px;
+  background: #1f1e1d; border: 1px solid var(--bordo); font-size: 11px; color: var(--tenue); }
+#coda[hidden] { display: none; }
+#coda-testo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#btn-svuota-coda { color: var(--tenue); padding: 0 2px; }
+#menu-allega { flex: none; display: flex; flex-direction: column; gap: 4px; margin: 0 4px 4px; animation: entra-testo .15s ease-out; }
+#menu-allega[hidden] { display: none; }
+#menu-allega button { text-align: left; padding: 8px 10px; border-radius: 10px; background: var(--barra); border: 1px solid var(--bordo); font-size: 13px; }
+#camera { position: fixed; inset: 0; z-index: 20; background: #000; display: flex; flex-direction: column; }
+#camera[hidden] { display: none; }
+#camera video, #camera img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camera-sopra { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 4px 6px;
+  background: linear-gradient(#000a, transparent); color: #fff; font-size: 12px; }
+.camera-sotto { position: absolute; z-index: 2; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; }
+#btn-scatta { width: 52px; height: 52px; border-radius: 50%; border: 4px solid #fff; background: #ffffff40; }
+#btn-scatta:active { background: #fff; }
+.azioni-foto { flex-wrap: wrap; gap: 5px; padding: 0 6px; }
+.azioni-foto[hidden] { display: none; }
+.azioni-foto button { padding: 6px 9px; border-radius: 999px; background: #000b; border: 1px solid #ffffff55; color: #fff; font-size: 12px; }
+
+/* ---------------- dimensioni per lo schermo vero del Rabbit R1 (240x282) ---------------- */
+@media (max-width: 260px) {
+  #app { padding: 3px 5px 5px; }
+  .testa { height: 22px; gap: 4px; }
+  .nome { font-size: 13px; }
+  #stato { font-size: 10px; }
+  .punto { width: 6px; height: 6px; margin-right: 4px; }
+  .tasto-icona { width: 24px; height: 24px; padding: 4px; }
+  .barra { height: 34px; gap: 2px; padding: 0 3px 0 4px; border-radius: 13px; }
+  #testo { font-size: 12px; }
+  .tasto-voce { width: 28px; height: 28px; padding: 6px; border-radius: 9px; }
+  #didascalia { font-size: 12px; line-height: 1.35; max-height: 4.1em; }
+  .occhio { min-width: 34px; min-height: 44px; }
+  #lungo, #app.chiamata #lungo { font-size: 13px; }
+  #app.chiamata #faccia { top: 28px; width: 64px; height: 54px; border-radius: 11px; }
+  #app.chiamata .occhio { width: 14px; height: 18px; border-radius: 5px; }
+  #app.chiamata #lungo { padding-top: 58px; }
+  .menu-testa { height: 28px; }
+  .menu-testa strong { font-size: 14px; }
+  .nuova { padding: 7px 9px; font-size: 12px; margin: 4px 0; }
+  .voce-conv { padding: 6px 8px; }
+  .voce-conv b { font-size: 12px; }
+  .msg { font-size: 12px; padding: 6px 8px; }
+}

@@ -52,7 +52,7 @@ AIUTO = (
 )
 
 
-PAROLE_DOMANDA = r"^(come|cosa|che cos|quale|qual|quali|quanto|quanti|quanta|quante|chi|dove|quando|perche|spiegami|dimmi)\b"
+PAROLE_DOMANDA = r"^(come|cosa|che|quale|qual|quali|quanto|quanti|quanta|quante|chi|dove|quando|perche|spiegami|dimmi|in che|di che|a che)\b"
 
 
 class Interprete:
@@ -131,7 +131,10 @@ class Interprete:
         return [
             (r"^(aiuto|cosa sai fare|comandi)$", lambda m: risposta(AIUTO)),
             (r"^(che ore sono|che ora e|ora)$", self.ora),
-            (r"^(meteo|che tempo fa( oggi)?)$", self.meteo),
+            (r"^((che|quale) (giorno|data) (e|è|siamo)( oggi)?|oggi che giorno (e|è)|che giorno della settimana (e|è)( oggi)?|data di oggi|(che|quale) (e|è) la data( di oggi)?)\??$", self.data),
+            (r"^(quanto fa|quanto vale|quanto viene|calcola|calcolami|fammi il calcolo( di)?)\s+(?P<e>[-+*/x×÷:^().,\d\s]*\d[-+*/x×÷:^().,\d\s]*|.*\d.*)\??$", self.calcolo),
+            (r"^(meteo|previsioni( del tempo)?|che tempo (fa|fara|farà)|come (e|è|sara|sarà) il tempo|piove|pioverà|piovera|nevica|c'?e il sole|c'è il sole|ci sara il sole|ci sarà il sole)"
+             r"(?P<g> oggi| domani)?( a| ad| in| per| su)?(?P<luogo> [^?]+?)?(?P<g2> oggi| domani)?\??$", self.meteo),
             (r"^(apri|avvia|cerca|scrivi a|scarica)$", lambda m: risposta(errore_utente("Comando incompleto: manca cosa."), "errore_utente")),
             (r"^rapporto( completo)?$", lambda m: risposta("Rapporto in corso.", azione_pannello="rapporto")),
             # --- PC Msi ---
@@ -288,10 +291,58 @@ class Interprete:
         n = datetime.now()
         return risposta(saggio(f"Sono le {n:%H:%M}.", f"Le {n:%H:%M}, sono."))
 
-    def meteo(self, _m):
-        d = self.s["meteo"]()
-        return risposta(f"{d['citta']}: {d['descrizione']}, {d['temperatura']}°C, "
-                        f"min {d['minima']}°C, max {d['massima']}°C.")
+    def data(self, _m):
+        giorni = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
+        mesi = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto",
+                "settembre", "ottobre", "novembre", "dicembre"]
+        n = datetime.now()
+        return risposta(f"Oggi è {giorni[n.weekday()]} {n.day} {mesi[n.month - 1]} {n.year}.")
+
+    def calcolo(self, m):
+        """Calcoli a parole o con i simboli: 'quanto fa 12 per 7', 'calcola (3+4)^2', 'quanto fa 10 diviso 4'."""
+        e = m["e"].lower().strip().rstrip("?")
+        for a, b in ((r"\bper\b", "*"), (r"\bx\b|×", "*"), (r"\bdiviso\b|÷|:", "/"), (r"\bpi[uù]\b", "+"),
+                     (r"\bmeno\b", "-"), (r"\belevato a\b|\balla\b", "^"), (r"\bal quadrato\b", "^2"),
+                     (r"\bal cubo\b", "^3"), (r"radice( quadrata)? di (\d+(?:[.,]\d+)?)", r"sqrt(\2)")):
+            e = re.sub(a, b, e)
+        e = re.sub(r"(\d),(\d)", r"\1.\2", e).replace("^", "**")
+        if not re.fullmatch(r"[\d\s.+\-*/()sqrt]+", e):
+            return self.esercizio(m.string)  # frase piu' complessa: la passo al risolutore di esercizi
+        try:
+            import sympy
+
+            v = sympy.sympify(e, locals={"sqrt": sympy.sqrt})
+            if v.has(sympy.zoo, sympy.nan, sympy.oo):
+                return risposta(errore_utente("Non si può dividere per zero."), "errore_utente")
+            if v.is_Integer:
+                testo = str(int(v))
+            else:
+                testo = f"{float(v):.10g}".replace(".", ",")
+                esatto = str(sympy.nsimplify(v)) if v.is_Rational else ""
+                if esatto and "/" in esatto:
+                    testo += f" (cioè {esatto})"
+        except Exception:
+            return risposta(errore_utente("Non riesco a leggere il calcolo. Esempio: 'quanto fa 12 per 7'."), "errore_utente")
+        return risposta(f"Fa {testo}.")
+
+    def meteo(self, m):
+        quando = ((m["g"] or "") + (m["g2"] or "")).strip()
+        luogo = (m["luogo"] or "").strip()
+        luogo = re.sub(r"^(oggi|domani)\b", "", luogo).strip() or None
+        giorno = 1 if quando == "domani" else 0
+        try:
+            d = self.s["meteo"](luogo, giorno) if luogo or giorno else self.s["meteo"]()
+        except ValueError as e:
+            return risposta(errore_utente(f"Non trovo il luogo: {e}."), "errore_utente")
+        except OSError as e:  # rete o servizio meteo occupato: errore del sistema, non tuo
+            return risposta(f"Servizio meteo non raggiungibile ({e}). Riprova tra un minuto.", "errore")
+        pioggia = f", probabilità di pioggia {d['pioggia']}%" if d.get("pioggia") is not None else ""
+        if giorno:
+            testo = f"Domani a {d['citta']}: {d['descrizione']}, min {d['minima']}°C, max {d['massima']}°C{pioggia}."
+        else:
+            testo = (f"{d['citta']}: {d['descrizione']}, {d['temperatura']}°C, "
+                     f"min {d['minima']}°C, max {d['massima']}°C{pioggia}.")
+        return risposta(testo, meteo={"tipo": d.get("tipo", "nuvole"), "codice": d.get("codice")})
 
     # ------------------------------ PC Msi ------------------------------
     def msi(self, azione, parametri):
