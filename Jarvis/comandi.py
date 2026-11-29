@@ -205,6 +205,10 @@ class Interprete:
             (r"^(le )?(mie )?verifiche$|^(ho )?(delle )?verifiche( in arrivo)?$", lambda m: self.agenda_tipo("verifica")),
             (r"^(aggiungi (al calendario|un evento|evento)|crea (un )?evento):? ?(?P<t>.*)$", self.evento),
             # --- WhatsApp ---
+            # --- creare file e immagini ---
+            (r"^(crea|genera|fammi|disegna|disegnami|fai) ?(mi )?(un'|una |un )?(immagine|foto|fotografia|disegno|illustrazione)\b(?P<d>.*)$", self.crea_immagine),
+            (r"^(salva|metti|scrivi|esporta|trasforma) (l'?ultima risposta|la risposta|questa risposta|quello che hai detto|la tua risposta)\b(?P<r>.*)$", self.salva_risposta),
+            (r"^(crea|fai|fammi|genera|prepara|preparami|scrivi|scrivimi) ?(mi )?(un |una |un' )?(nuov[oa] )?(file|documento|foglio|tabella|pdf|word|excel|pagina web|script|lista)\b.*$", self.crea_file),
             (r"^(leggi|leggimi|controlla|dimmi|ci sono) (i )?(nuovi )?(messaggi|whatsapp)( whatsapp| nuovi| su whatsapp)?$|^(chi mi ha scritto|ho messaggi|messaggi whatsapp|whatsapp)( su whatsapp)?$", self.wa_leggi),
             (r"^((leggi|leggimi|dimmi|mostrami) (gli ultimi |i )?messaggi (di|da|con) |cosa (mi )?ha scritto |che (mi )?ha scritto |ultimi messaggi (di|da|con) )(?P<n>.+?)( su whatsapp)?$", self.wa_chat),
             (r"^(rispondi|rispondigli|rispondile|rispondi su whatsapp) a (?P<n>[^:,]+)[:,] ?(?P<t>.*)$", self.wa_scrivi),
@@ -494,6 +498,52 @@ class Interprete:
         altre = f" Altre {len(chat) - 6} chat con messaggi non letti." if len(chat) > 6 else ""
         return risposta(f"{len(chat)} chat con messaggi non letti.\n" + "\n".join(parti) + altre, azione_pannello="rapporto",
                         whatsapp="leggi")
+
+    # ------------------------------ file e immagini ------------------------------
+    def crea_file(self, m):
+        import creatore
+
+        tipo, nome, letterale, argomento = creatore.interpreta(m.string)
+        nota = ""
+        if letterale:
+            contenuto = letterale.replace(" / ", "\n")
+        elif argomento:
+            contenuto = creatore.genera_testo(argomento, tipo)
+            if not contenuto:
+                return risposta("Per scrivere il contenuto da solo mi serve l'IA locale (Ollama, PARTE 11 di DA_FARE). "
+                                "Intanto posso creare il file con il testo che mi detti: es. 'crea un file lista.txt con scritto: latte, pane', "
+                                "oppure 'salva l'ultima risposta in un pdf'.", "errore")
+            nota = " Contenuto scritto dall'IA locale: non verificato, controllalo."
+        else:
+            return risposta(errore_utente("Cosa ci scrivo dentro? Es. 'crea un file word chiamato appunti con scritto: ...' "
+                                          "oppure 'crea un pdf sulla fotosintesi'."), "errore_utente")
+        try:
+            info = creatore.scrivi_file(tipo, contenuto, nome)
+        except ValueError as e:
+            return risposta(errore_utente(str(e)), "errore_utente")
+        return risposta(f"Creato {info['nome']} ({round(info['byte'] / 1024, 1)} KB).{nota}", file=info)
+
+    def salva_risposta(self, m):
+        import creatore
+
+        precedente = getattr(self, "ultima_risposta", "")
+        if not precedente:
+            return risposta(errore_utente("Non ti ho ancora risposto niente da salvare."), "errore_utente")
+        tipo, nome, _, _ = creatore.interpreta(m["r"])
+        info = creatore.scrivi_file(tipo, precedente, nome or "risposta_jarvis")
+        return risposta(f"Salvata in {info['nome']}.", file=info)
+
+    def crea_immagine(self, m):
+        import creatore
+
+        descrizione = re.sub(r"^\s*(di|del|della|dello|dei|delle|con|che rappresenta|che mostra)\s+", "", m["d"]).strip()
+        if len(descrizione) < 3:
+            return risposta(errore_utente("Un'immagine di cosa? Es. 'crea un'immagine di una moto rossa al tramonto'."), "errore_utente")
+        try:
+            info = creatore.crea_immagine(descrizione)
+        except Exception as e:
+            return risposta(f"Il servizio gratuito di immagini non ha risposto ({e}). Riprova tra poco.", "errore")
+        return risposta(f"Ecco l'immagine: {descrizione}. Generata dall'IA: è inventata, non una foto vera.", file=info)
 
     def _trova_chat(self, nome):
         """Chat con il nome piu' simile; (chat, None) se sicuro al 90%, altrimenti (None, risposta d'errore)."""

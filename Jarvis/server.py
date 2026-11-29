@@ -675,6 +675,18 @@ def api_preferenze():
     return jsonify(preferenze.leggi())
 
 
+# ============================ FILE CREATI ============================
+@app.route("/api/file/<path:nome>")
+@richiede_accesso
+def api_file_creato(nome):
+    """Scarica (o mostra, se e' un'immagine) un file creato da Jarvis."""
+    import creatore
+
+    nome = os.path.basename(nome)
+    immagine = nome.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp"))
+    return send_from_directory(creatore.CARTELLA, nome, as_attachment=not immagine)
+
+
 # ============================ CONVERSAZIONI ============================
 @app.route("/api/conversazioni")
 @richiede_accesso
