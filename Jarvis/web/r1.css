@@ -377,3 +377,93 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 #suggerimenti button { flex: none; padding: 5px 9px; border-radius: 999px; background: var(--barra); border: 1px solid var(--bordo); font-size: 11px; color: var(--testo); }
 .tasto-voce.stop { background: var(--testo); color: var(--sfondo); }
 :root[data-tema="chiaro"] #didascalia.errore, :root[data-tema="chiaro"] #lungo-testo.errore, :root[data-tema="chiaro"] .msg.errore { color: #b8391f; }
+
+/* ================================ GIOCHI ================================ */
+#giochi { position: fixed; inset: 0; z-index: 12; background: var(--sfondo); display: flex; flex-direction: column;
+  padding: max(4px, env(safe-area-inset-top)) 5px max(5px, env(safe-area-inset-bottom)); animation: entra .2s ease-out; user-select: none; }
+#giochi[hidden] { display: none; }
+#giochi .menu-testa { height: 26px; }
+.gioco-jv-riga { flex: none; display: flex; align-items: center; gap: 6px; min-height: 22px; margin: 0 2px 4px; }
+#gioco-frase { font-family: Georgia, serif; font-size: 11.5px; line-height: 1.25; color: var(--testo); }
+.jv-mini { flex: none; display: flex; gap: 3px; padding: 4px 5px; border-radius: 7px; background: var(--barra); --c: var(--bianco); }
+.jv-mini i { display: block; width: 6px; height: 9px; border-radius: 2px; background: var(--c); animation: respira-occhio 3s ease-in-out infinite; }
+.jv-mini.felice { --c: #3dff6e; } .jv-mini.arrabbiato { --c: #ff4b2b; } .jv-mini.triste { --c: #7fb2ff; }
+.jv-mini.pensa i { animation: parla .4s ease-in-out infinite alternate; } .jv-mini.dubbio i:first-child { height: 5px; margin-top: 4px; }
+#gioco-area { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.lista-giochi { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.voce-gioco { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px; border-radius: 11px;
+  background: var(--barra); border: 1px solid var(--bordo); color: var(--testo); }
+.voce-gioco:active { background: var(--scelta); }
+.icona-gioco { font-size: 20px; line-height: 1.1; }
+.voce-gioco b { font-size: 11.5px; font-weight: 600; } .voce-gioco small { font-size: 9.5px; color: var(--tenue); }
+.g-imposta { width: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.g-opzione { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
+.g-nota { margin: 0; text-align: center; font-size: 10.5px; color: var(--tenue); }
+.stepper { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.stepper button { width: 40px; height: 34px; border-radius: 10px; background: var(--barra); border: 1px solid var(--bordo); font-size: 20px; color: var(--testo); }
+.elo { font-size: 26px; font-family: Georgia, serif; min-width: 70px; text-align: center; }
+.g-via { margin-top: 4px; padding: 10px; border-radius: 12px; background: var(--blu); color: #fff; font-size: 14px; }
+.g-stato { font-size: 11.5px; color: var(--tenue); min-height: 15px; text-align: center; }
+.g-stato.grande { font-size: 16px; color: var(--testo); font-family: Georgia, serif; }
+.g-barra { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.g-barra button { padding: 5px 9px; border-radius: 9px; background: var(--barra); border: 1px solid var(--bordo); font-size: 11px; color: var(--testo); }
+/* scacchi */
+.scacchiera { display: grid; grid-template-columns: repeat(8, 1fr); width: min(100%, 216px); aspect-ratio: 1; border-radius: 4px; overflow: hidden; flex: none; }
+.casa { position: relative; display: flex; align-items: center; justify-content: center; }
+.casa.chiara { background: #e9dcc3; } .casa.scura { background: #a7835d; }
+.casa.sel { background: #e0c04b; } .casa.ultima { box-shadow: inset 0 0 0 100px #f5e05a55; }
+.casa.scacco { background: radial-gradient(#ff4b2b, #a7835d 80%); }
+.casa.meta::after { content: ''; width: 30%; height: 30%; border-radius: 50%; background: #0005; }
+.casa.presa::after { content: ''; position: absolute; inset: 2px; border-radius: 50%; border: 3px solid #0006; }
+.pezzo { font-size: 22px; line-height: 1; font-family: "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols2", serif; }
+.pezzo.bianco { color: #fff; text-shadow: 0 0 1px #000, 0 0 1px #000, 0 1px 1px #000; }
+.pezzo.nero { color: #1a1a1a; text-shadow: 0 0 1px #fff8; }
+/* tris */
+.tris { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 170px; aspect-ratio: 1; }
+.cella-tris { border-radius: 10px; background: var(--barra); border: 1px solid var(--bordo); font-size: 34px; color: var(--testo); }
+.cella-tris.X { color: var(--blu-chiaro); } .cella-tris.O { color: #ff7a5c; } .cella-tris.vince { background: var(--scelta); animation: respira 0.8s infinite; }
+/* forza 4 */
+.forza4 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 4px; width: min(100%, 222px); border-radius: 10px; background: #2b4fa8; flex: none; }
+.buco { aspect-ratio: 1; border-radius: 50%; background: var(--sfondo); }
+.buco.tuo { background: #ff4b2b; } .buco.jv { background: #ffd23a; } .buco.vince { animation: respira .7s infinite; box-shadow: 0 0 0 2px #fff; }
+/* sasso carta forbici */
+.scontro { font-size: 40px; margin: 6px 0; }
+.mani { display: flex; gap: 8px; } .mani button { width: 62px; height: 62px; border-radius: 16px; background: var(--barra); border: 1px solid var(--bordo); font-size: 30px; }
+.mani button:active { background: var(--scelta); }
+/* impiccato */
+.forca { width: 120px; color: var(--testo); } .forca svg { width: 100%; height: auto; display: block; }
+.parola { font-family: ui-monospace, monospace; font-size: 15px; letter-spacing: 1px; text-align: center; }
+.lettere { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; width: 100%; }
+.lettere button { padding: 4px 0; border-radius: 6px; background: var(--barra); border: 1px solid var(--bordo); font-size: 11px; color: var(--testo); }
+.lettere button.ok { background: #2f9e5b; color: #fff; } .lettere button.no { background: #6b2a22; color: #ffb4a6; } .lettere button:disabled { opacity: .75; }
+/* memory */
+.memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: min(100%, 196px); }
+.carta { aspect-ratio: 1; border-radius: 9px; background: var(--blu); border: 0; font-size: 22px; transition: transform .2s, background .2s; }
+.carta.su { background: var(--barra); transform: rotateY(180deg) scaleX(-1); } .carta.fatta { opacity: .55; }
+/* 2048 */
+.g2048 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; width: min(100%, 200px); border-radius: 10px; background: #8f7a66; touch-action: none; flex: none; }
+.tessera { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: #cdc1b4; font-weight: 700; font-size: 16px; color: #776e65; }
+.tessera.v2 { background: #eee4da; } .tessera.v4 { background: #ede0c8; } .tessera.v8 { background: #f2b179; color: #fff; }
+.tessera.v16 { background: #f59563; color: #fff; } .tessera.v32 { background: #f67c5f; color: #fff; } .tessera.v64 { background: #f65e3b; color: #fff; }
+.tessera.v128, .tessera.v256, .tessera.v512 { background: #edcf72; color: #fff; font-size: 14px; }
+.tessera.v1024, .tessera.v2048, .tessera.v4096 { background: #edc22e; color: #fff; font-size: 12px; }
+/* campo minato */
+.mine { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; width: min(100%, 208px); flex: none; }
+.cm { aspect-ratio: 1; border-radius: 4px; background: var(--blu); border: 0; font-size: 12px; font-weight: 700; padding: 0; color: #fff; }
+.cm.aperta { background: var(--barra); } .cm.mina { background: #b8391f; }
+.cm.n1 { color: #5b8af0; } .cm.n2 { color: #45b874; } .cm.n3 { color: #ff6b5b; } .cm.n4 { color: #9a7ef0; } .cm.n5, .cm.n6 { color: #e0a030; }
+.bandiera { padding: 5px 10px; border-radius: 9px; background: var(--barra); border: 1px solid var(--bordo); font-size: 11px; color: var(--testo); }
+.bandiera.si { background: var(--blu); color: #fff; }
+
+/* i giochi si adattano all'ALTEZZA dello schermo (sul R1 e' quella che manca) */
+#giochi { --spazio: calc(100dvh - 104px); }
+.scacchiera { width: min(100%, var(--spazio)); }
+.forza4 { width: min(100%, calc((var(--spazio) - 8px) * 7 / 6)); }
+.memory { width: min(100%, var(--spazio)); }
+.g2048 { width: min(100%, var(--spazio)); }
+.mine { width: min(100%, calc(var(--spazio) - 14px)); }
+.tris { width: min(170px, var(--spazio)); }
+#gioco-area { gap: 4px; }
+#giochi .g-stato { min-height: 13px; font-size: 10.5px; }
+#giochi .g-barra button { padding: 4px 8px; font-size: 10.5px; }
+.pezzo { font-size: min(22px, calc(var(--spazio) / 8 * 0.82)); }

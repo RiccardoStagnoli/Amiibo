@@ -672,6 +672,9 @@ $('#btn-svuota-coda').addEventListener('click', () => { coda.length = 0; aggiorn
 async function invia(testo, aVoce, foto = null) {
   testo = (testo || '').trim();
   if (!testo) return;
+  if (/^\/?(gioco|giochi|giochiamo|gioca|giocare|minigiochi)$/i.test(testo)) { // /gioco: sezione giochi
+    campo.value = ''; aggiornaBarra(); chiudiChiamata(); apriGiochi(); return;
+  }
   if (lavorando) { coda.push({ testo, aVoce, foto }); campo.value = ''; aggiornaBarra(); aggiornaCoda(); suono('ascolto'); return; }
   lavorando = true;
   try {
@@ -1124,3 +1127,5 @@ $('#cerca-conv').addEventListener('input', () => {
 SUONI.clic = () => nota(1200, 900, 0, 0.04, 'square', 0.03);
 
 avvioJV();
+
+$('#btn-menu-giochi').addEventListener('click', () => { $('#menu').hidden = true; apriGiochi(); });

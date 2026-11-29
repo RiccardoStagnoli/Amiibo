@@ -775,3 +775,21 @@ Se nessuna fonte basta risponde "Dati insufficienti per verificare" invece di in
 - **tasto stop** ■: mentre JV parla, il tasto arancio diventa stop e lo zittisce;
 - **suggerimenti** sopra la barra in una conversazione nuova (che tempo fa, che giorno è, fammi ridere, rapporto);
 - **ricerca** nel menu delle conversazioni.
+
+
+## Minigiochi di JV (scrivi `/gioco`, oppure menu ☰ → 🎮 Giochi)
+
+Tutti si giocano col dito (il R1 non ha frecce); la rotella serve nel 2048 (su/giù).
+
+| Gioco | Modalità | Come |
+|---|---|---|
+| **Scacchi** | contro JV | prima scegli l'ELO di JV (da 400 a 2000, passo 200) e il colore (bianco, nero, casuale). Tocca un pezzo: i puntini mostrano le mosse possibili; tocca la casa. Promozione sempre a donna. Annulla, abbandona, nuova partita. JV pensa in sottofondo (fino a ~5 s a 2000). L'ELO è **indicativo**: la forza viene da profondità di calcolo e "errori umani" voluti, non è misurata contro giocatori veri. Regole complete (arrocco, en passant, patta) grazie a chess.js (licenza BSD) |
+| **Tris** | contro JV | facile, medio, imbattibile; scegli chi inizia |
+| **Forza 4** | contro JV | facile, medio, difficile; tocca una colonna |
+| **Sasso carta forbici** | contro JV | al meglio di 5; JV impara le tue abitudini e prova a prevederti |
+| **Impiccato** | contro JV | JV pensa una parola (motori, scuola, scienza, cibo...), tu tocchi le lettere |
+| **Memory** | da solo | 8 coppie; record delle mosse |
+| **2048** | da solo | trascina il dito sulla griglia; record dei punti |
+| **Campo minato** | da solo | 8×8, 10 mine; tasto "Bandierine" per segnarle; la prima casella non esplode mai; record del tempo |
+
+Durante le partite JV commenta (e prende in giro) dalla riga in alto, con la sua faccina che cambia colore.

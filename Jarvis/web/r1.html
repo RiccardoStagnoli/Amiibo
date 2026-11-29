@@ -84,7 +84,8 @@
   <button class="nuova" id="btn-nuova">+ Nuova conversazione</button>
   <input id="cerca-conv" class="cerca" placeholder="Cerca nelle conversazioni" aria-label="Cerca nelle conversazioni">
   <div id="lista-conv" class="lista-conv"></div>
-  <button class="nuova piede" id="btn-impostazioni">⚙ Impostazioni</button>
+  <button class="nuova piede" id="btn-menu-giochi">🎮 Giochi</button>
+  <button class="nuova" id="btn-impostazioni">⚙ Impostazioni</button>
 </aside>
 
 <section id="camera" hidden>
@@ -110,6 +111,17 @@
     <button type="button" data-azione="salva">Salva</button>
     <button type="button" data-azione="rifai">Rifai</button>
   </div>
+</section>
+
+<section id="giochi" hidden>
+  <div class="menu-testa">
+    <button class="tasto-icona" id="btn-giochi-indietro" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong id="gioco-titolo">Giochi</strong>
+  </div>
+  <div class="gioco-jv-riga"><div class="jv-mini" id="gioco-jv"><i></i><i></i></div><span id="gioco-frase"></span></div>
+  <div id="gioco-area"></div>
 </section>
 
 <aside id="impostazioni" hidden>
@@ -162,5 +174,6 @@
 
 <script src="/web/r1_meme.js"></script>
 <script src="/web/r1.js"></script>
+<script src="/web/r1_giochi.js"></script>
 </body>
 </html>
