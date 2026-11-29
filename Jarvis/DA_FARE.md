@@ -141,6 +141,12 @@ Le parti segnate *(facoltativa)* si possono saltare: Jarvis funziona lo stesso, 
     - permessi: Contents, Issues, Pull requests in lettura/scrittura; Actions e Metadata in sola lettura;
     - pannello → **GitHub** → incolla il token → Collega.
 
+## PARTE 10b – IA veloce gratuita per capire tutto *(consigliata se il PC è lento)*
+
+- [ ] Vai su **aistudio.google.com/apikey**, accedi con Google, clicca **Create API key** e copia la chiave.
+- [ ] In `config.py`: `GEMINI_API_KEY = "la-chiave"` e `IA_PREFERITA = "gemini"`. Riavvia Jarvis. Prova: "sono stanco morto", "di' a Marco che arrivo tardi".
+- [ ] Non condividere la chiave e non metterla su GitHub. Le frasi che dici a JV passano da Google.
+
 ## PARTE 11 – Intelligenza artificiale locale *(facoltativa, consigliata)* (Fasi 6, 30)
 
 47. [ ] Installa **Ollama** da ollama.com, poi nel Prompt dei comandi:

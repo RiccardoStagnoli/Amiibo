@@ -1,0 +1,208 @@
+"""
+Jarvis / JV - Capire le richieste anche quando non sono dette con le parole esatte.
+
+Tre livelli, dal piu' semplice:
+1. INTENTI LOCALI (sempre attivi, senza IA): frasi di esempio per ogni comando; una frase simile
+   ("mi dici l'ora?", "fa freddo fuori?", "mi ha scritto qualcuno?") viene ricondotta al comando giusto.
+2. IA (se disponibile): Ollama sul PC (gratis, offline) oppure Gemini di Google (gratis con una chiave,
+   la frase viene mandata a Google). L'IA legge l'elenco dei comandi e decide: eseguire un comando,
+   rispondere lei, oppure chiedere un chiarimento.
+3. SUGGERIMENTI: se non capisce, propone i comandi piu' vicini ("Forse intendevi...").
+Le azioni delicate capite "a intuito" (inviare, spegnere, cancellare...) vanno CONFERMATE con "si'".
+"""
+import difflib
+import json
+import re
+import unicodedata
+import urllib.request
+
+import config
+
+
+def _norm(t):
+    t = unicodedata.normalize("NFKD", (t or "").lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    t = re.sub(r"[^a-z0-9' ]+", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+VUOTE = set("il lo la i gli le un una uno di da a in su per con tra fra e o ma mi ti ci si me te ce se ne che cosa "
+            "mio mia miei mie tuo tua jv jarvis per favore perfavore grazie dai senti ehi ok allora puoi potresti "
+            "riesci sai vorrei voglio dimmi fammi".split())
+
+
+def _radici(t):
+    return {w[:5] for w in _norm(t).replace("'", " ").split() if w not in VUOTE and len(w) > 1}
+
+
+# comando canonico -> frasi d'esempio (come le direbbe una persona)
+INTENTI = {
+    "che ore sono": ["che ora è", "mi dici l'ora", "sai che ore sono", "ora attuale", "che ora abbiamo", "orario"],
+    "che giorno è oggi": ["che data è", "oggi che giorno è", "in che giorno siamo", "data di oggi", "che giorno è",
+                          "quanti ne abbiamo oggi"],
+    "meteo": ["che tempo fa", "fa freddo", "fa caldo", "piove", "pioverà", "devo prendere l'ombrello", "com'è il tempo",
+              "temperatura fuori", "previsioni", "c'è il sole", "nevica", "quanti gradi ci sono"],
+    "leggimi i messaggi": ["ho messaggi", "mi ha scritto qualcuno", "novità su whatsapp", "nuovi messaggi",
+                           "controlla whatsapp", "chi mi ha cercato", "messaggi non letti", "ci sono messaggi nuovi"],
+    "leggi la posta": ["ho email", "ho nuove mail", "controlla la mail", "posta nuova", "email non lette",
+                       "mi è arrivata qualche mail", "controlla gmail", "leggi le email"],
+    "agenda": ["cosa ho da fare", "impegni", "cosa ho domani", "programma di oggi", "calendario",
+               "cosa c'è in agenda", "cosa devo fare oggi", "prossimi impegni"],
+    "verifiche": ["che verifiche ho", "quando ho la verifica", "interrogazioni", "compiti in classe"],
+    "controlla i compiti": ["compiti per domani", "cosa devo studiare", "ci sono compiti", "compiti nuovi",
+                            "cosa hanno dato i prof", "controlla classeviva", "compiti da fare"],
+    "leggi teams": ["messaggi dei prof", "cosa hanno scritto i professori", "novità su teams", "controlla teams"],
+    "riepilogo": ["aggiornami", "cosa mi sono perso", "novità", "fammi il punto", "come siamo messi", "resoconto",
+                  "rapporto"],
+    "aiuto": ["cosa sai fare", "che comandi ci sono", "come funzioni", "cosa posso chiederti", "istruzioni"],
+    "promemoria": ["che promemoria ho", "cosa devo ricordarmi", "i miei promemoria"],
+    "leggi le note": ["le mie note", "cosa ho annotato", "mostrami gli appunti"],
+    "cosa sto ascoltando": ["che canzone è", "che musica c'è", "chi canta"],
+    "pausa spotify": ["ferma la musica", "stoppa la canzone", "metti in pausa la musica", "basta musica"],
+    "prossima canzone": ["cambia canzone", "salta la canzone", "canzone dopo", "avanti con la musica"],
+    "accendi msi": ["accendi il computer", "accendi il pc", "avvia il pc principale"],
+    "spazio account": ["quanto spazio ho su google", "spazio su gmail", "memoria di google", "spazio drive"],
+    "cosa hai imparato": ["cosa sai di me", "cosa ricordi di me", "cosa ti ho insegnato"],
+    "fine non disturbare": ["togli non disturbare", "riattiva le notifiche"],
+}
+
+# comandi che fanno qualcosa di irreversibile o verso altri: se capiti "a intuito" serve conferma
+RX_DELICATI = re.compile(r"^(scrivi a|rispondi a|manda|invia|inoltra|spegni|riavvia|blocca|elimina|cancella|svuota|"
+                         r"pulisci la posta|dimentica|merge|crea issue|scrivi su discord|salva il file|steam)", re.I)
+
+
+def intento_locale(frase):
+    """(comando, punteggio 0..1) del comando piu' simile, usando solo le frasi d'esempio."""
+    rf = _radici(frase)
+    nf = _norm(frase)
+    migliore = (None, 0.0)
+    for comando, esempi in INTENTI.items():
+        for e in [comando] + esempi:
+            re_ = _radici(e)
+            if not re_ or not rf:
+                continue
+            comuni = len(rf & re_)
+            copre = comuni / len(re_)           # quanto dell'esempio c'e' nella frase
+            precisione = comuni / len(rf)       # quanto della frase e' spiegato dall'esempio
+            simile = difflib.SequenceMatcher(None, nf, _norm(e)).ratio()
+            punti = max(0.55 * copre + 0.25 * precisione + 0.2 * simile, simile)
+            if punti > migliore[1]:
+                migliore = (comando, punti)
+    return migliore
+
+
+def suggerimenti(frase, quanti=3):
+    """I comandi piu' vicini (anche se poco sicuri), per 'Forse intendevi...'."""
+    punti = {}
+    rf = _radici(frase)
+    for comando, esempi in INTENTI.items():
+        for e in [comando] + esempi:
+            re_ = _radici(e)
+            s = (len(rf & re_) / max(1, len(re_ | rf))) + 0.5 * difflib.SequenceMatcher(None, _norm(frase), _norm(e)).ratio()
+            punti[comando] = max(punti.get(comando, 0), s)
+    return [c for c, s in sorted(punti.items(), key=lambda x: -x[1])[:quanti] if s > 0.4]
+
+
+# -------------------------------- IA --------------------------------
+def _ollama(messaggi, formato_json=False, timeout=90):
+    modello = getattr(config, "MODELLO_OLLAMA", "")
+    if not modello:
+        return None
+    corpo = {"model": modello, "stream": False, "messages": messaggi, "options": {"temperature": 0.2}}
+    if formato_json:
+        corpo["format"] = "json"
+    try:
+        req = urllib.request.Request(config.INDIRIZZO_OLLAMA.rstrip("/") + "/api/chat", data=json.dumps(corpo).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return (json.loads(r.read()).get("message", {}).get("content") or "").strip() or None
+    except Exception:
+        return None
+
+
+def _gemini(messaggi, formato_json=False, timeout=40):
+    chiave = getattr(config, "GEMINI_API_KEY", "")
+    if not chiave:
+        return None
+    modello = getattr(config, "MODELLO_GEMINI", "gemini-2.0-flash")
+    sistema = "\n".join(m["content"] for m in messaggi if m["role"] == "system")
+    contenuti = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}]}
+                 for m in messaggi if m["role"] != "system"]
+    corpo = {"contents": contenuti, "generationConfig": {"temperature": 0.2}}
+    if sistema:
+        corpo["systemInstruction"] = {"parts": [{"text": sistema}]}
+    if formato_json:
+        corpo["generationConfig"]["responseMimeType"] = "application/json"
+    try:
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{modello}:generateContent",
+            data=json.dumps(corpo).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": chiave})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read())
+        return d["candidates"][0]["content"]["parts"][0]["text"].strip() or None
+    except Exception:
+        return None
+
+
+def chiedi_ia(messaggi, formato_json=False):
+    """Prima l'IA del PC (Ollama), poi Gemini se configurato. None se nessuna risponde."""
+    ordine = (_gemini, _ollama) if getattr(config, "IA_PREFERITA", "ollama") == "gemini" else (_ollama, _gemini)
+    for f in ordine:
+        r = f(messaggi, formato_json)
+        if r:
+            return r
+    return None
+
+
+def instrada(frase, storia, catalogo):
+    """Chiede all'IA cosa vuole l'utente. Restituisce un dict:
+       {"azione": "comando", "comando": "..."} | {"azione": "rispondi", "testo": "..."} |
+       {"azione": "domanda"} (domanda di cultura: meglio cercarla nelle fonti) | {"azione": "chiarisci", "testo": "..."}"""
+    import preferenze
+
+    contesto = "\n".join(f"{'Utente' if r == 'io' else 'JV'}: {t[:300]}" for r, t in storia[-6:])
+    sistema = (
+        "Sei il cervello di JV, l'assistente personale di Riccardo (studente italiano). Capisci cosa vuole anche se "
+        "lo dice in modo vago, con errori o in dialetto. Hai questi COMANDI (riscrivili come nel catalogo, "
+        "sostituendo i <segnaposto>):\n" + catalogo + "\n\n"
+        "Rispondi SOLO con un JSON:\n"
+        '- {"azione":"comando","comando":"<comando del catalogo>"} se la richiesta corrisponde a un comando;\n'
+        '- {"azione":"domanda"} se e\' una domanda di cultura/fatti (da cercare nelle fonti);\n'
+        '- {"azione":"rispondi","testo":"..."} per chiacchiere, consigli, ragionamenti, opinioni: rispondi tu, in '
+        "italiano, breve e diretto, senza complimenti; se non sei sicuro almeno al 90% di un fatto, dillo;\n"
+        '- {"azione":"chiarisci","testo":"<una domanda breve>"} se manca un\'informazione indispensabile.\n'
+        + preferenze.per_ia()
+    )
+    utente = (f"Conversazione recente:\n{contesto}\n\n" if contesto else "") + f"Richiesta: {frase}"
+    testo = chiedi_ia([{"role": "system", "content": sistema}, {"role": "user", "content": utente}], formato_json=True)
+    if not testo:
+        return None
+    try:
+        d = json.loads(re.search(r"\{.*\}", testo, re.S).group(0))
+    except (AttributeError, ValueError):
+        return None
+    return d if d.get("azione") in ("comando", "rispondi", "domanda", "chiarisci") else None
+
+
+_stato_ollama = {"ora": 0.0, "vivo": False}
+
+
+def _ollama_vivo():
+    """Controllo veloce (1,5 s, ricordato per 60 s): se Ollama e' spento non si aspetta a ogni frase."""
+    import time
+
+    if time.time() - _stato_ollama["ora"] < 60:
+        return _stato_ollama["vivo"]
+    vivo = False
+    if getattr(config, "MODELLO_OLLAMA", ""):
+        try:
+            with urllib.request.urlopen(config.INDIRIZZO_OLLAMA.rstrip("/") + "/api/tags", timeout=1.5) as r:
+                vivo = r.status == 200
+        except Exception:
+            vivo = False
+    _stato_ollama.update(ora=time.time(), vivo=vivo)
+    return vivo
+
+
+def ia_disponibile():
+    return bool(getattr(config, "GEMINI_API_KEY", "")) or _ollama_vivo()

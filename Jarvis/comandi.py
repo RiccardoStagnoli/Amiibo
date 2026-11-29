@@ -95,6 +95,7 @@ class Interprete:
         r = self._esegui(frase, _profondita)
         if _profondita == 0 and r.get("testo"):
             self.ultima_risposta = r["testo"]
+            self.storia = (getattr(self, "storia", []) + [("io", testo), ("jv", r["testo"])])[-12:]
         return r
 
     def _manda_a_me(self, testo, conferma):
@@ -116,6 +117,24 @@ class Interprete:
         orig = re.sub(r"^(ehi |ok |hey )?jarvis[,:]? ?", "", orig, flags=re.IGNORECASE)
         if not t:
             return risposta(errore_utente("Non hai detto niente."), "errore_utente")
+
+        # conferma di un'azione delicata capita "a intuito"
+        attesa = getattr(self, "in_attesa", None)
+        if attesa and _profondita == 0:
+            self.in_attesa = None
+            if re.match(r"^(si|ok|okay|confermo|conferma|vai|fallo|esatto|certo|giusto|procedi|si grazie)\b", t):
+                return self.esegui(attesa, 1)
+            if re.match(r"^(no|annulla|lascia stare|niente|non farlo|aspetta)\b", t):
+                return risposta("Annullato. Non ho fatto niente.")
+
+        # domande di seguito: "e domani?", "e a Roma?" dopo il meteo
+        prima = getattr(self, "ultimo_meteo", None)
+        if prima and _profondita == 0:
+            m_seg = re.match(r"^e (?P<g>domani|oggi)( a (?P<l>.+))?$|^e (a|ad|in) (?P<l2>.+)$", t)
+            if m_seg:
+                giorno = m_seg["g"] or prima.get("g", "oggi")
+                luogo = (m_seg["l"] or m_seg["l2"] or prima.get("l") or "").strip()
+                return self.esegui(f"che tempo fa {giorno}" + (f" a {luogo}" if luogo else ""), 1)
 
         if _profondita > 5:
             return risposta("Comandi insegnati che si richiamano in cerchio: controlla la sezione Memoria.", "errore")
@@ -147,8 +166,38 @@ class Interprete:
                 r"\?|calcola|determina|trova|quanto|quale|=\s*\?", orig.lower()):
             return self.esercizio(orig)
 
-        # Nessun comando: se e' una domanda, cerco nelle mie fonti (manuali, documenti, memoria).
-        if originale.rstrip().endswith("?") or re.match(PAROLE_DOMANDA, t):
+        import intelligenza
+
+        # 1) frase detta "a modo mio": la riconduco al comando piu' simile (senza IA)
+        if _profondita == 0:
+            comando_simile, punti = intelligenza.intento_locale(orig)
+            if comando_simile and punti >= 0.72:
+                if comando_simile == "meteo":
+                    m_luogo = re.search(r"\b(?:a|ad|in)\s+([^?]{2,40}?)\s*\??$", orig)
+                    giorno = " domani" if re.search(r"\bdomani\b", t) else ""
+                    comando_simile = f"che tempo fa{giorno}" + (f" a {m_luogo.group(1)}" if m_luogo else "")
+                return self.esegui(comando_simile, 1)
+
+        domanda = originale.rstrip().endswith("?") or re.match(PAROLE_DOMANDA, t)
+        # 2) con un'IA (Ollama sul PC o Gemini): capisce richieste qualunque
+        if _profondita == 0 and intelligenza.ia_disponibile():
+            catalogo = AIUTO + " Altri: " + ", ".join(f"'{c}'" for c in intelligenza.INTENTI)
+            d = intelligenza.instrada(orig, getattr(self, "storia", []), catalogo)
+            if d and d["azione"] == "comando" and d.get("comando") and self.riconosce(d["comando"]):
+                c = d["comando"].strip()
+                if intelligenza.RX_DELICATI.match(c):
+                    self.in_attesa = c
+                    return risposta(f"Ho capito: «{c}». Lo faccio? Rispondi «sì» o «no».", "incerto")
+                return self.esegui(c, 1)
+            if d and d["azione"] == "rispondi" and d.get("testo"):
+                return risposta(d["testo"].strip(), "ok", ia=True)
+            if d and d["azione"] == "chiarisci" and d.get("testo"):
+                return risposta(d["testo"].strip(), "incerto")
+            if d and d["azione"] == "domanda":
+                domanda = True
+
+        # 3) domanda: cerco nelle mie fonti (memoria, manuali, documenti, Wikipedia, notizie)
+        if domanda or len(t.split()) >= 4:
             solo = self._fonte(t)
             testo, brani = self.s["chiedi"](t, solo=solo)
             if brani:
@@ -162,8 +211,9 @@ class Interprete:
             memoria.registra_non_capito(orig)
             return risposta(testo + " Insegnamelo con 'ricorda che ...' o caricando un documento nella sezione Memoria.", "incerto")
         memoria.registra_non_capito(orig)
-        return risposta("Comando non riconosciuto. Insegnamelo: 'quando dico ... intendi ...', "
-                        "oppure scrivi 'aiuto'.", "sconosciuto")
+        vicini = intelligenza.suggerimenti(orig)
+        forse = (" Forse intendevi: " + " / ".join(f"«{v}»" for v in vicini) + "?") if vicini else ""
+        return risposta("Non ho capito." + forse + " Puoi anche insegnarmelo: 'quando dico ... intendi ...'.", "sconosciuto")
 
     def riconosce(self, frase):
         """True se la frase corrisponde a un comando conosciuto (senza eseguirlo)."""
@@ -394,6 +444,7 @@ class Interprete:
         else:
             testo = (f"{d['citta']}: {d['descrizione']}, {d['temperatura']}°C, "
                      f"min {d['minima']}°C, max {d['massima']}°C{pioggia}.")
+        self.ultimo_meteo = {"g": "domani" if giorno else "oggi", "l": luogo}
         return risposta(testo, meteo={"tipo": d.get("tipo", "nuvole"), "codice": d.get("codice")})
 
     # ------------------------------ PC Msi ------------------------------

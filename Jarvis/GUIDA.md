@@ -830,3 +830,20 @@ Aprendo **http://localhost:8080** (o l'app installata) ora si apre **JV per PC**
 - `crea un'immagine di una moto rossa al tramonto` → **immagine generata dall'IA** con Pollinations (gratis, senza chiave; la descrizione viene mandata a quel servizio online). È inventata, non una foto vera. Se il servizio è occupato riprova da solo un paio di volte.
 - I file finiscono in `C:\Jarvis\dati\creati` e si scaricano dalla chat. Per sicurezza non crea .exe, .dll, .msi, .ps1, .vbs e simili.
 - Non crea presentazioni PowerPoint (.pptx).
+
+
+## JV capisce le richieste "a modo tuo"
+
+Non serve più dire i comandi esatti. JV prova in quest'ordine:
+1. **Comandi esatti** (quelli di `aiuto`).
+2. **Frasi simili, senza IA**: "mi dici l'ora?", "che data abbiamo", "devo prendere l'ombrello?", "fa freddo a Idro?" e poi "e domani?", "mi ha scritto qualcuno?", "cosa ho da fare domani", "aggiornami", "cosa sai fare"...
+3. **Con un'IA** capisce richieste qualunque e risponde anche a cose che non sono comandi (consigli, chiacchiere, ragionamenti): "di' a Marco che arrivo tardi", "metti un po' di musica tosta", "mi consigli un film?", "sono stanco morto". Se manca un'informazione te la chiede ("A chi lo mando e cosa scrivo?").
+4. **Domande** di cultura: cerca nelle fonti (memoria, manuali, Wikipedia, notizie) con la regola del 90%.
+5. Se proprio non capisce: "Non ho capito. Forse intendevi: …?".
+
+**Sicurezza**: le azioni importanti capite "a intuito" (mandare messaggi, spegnere, cancellare, svuotare...) JV le fa solo dopo che rispondi **«sì»** ("Ho capito: «scrivi a Marco: arrivo tardi». Lo faccio?"); «no» annulla.
+
+**Quale IA** (`config.py`), entrambe gratuite:
+- **Ollama** (PARTE 11 di DA_FARE): gira sul PC, offline e privata. Sul PC del 2015 è lenta (10-30 s); sul Msi va meglio.
+- **Gemini di Google**: veloce anche su un PC vecchio. Crea una chiave gratuita su **aistudio.google.com/apikey** (accedi con Google → *Create API key*), poi in `config.py` scrivi `GEMINI_API_KEY = "la-tua-chiave"` e, se vuoi che la usi per prima, `IA_PREFERITA = "gemini"`. Le tue frasi vengono mandate a Google. *Dati insufficienti per verificare* i limiti attuali del piano gratuito di Gemini: se smette di rispondere, JV passa a Ollama o ai livelli senza IA.
+- Senza nessuna IA funzionano comunque i livelli 1, 2, 4 e 5.

@@ -8,6 +8,13 @@ EMAIL_DA_MOSTRARE = 10
 # direttamente i passaggi del manuale.
 INDIRIZZO_OLLAMA = "http://localhost:11434"
 MODELLO_OLLAMA = "gemma2:2b"
+# IA per capire richieste dette "a modo tuo" e conversare. Due possibilita', entrambe gratuite:
+# - Ollama (sopra): gira sul PC, offline, privato; sul PC del 2015 e' lento.
+# - Gemini di Google: veloce anche su PC vecchi; serve una chiave gratuita da https://aistudio.google.com/apikey
+#   (le frasi vengono mandate a Google). Lascia vuoto per non usarlo.
+GEMINI_API_KEY = ""
+MODELLO_GEMINI = "gemini-2.0-flash"
+IA_PREFERITA = "ollama"  # "ollama" oppure "gemini": quale provare per prima
 
 # Quanti passaggi del manuale passare all'intelligenza artificiale.
 BRANI_PER_RISPOSTA = 4
