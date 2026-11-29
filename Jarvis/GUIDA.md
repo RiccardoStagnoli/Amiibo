@@ -868,3 +868,17 @@ JV esegue il compito e manda il **risultato**:
 - `manda a Marco la tabellina del 7`, `scrivi a Marco quanto fa 12 per 7`, `manda a Marco che tempo fa domani a Idro` → calcola o esegue e manda la risposta;
 - `scrivi a Marco una poesia di natale`, `manda a mamma una scusa perché arrivo tardi` → lo scrive l'IA; JV ti mostra il testo e chiede «sì» prima di mandarlo (si può togliere: Impostazioni → *Azioni capite dall'IA* → *Fai subito*);
 - `scrivi a Marco che arrivo tardi`, `di' a mamma di comprare il pane`, `scrivi a Marco: ciao` → testo normale, parte subito.
+
+
+## JV capisce anche quando sbagli (tutti i comandi)
+
+Senza IA, prima di dire "non ho capito" JV prova a:
+- **togliere i giri di parole**: "mi dici che ore sono?", "puoi aprire chrome?", "vorrei sapere che tempo fa domani", "ehi jv per favore controllare i compiti";
+- **correggere gli errori di battitura** nella parte "comando" della frase (non tocca nomi e testi): "lggimi la psota", "conrtolla i compti", "che ore sonno", "agneda", "crea un fle word...";
+- **capire i sinonimi**: "suona Vasco" → Spotify, "googla ..." → ricerca, "segnati che ..." → nota, "non farmi dimenticare di ... tra 10 minuti" → promemoria, "quanto 12 per 7" → calcolo, "giochiamo a scacchi" → giochi.
+Con l'IA attiva capisce anche tutto il resto.
+
+## Microfono e conversazione a voce
+
+- **🎤 Microfono**: ascolta tutta la frase anche se fai delle pause; mentre parli il testo compare nella barra; si ferma dopo circa 2 secondi di silenzio (o toccandolo di nuovo) e manda la richiesta.
+- **Tasto con le onde**: conversazione continua. Quando è attiva la barra diventa rossa e sopra compare "Ti ascolto…"; quando JV pensa compare "Ci penso…". Di' "basta" (o "grazie", "a dopo") oppure tocca il tasto rosso per chiudere. Si chiude da sola se non senti niente per un po'.

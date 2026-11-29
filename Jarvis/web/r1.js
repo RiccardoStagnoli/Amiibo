@@ -420,26 +420,38 @@ const Riconoscitore = window.SpeechRecognition || window.webkitSpeechRecognition
 let usaVosk = !Riconoscitore || memoria.leggi('jarvis_r1_vosk') === '1';
 let fermaAscolto = null;
 
+// Ascolta TUTTA la frase: resta in ascolto anche nelle piccole pause e si ferma solo dopo
+// ~1,8 secondi di silenzio (o quando tocchi di nuovo il microfono). Mentre parli il testo compare nella barra.
+const SILENZIO_FINE_MS = 1800;
 function ascoltaBrowser() {
   return new Promise((ok, ko) => {
     const r = new Riconoscitore();
-    r.lang = 'it-IT'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-    let finale = '';
+    r.lang = 'it-IT'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    const finali = [];
+    let parziale = '';
+    let timer = null;
+    let chiuso = false;
+    const testo = () => (finali.join(' ') + ' ' + parziale).replace(/\s+/g, ' ').trim();
+    const ferma = () => { clearTimeout(timer); try { r.stop(); } catch { /* gia' fermo */ } };
+    const silenzio = (ms) => { clearTimeout(timer); timer = setTimeout(ferma, ms); };
     r.onresult = (ev) => {
-      let parziale = '';
+      parziale = '';
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        if (ev.results[i].isFinal) finale += ev.results[i][0].transcript;
+        if (ev.results[i].isFinal) finali[i] = ev.results[i][0].transcript.trim();
         else parziale += ev.results[i][0].transcript;
       }
-      campo.value = (finale + parziale).trim();
+      campo.value = testo();
+      aggiornaBarra();
+      silenzio(SILENZIO_FINE_MS); // ogni parola nuova rimanda la fine
     };
     r.onerror = (ev) => {
       if (ev.error === 'no-speech' || ev.error === 'aborted') return;
-      ko(new Error(ev.error));
+      chiuso = true; clearTimeout(timer); ko(new Error(ev.error));
     };
-    r.onend = () => ok(finale.trim());
-    fermaAscolto = () => r.stop();
+    r.onend = () => { if (!chiuso) { chiuso = true; clearTimeout(timer); ok(testo()); } };
+    fermaAscolto = ferma;
     r.start();
+    silenzio(8000); // se non dici niente per 8 secondi, smette
   });
 }
 
@@ -511,7 +523,7 @@ async function ascolta() {
   umore('ascolto');
   suono('ascolto');
   scriviStato('In ascolto…', true);
-  campo.value = '';
+  campo.value = ''; aggiornaBarra();
   try {
     if (typeof window.CreationVoiceHandler !== 'undefined') return await ascoltaR1();
     if (!usaVosk) {
@@ -694,13 +706,13 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
   mostraSuggerimenti(false);
   if (!foto) ultimaDomanda = testo;
   ultimaAttivita = Date.now();
-  if (comandoOcchi(testo)) { campo.value = ''; if (aVoce && !occhi.classList.contains('balla')) await parla('Fatto.'); return; }
+  if (comandoOcchi(testo)) { campo.value = ''; aggiornaBarra(); if (aVoce && !occhi.classList.contains('balla')) await parla('Fatto.'); return; }
   nascondiMeme();
   chiudiChiamata();
-  campo.value = '';
+  campo.value = ''; aggiornaBarra();
   if (!foto && await memeLocale(testo, aVoce)) return;
   occupato = true;
-  campo.value = '';
+  campo.value = ''; aggiornaBarra();
   mostra(testo);
   const umorePrima = faccia.classList.contains('umore-sonno') ? 'sonno' : umoreAttuale;
   umore('pensa');
@@ -778,26 +790,43 @@ $('#btn-mic').addEventListener('click', async () => {
 
 // tasto blu: conversazione a voce continua (come la modalita' vocale di ChatGPT)
 let modoVoce = false;
+// conversazione a voce ben visibile: barra colorata, scritta sopra, tasto rosso che pulsa
+function segnaModoVoce(attivo, testo = '') {
+  document.getElementById('app').classList.toggle('modo-voce', attivo);
+  const b = document.getElementById('banner-voce');
+  if (b) { b.hidden = !attivo; b.textContent = testo || '🎙️ Conversazione a voce attiva: parla pure · tocca il tasto rosso o di\' "basta" per chiudere'; }
+  campo.placeholder = attivo ? '🎙️ Ti ascolto… parla pure' : 'Scrivi a JV';
+  $('#btn-voce').classList.toggle('attivo', attivo);
+  $('#btn-voce').setAttribute('aria-label', attivo ? 'Chiudi la conversazione a voce' : 'Conversazione a voce');
+}
 function fermaModoVoce() {
   modoVoce = false;
-  $('#btn-voce').classList.remove('attivo');
+  segnaModoVoce(false);
   if (fermaAscolto) fermaAscolto();
   zittisci();
 }
 $('#btn-voce').addEventListener('click', async () => {
   if (parlando && !modoVoce) { zittisci(); return; } // tasto stop
   if (modoVoce) { fermaModoVoce(); mostra('Conversazione a voce chiusa.'); return; }
+  if (fermaAscolto) fermaAscolto(); // se stava dettando col microfono
   modoVoce = true;
-  $('#btn-voce').classList.add('attivo');
+  segnaModoVoce(true);
+  mostra('Conversazione a voce: parla pure, ti rispondo a voce.');
   let vuote = 0;
   await parla('Dimmi.');
   while (modoVoce) {
     let t = '';
-    try { t = await ascolta(); } catch (e) { mostra('Microfono: ' + e.message, true); break; }
+    segnaModoVoce(true, '🎙️ Ti ascolto… (tocca il tasto rosso o di\' "basta" per chiudere)');
+    try { t = await ascolta(); } catch (e) {
+      mostra(/not-allowed|Permission|NotAllowed/i.test(e.message) ? 'Microfono non permesso: consentilo nelle impostazioni del browser (icona del lucchetto).' : 'Microfono: ' + e.message, true);
+      break;
+    }
     if (!modoVoce) break;
-    if (!t) { if (++vuote >= 2) { mostra('Non sento niente: chiudo.'); break; } continue; }
+    if (!t) { if (++vuote >= 4) { mostra('Non ti sento da un po\': chiudo la conversazione a voce.'); break; } continue; }
     vuote = 0;
-    if (/^(basta|grazie|stop|fine|chiudi)\b/i.test(t)) { mostra(t); await parla('Va bene.'); break; }
+    campo.value = ''; aggiornaBarra();
+    if (/^(basta|grazie|stop|fine|chiudi|ciao ciao|a dopo)\b/i.test(t)) { mostra(t); await parla('Va bene, a dopo.'); break; }
+    segnaModoVoce(true, '💭 Ci penso e ti rispondo…');
     await invia(t, true);
   }
   occupato = false;
@@ -834,7 +863,7 @@ async function caricaAllegato() {
     await api('/api/media', fd, true);
     mostra('Salvato. Ritrovalo con "cerca foto ' + campo.value.trim().split(/\s+/)[0] + '".');
     umore('felice', 2000);
-    allegato = null; campo.value = ''; campo.placeholder = 'Scrivi a JV'; $('#file').value = ''; aggiornaBarra();
+    allegato = null; campo.value = ''; aggiornaBarra(); campo.placeholder = 'Scrivi a JV'; $('#file').value = ''; aggiornaBarra();
   } catch (err) {
     mostra(err.message, true); umore('arrabbiato', 3000);
   } finally { scriviStato('Pronto'); }

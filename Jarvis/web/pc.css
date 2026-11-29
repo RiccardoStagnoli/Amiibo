@@ -118,3 +118,5 @@ body { font-size: 15px; }
 #giochi .voce-gioco b { font-size: 15px; } #giochi .voce-gioco small { font-size: 12px; } #giochi .icona-gioco { font-size: 30px; }
 #giochi .lista-giochi { gap: 10px; } #giochi .voce-gioco { padding: 16px 6px; }
 #giochi .lettere button { font-size: 15px; padding: 7px 0; }
+
+#banner-voce { grid-area: allega; margin: 0 auto; width: min(100%, 780px); box-sizing: border-box; font-size: 14px; padding: 8px 12px; }

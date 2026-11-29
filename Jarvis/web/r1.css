@@ -496,3 +496,13 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 @keyframes vola { 0% { transform: translate(-30px, 14px) scale(.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(14px, -26px) scale(1); opacity: 0; } }
 .m-spunte { opacity: 0; animation: spunte 2.6s ease-out forwards .9s; }
 @keyframes spunte { 0% { opacity: 0; transform: scale(.5); } 30%, 100% { opacity: 1; transform: none; } }
+
+/* ---------------- conversazione a voce ben visibile ---------------- */
+#banner-voce { flex: none; margin: 0 4px 4px; padding: 6px 10px; border-radius: 10px; text-align: center;
+  background: color-mix(in srgb, #ff4b2b 18%, var(--barra)); border: 1px solid #ff4b2b; color: var(--testo); font-size: 11.5px;
+  animation: entra-testo .2s ease-out; }
+#banner-voce[hidden] { display: none; }
+#app.modo-voce .barra { border-color: #ff4b2b; box-shadow: 0 0 0 2px #ff4b2b55, 0 0 18px #ff4b2b44; }
+#app.modo-voce #btn-voce { background: #ff4b2b; animation: respira 1s ease-in-out infinite; }
+#app.modo-voce #btn-mic { opacity: .35; pointer-events: none; }
+#btn-mic.attivo { background: #ff4b2b; color: #fff; }
