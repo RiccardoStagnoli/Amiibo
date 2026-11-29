@@ -4,7 +4,7 @@ set PYTHONUTF8=1
 set PY=py
 where py >nul 2>nul || set PY=python
 :ciclo
-if "%1"=="whatsapp" if not exist "%~dp0whatsapp\node_modules\whatsapp-web.js" (echo Componenti WhatsApp mancanti: li installo ora, attendi... & cd /d "%~dp0whatsapp" & call npm install)
+if "%1"=="whatsapp" if not exist "%~dp0whatsapp\node_modules\whatsapp-web.js" (echo Componenti WhatsApp mancanti: li installo ora, attendi... & cd /d "%~dp0whatsapp" & set PUPPETEER_SKIP_DOWNLOAD=true & call npm install)
 if "%1"=="whatsapp" (cd /d "%~dp0whatsapp" & node servizio_whatsapp.js)
 if "%1"=="pannello" (cd /d "%~dp0" & %PY% server.py)
 if "%1"=="ascolto"  (cd /d "%~dp0" & %PY% ascolto.py)
