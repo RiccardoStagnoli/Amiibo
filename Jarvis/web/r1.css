@@ -191,3 +191,4 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .m-esplodi { transform-box: fill-box; transform-origin: 50% 50%; animation: esplodi .5s ease-out, pulsa .3s .5s ease-in-out infinite alternate; }
 @keyframes esplodi { from { transform: scale(0); } }
 @keyframes pulsa { to { transform: scale(1.06); } }
+#meme { --colore-meme: #f4f6f8; filter: drop-shadow(0 0 calc(var(--u) * 3) color-mix(in srgb, var(--colore-meme) 45%, transparent)); }

@@ -298,25 +298,66 @@ const SUONI_MEME = {
   urlo: () => { rumore(0, 0.9, 1600, 'bandpass', 0.25); nota(900, 1100, 0, 0.9, 'sawtooth', 0.04); },
   happy: () => [523, 659, 523, 659, 784, 659, 784, 1046].forEach((f, i) => nota(f, f, i * 0.13, 0.1, 'square', 0.04)),
   esplosione: () => { rumore(0, 1.4, 400, 'lowpass', 0.45); nota(70, 30, 0, 1.0, 'sine', 0.4); },
+  // ---- sottofondi (in loop finche' il meme e' sullo schermo, piu' bassi) ----
+  fuoco: () => { for (let i = 0; i < 6; i++) rumore(Math.random() * 0.8, 0.05 + Math.random() * 0.06, 2500, 'highpass', 0.05); rumore(0, 0.9, 300, 'lowpass', 0.04); },
+  violinoPiano: () => [659, 622, 587, 523].forEach((f, i) => nota(f, f * 0.985, i * 0.4, 0.42, 'sawtooth', 0.012)),
+  risatine: () => [0, 1, 2].forEach((i) => nota(1000 - i * 60, 780 - i * 60, i * 0.12, 0.08, 'square', 0.025)),
+  battito: () => { nota(70, 45, 0, 0.18, 'sine', 0.25); nota(70, 45, 0.25, 0.18, 'sine', 0.2); },
+  allarmePiano: () => [0, 1].forEach((i) => { nota(520, 820, i * 0.36, 0.17, 'square', 0.02); nota(820, 520, i * 0.36 + 0.17, 0.17, 'square', 0.02); }),
+  tastieraPiano: () => { for (let i = 0; i < 8; i++) nota(1500 + Math.random() * 900, 1400, i * 0.09, 0.03, 'square', 0.012); },
+  ritmo: () => [523, 659, 784, 659].forEach((f, i) => { nota(f, f, i * 0.2, 0.12, 'square', 0.025); nota(110, 60, i * 0.2, 0.1, 'sine', 0.15); }),
+  tamburi: () => { nota(110, 55, 0, 0.3, 'sine', 0.2); nota(110, 55, 0.5, 0.3, 'sine', 0.2); },
+  folla: () => rumore(0, 1.5, 1000, 'bandpass', 0.035),
+  grilli: () => [0, 0.15, 0.3].forEach((t) => nota(4200, 4300, t, 0.05, 'sine', 0.012)),
+};
+
+// sottofondo di ogni meme: [suono, ogni quanti ms] (suoni rifatti da zero, nessun audio originale)
+const SOTTOFONDO = {
+  fine: ['fuoco', 900], criceto: ['violinoPiano', 1700], risata: ['risatine', 900], schifo: ['grilli', 1200],
+  epico: ['folla', 1500], strizzata: ['grilli', 1200], sus: ['battito', 1100], confuso: ['grilli', 1000],
+  amongus: ['allarmePiano', 800], drammatico: ['tamburi', 1100], boom: ['grilli', 1300], huh: ['grilli', 1000],
+  siuuu: ['folla', 1500], kowalski: ['tastieraPiano', 800], ciRisiamo: ['grilli', 1200], sideeye: ['battito', 1300],
+  gattoballa: ['ritmo', 800], esplosione: ['fuoco', 900], urlo: ['battito', 700],
+};
+let timerSottofondo = null;
+
+// colore della faccia del meme = stato d'animo che JV aveva PRIMA del meme
+const COLORI_UMORE = {
+  normale: BIANCO, dubbio: BIANCO, pensa: BIANCO,
+  ascolto: '#3dff6e', felice: '#3dff6e',
+  rosso: '#ff4b2b', arrabbiato: '#ff4b2b',
+  triste: '#7fb2ff', azzurro: '#4ff3e6', sonno: '#9aa0a8',
 };
 
 let timerMeme = null;
-function mostraMeme(chiave, durataMs = 3600) {
+function mostraMeme(chiave, durataMs = 3600, umoreDiPrima = null) {
   const m = MEME[chiave];
   if (!m) return null;
+  const nomeUmore = umoreDiPrima || (typeof umoreAttuale !== 'undefined' ? umoreAttuale : 'normale');
+  const colore = COLORI_UMORE[nomeUmore] || BIANCO;
   const strato = document.getElementById('meme');
-  strato.innerHTML = `<svg viewBox="0 0 200 140" aria-label="${m.nome}" role="img">${m.svg}</svg>`;
+  // i tratti della faccia (occhi, bocca, sopracciglia, scritte) prendono il colore dell'umore;
+  // gli oggetti del meme (fiamme, fiocco, arcobaleno...) restano dei loro colori
+  strato.innerHTML = `<svg viewBox="0 0 200 140" aria-label="${m.nome}" role="img">${m.svg.split(BIANCO).join(colore)}</svg>`;
+  strato.style.setProperty('--colore-meme', colore);
+  strato.dataset.umore = nomeUmore;
   strato.hidden = false;
   document.getElementById('occhi').hidden = true;
   try { (SUONI_MEME[m.suono] || (() => suono(m.suono)))(); } catch { /* audio */ }
   // il "verso" del meme (Siuuu, Noot noot, Huh, Oof...) detto con la voce da robottino
   if (m.verso && typeof parla === 'function') setTimeout(() => parla(m.verso), 250);
+  clearInterval(timerSottofondo);
+  const sf = SOTTOFONDO[chiave];
+  if (sf && SUONI_MEME[sf[0]]) {
+    timerSottofondo = setInterval(() => { try { SUONI_MEME[sf[0]](); } catch { /* audio */ } }, sf[1]);
+  }
   clearTimeout(timerMeme);
   timerMeme = setTimeout(nascondiMeme, durataMs);
   return m;
 }
 function nascondiMeme() {
   clearTimeout(timerMeme);
+  clearInterval(timerSottofondo);
   const strato = document.getElementById('meme');
   if (strato) { strato.hidden = true; strato.innerHTML = ''; }
   const o = document.getElementById('occhi');

@@ -48,12 +48,13 @@ let occupato = false; // ascolta, pensa o parla
 let umoreAttuale = 'normale';
 let irritazione = 0; // sale quando sbagli o lo tocchi troppo, scende col tempo
 
-function umore(nome, durataMs = 0) {
+// spontaneo = espressione passeggera di quando si annoia: non cambia il suo stato d'animo
+function umore(nome, durataMs = 0, spontaneo = false) {
   clearTimeout(timerUmore);
-  umoreAttuale = nome;
+  if (!spontaneo) umoreAttuale = nome;
   UMORI.forEach((u) => faccia.classList.remove('umore-' + u));
   faccia.classList.add('umore-' + nome);
-  if (durataMs) timerUmore = setTimeout(() => umore(umoreBase), durataMs);
+  if (durataMs) timerUmore = setTimeout(() => umore(umoreBase, 0, spontaneo), durataMs);
 }
 
 function scriviStato(t, vivo = false) { stato.textContent = t; stato.classList.toggle('vivo', vivo); }
@@ -127,10 +128,10 @@ setInterval(() => {
   if (r < 0.015 && irritazione === 0) { balla(false); return; }
   if (r < 0.45) occhi.style.transform = `translate(${(Math.random() * 16 - 8).toFixed(1)}%, ${(Math.random() * 10 - 5).toFixed(1)}%)`;
   else if (r < 0.6) occhi.style.transform = '';
-  else if (r < 0.68) umore('felice', 1800);
-  else if (r < 0.74) umore('dubbio', 1600);
-  else if (r < 0.78) umore('ascolto', 1400);
-  else if (r < 0.81) umore('rosso', 1200);
+  else if (r < 0.68) umore('felice', 1800, true);
+  else if (r < 0.74) umore('dubbio', 1600, true);
+  else if (r < 0.78) umore('ascolto', 1400, true);
+  else if (r < 0.81) umore('rosso', 1200, true);
 }, 3500);
 
 function sveglia() {
@@ -506,7 +507,7 @@ async function invia(testo, aVoce) {
   const umorePrima = faccia.classList.contains('umore-sonno') ? 'sonno' : umoreAttuale;
   umore('pensa');
   const memePensa = memeMentrePensa(testo);
-  if (memePensa) mostraMeme(memePensa, 2600);
+  if (memePensa) mostraMeme(memePensa, 2600, umorePrima);
   scriviStato('Penso…', true);
   let r;
   try {
@@ -520,7 +521,7 @@ async function invia(testo, aVoce) {
   mostra(r.testo, errore);
   umorePerEsito(r.esito, r.testo);
   const meme = memePerRisposta(r, testo);
-  if (meme) mostraMeme(meme, 4200);
+  if (meme) mostraMeme(meme, 4200, umorePrima);
   scriviStato('Pronto');
   // domanda a voce -> risposta a voce; domanda scritta -> risposta scritta
   if (aVoce) await parla(r.testo);
