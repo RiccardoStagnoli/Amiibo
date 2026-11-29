@@ -8,6 +8,7 @@ Insulta solo se l'errore e' dell'utente.
 
 import difflib
 import re
+import urllib.parse
 import unicodedata
 from datetime import datetime
 
@@ -42,7 +43,9 @@ AIUTO = (
     "Chrome: 'nuova scheda ...', 'schede', 'passa alla scheda ...', 'chiudi scheda', 'indietro', 'leggi la pagina', "
     "'clicca su ...', 'digita ...', 'premi invio', 'scorri giu', 'pausa', 'screenshot chrome', "
     "'apri <programma>', 'screenshot msi', 'blocca msi', 'spegni msi', 'leggi messaggi', "
-    "'scrivi a <nome>: <testo>', 'leggi la posta', 'pulisci la posta', 'spazio account', "
+    "WhatsApp: 'leggimi i messaggi', 'cosa mi ha scritto <nome>', 'scrivi a <nome>: <testo>', 'rispondi a <nome>: <testo>', "
+    "'<domanda> e rispondimi su whatsapp', 'mandami l'ultima risposta su whatsapp'. "
+    "'leggi la posta', 'pulisci la posta', 'spazio account', "
     "'agenda', 'aggiungi al calendario: ...', 'cerca su drive ...', 'leggi teams', 'meteo', "
     "'che ore sono', 'meccanica: <domanda>', 'rapporto', 'ricordami tra 20 minuti di ...', "
     "'ricordami alle 18 di ...', 'promemoria', 'annota ...', 'leggi le note', 'accendi msi', "
@@ -61,7 +64,50 @@ class Interprete:
         self.s = servizi
 
     # ------------------------------------------------------------------
+    RX_SU_WHATSAPP = re.compile(
+        r"^(?P<q>.+?)[,;]?\s+(e\s+)?(rispondimi|rispondi|mandamel[oa]|mandami (la risposta|tutto)|scrivimel[oa]|inviamel[oa]|"
+        r"mandal[oa]|mandami la risposta)\s+(su|per|via|anche su)\s+whatsapp[.!]?$", re.IGNORECASE)
+    RX_ULTIMA_SU_WHATSAPP = re.compile(
+        r"^(manda(mi)?|invia(mi)?|scrivi(mi)?|inoltra(mi)?)\s+(l'?ultima risposta|la risposta|quello che hai detto|questa risposta|"
+        r"questo|quest[ao])?\s*(su|per|via)\s+whatsapp[.!]?$", re.IGNORECASE)
+
     def esegui(self, frase, _profondita=0):
+        """Come _esegui, piu': '... rispondimi su WhatsApp' e 'mandami l'ultima risposta su WhatsApp'."""
+        testo = (frase or "").strip()
+        if _profondita == 0:
+            m = self.RX_ULTIMA_SU_WHATSAPP.match(testo)
+            if m:
+                if not getattr(self, "ultima_risposta", ""):
+                    return risposta(errore_utente("Non ti ho ancora risposto niente da mandarti."), "errore_utente")
+                return self._manda_a_me(self.ultima_risposta, "Ultima risposta mandata su WhatsApp.")
+            m = self.RX_SU_WHATSAPP.match(testo)
+            if m:
+                r = self._esegui(m["q"], 1)
+                if r.get("esito") in ("errore_utente",):
+                    return r
+                inviata = self._manda_a_me(r.get("testo", ""), "")
+                self.ultima_risposta = r.get("testo", "")
+                if inviata["esito"] == "ok":
+                    r = dict(r, testo=r.get("testo", "") + "\n(Mandato anche su WhatsApp.)")
+                else:
+                    r = dict(r, testo=r.get("testo", "") + "\n" + inviata["testo"])
+                return r
+        r = self._esegui(frase, _profondita)
+        if _profondita == 0 and r.get("testo"):
+            self.ultima_risposta = r["testo"]
+        return r
+
+    def _manda_a_me(self, testo, conferma):
+        """Messaggio WhatsApp a te stesso (la chat 'Tu')."""
+        if not testo.strip():
+            return risposta("Niente da mandare.", "errore")
+        try:
+            self.s["wa"]("invia_a_me", {"testo": "🤖 JV: " + testo[:4000]})
+        except Exception as e:
+            return risposta(f"WhatsApp non collegato o servizio spento ({e}). Collegalo dal pannello: Impostazioni.", "errore")
+        return risposta(conferma or "Mandato su WhatsApp.")
+
+    def _esegui(self, frase, _profondita=0):
         originale = (frase or "").strip()
         t = normalizza(originale)
         t = re.sub(r"^(ehi |ok |hey )?jarvis[,:]? ?", "", t)
@@ -159,7 +205,9 @@ class Interprete:
             (r"^(le )?(mie )?verifiche$|^(ho )?(delle )?verifiche( in arrivo)?$", lambda m: self.agenda_tipo("verifica")),
             (r"^(aggiungi (al calendario|un evento|evento)|crea (un )?evento):? ?(?P<t>.*)$", self.evento),
             # --- WhatsApp ---
-            (r"^(leggi|controlla) (i )?(messaggi|whatsapp)( whatsapp)?$", self.wa_leggi),
+            (r"^(leggi|leggimi|controlla|dimmi|ci sono) (i )?(nuovi )?(messaggi|whatsapp)( whatsapp| nuovi| su whatsapp)?$|^(chi mi ha scritto|ho messaggi|messaggi whatsapp|whatsapp)( su whatsapp)?$", self.wa_leggi),
+            (r"^((leggi|leggimi|dimmi|mostrami) (gli ultimi |i )?messaggi (di|da|con) |cosa (mi )?ha scritto |che (mi )?ha scritto |ultimi messaggi (di|da|con) )(?P<n>.+?)( su whatsapp)?$", self.wa_chat),
+            (r"^(rispondi|rispondigli|rispondile|rispondi su whatsapp) a (?P<n>[^:,]+)[:,] ?(?P<t>.*)$", self.wa_scrivi),
             (r"^(scrivi|manda un messaggio|invia un messaggio) a (?P<n>[^:,]+)[:,] ?(?P<t>.*)$", self.wa_scrivi),
             # --- Teams ---
             (r"^(leggi |controlla )?(teams|messaggi (dei|dei miei) prof(essori)?)$", self.teams),
@@ -429,26 +477,60 @@ class Interprete:
 
     # ------------------------------ WhatsApp ------------------------------
     def wa_leggi(self, _m):
+        """Messaggi non letti: chi ti ha scritto e COSA (ultimi messaggi di ogni chat). Non li segna come letti."""
         chat = [c for c in self.s["wa"]("chat") if c["non_letti"] > 0]
         if not chat:
             return risposta("Nessun messaggio WhatsApp non letto.")
-        return risposta("Non letti: " + "; ".join(f"{c['nome']} {c['non_letti']}" for c in chat[:8]) + ".",
-                        azione_pannello="rapporto")
+        parti = []
+        for c in chat[:6]:
+            try:
+                msg = [x for x in self.s["wa"](f"messaggi?chat={urllib.parse.quote(c['id'])}&n={min(c['non_letti'], 5)}")
+                       if not x.get("da_me")]
+            except Exception:
+                msg = []
+            testi = " / ".join((f"{x['autore']}: " if c.get("gruppo") and x.get("autore") else "") + (x.get("testo") or "[media]")
+                               for x in msg[-min(c["non_letti"], 5):])
+            parti.append(f"{c['nome']} ({c['non_letti']}): {testi or c.get('ultimo', '')}")
+        altre = f" Altre {len(chat) - 6} chat con messaggi non letti." if len(chat) > 6 else ""
+        return risposta(f"{len(chat)} chat con messaggi non letti.\n" + "\n".join(parti) + altre, azione_pannello="rapporto")
 
-    def wa_scrivi(self, m):
-        nome, testo = normalizza(m["n"]), m["t"].strip()
-        if not testo:
-            return risposta(errore_utente(f"Cosa devo scrivere a {nome}? Il messaggio è vuoto."), "errore_utente")
+    def _trova_chat(self, nome):
+        """Chat con il nome piu' simile; (chat, None) se sicuro al 90%, altrimenti (None, risposta d'errore)."""
+        nome = normalizza(nome)
         chat = self.s["wa"]("chat?n=300")
+        # "Marco" -> "Marco Rossi": se le parole dette stanno tutte in UN SOLO nome di chat, e' quella
+        parole = nome.split()
+        contengono = [c for c in chat if all(any(w.startswith(p) for w in normalizza(c["nome"]).split()) for p in parole)]
+        if len(contengono) == 1:
+            return contengono[0], None
         punteggi = sorted(((difflib.SequenceMatcher(None, nome, normalizza(c["nome"])).ratio(), c) for c in chat),
                           key=lambda x: -x[0])
         if not punteggi or punteggi[0][0] < 0.5:
-            return risposta(errore_utente(f"Nessuna chat si chiama '{nome}'."), "errore_utente")
+            return None, risposta(errore_utente(f"Nessuna chat si chiama '{nome}'."), "errore_utente")
         migliore, c = punteggi[0]
         secondo = punteggi[1][0] if len(punteggi) > 1 else 0
         if migliore < SOGLIA_CERTEZZA or secondo > migliore - 0.05:
             nomi = ", ".join(x[1]["nome"] for x in punteggi[:3])
-            return risposta(incerto(f"Non sono sicuro al 90% del destinatario. Simili: {nomi}. Usa il nome esatto."), "incerto")
+            return None, risposta(incerto(f"Non sono sicuro al 90% della chat. Simili: {nomi}. Usa il nome esatto."), "incerto")
+        return c, None
+
+    def wa_chat(self, m):
+        c, errore = self._trova_chat(m["n"])
+        if errore:
+            return errore
+        msg = self.s["wa"](f"messaggi?chat={urllib.parse.quote(c['id'])}&n=6")
+        if not msg:
+            return risposta(f"Nessun messaggio con {c['nome']}.")
+        righe = [f"{'Tu' if x.get('da_me') else (x.get('autore') or c['nome'])}: {x.get('testo') or '[media]'}" for x in msg[-6:]]
+        return risposta(f"Ultimi messaggi con {c['nome']}:\n" + "\n".join(righe))
+
+    def wa_scrivi(self, m):
+        testo = m["t"].strip()
+        if not testo:
+            return risposta(errore_utente(f"Cosa devo scrivere a {m['n'].strip()}? Il messaggio è vuoto."), "errore_utente")
+        c, errore = self._trova_chat(m["n"])
+        if errore:
+            return errore
         self.s["wa"]("invia", {"chat": c["id"], "testo": testo})
         return risposta(f"Inviato a {c['nome']}.")
 

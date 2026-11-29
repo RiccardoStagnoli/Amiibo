@@ -793,3 +793,15 @@ Tutti si giocano col dito (il R1 non ha frecce); la rotella serve nel 2048 (su/g
 | **Campo minato** | da solo | 8×8, 10 mine; tasto "Bandierine" per segnarle; la prima casella non esplode mai; record del tempo |
 
 Durante le partite JV commenta (e prende in giro) dalla riga in alto, con la sua faccina che cambia colore.
+
+
+## JV è Jarvis: stesse funzioni, anche WhatsApp
+
+JV (la versione per Rabbit R1) manda ogni richiesta allo **stesso cervello** del pannello di Jarvis (`/api/comando` → `comandi.py`). Quindi **tutte** le funzioni di Jarvis, comprese quelle che verranno aggiunte in futuro, funzionano anche da JV senza fare niente: Gmail, Teams, compiti, ClasseViva, agenda, Spotify, Alexa, Msi, GitHub, memoria, meteo, esercizi...
+
+**WhatsApp da JV** (serve il servizio WhatsApp collegato, Fase 8):
+- `leggimi i messaggi` / `chi mi ha scritto` → chi ti ha scritto **e cosa** (ultimi messaggi di ogni chat non letta; non li segna come letti);
+- `cosa mi ha scritto Marco` / `leggi i messaggi di Classe 4B` → ultimi messaggi di quella chat;
+- `scrivi a Marco: arrivo` / `rispondi a Marco: sì alle 18` → invia. Basta una parte del nome ("Marco" per "Marco Rossi") se è l'unica chat che corrisponde; se ce n'è più d'una JV chiede il nome esatto (regola del 90%);
+- `<qualunque domanda> e rispondimi su whatsapp` (o `..., mandamelo su whatsapp`) → risponde qui **e** ti manda la risposta su WhatsApp, nella chat con te stesso;
+- `mandami l'ultima risposta su whatsapp` → manda l'ultima risposta.
