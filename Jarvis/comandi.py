@@ -156,6 +156,8 @@ class Interprete:
             # --- Promemoria, note, modalita' ---
             (r"^(ricordami|promemoria|ricorda(mi)? di) (?P<q>(tra|fra|alle|domani) .*)$", self.ricorda),
             (r"^(quali |leggi i |i miei )?promemoria$", self.lista_promemoria),
+            (r"^(importa|impara|leggi) (i |tutti i )?(libri|documenti|file|manuali)( nuovi)?$", self.importa_documenti),
+            (r"^(stato|a che punto (è|e)|come va) (l')?importazione$", self.stato_importazione),
             (r"^ricordami$", lambda m: risposta(errore_utente("Ricordarti cosa e quando? Es. 'ricordami tra 20 minuti di studiare'."), "errore_utente")),
             (r"^(cancella|elimina) (tutti )?(i )?promemoria$", lambda m: (extra.cancella_promemoria(), risposta("Promemoria cancellati."))[1]),
             (r"^(annota|prendi nota|nota|scrivi una nota)[:,]? ?(?P<t>.*)$", self.annota),
@@ -460,6 +462,12 @@ class Interprete:
             return risposta("Lo sapevo già.")
         self.s["ricarica"]()
         return risposta(f"Memorizzato: {f['testo']}")
+
+    def importa_documenti(self, m):
+        return risposta(memoria.importa_cartella(dopo=self.s["ricarica"]))
+
+    def stato_importazione(self, m):
+        return risposta(memoria._riassunto())
 
     def dimentica(self, m):
         n = memoria.dimentica(m["f"])

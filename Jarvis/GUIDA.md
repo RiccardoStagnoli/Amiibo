@@ -718,3 +718,16 @@ Il microfono va collegato al PC server e le casse devono essere accese. Se Jarvi
 | Il pannello dice "Servizio WhatsApp spento" | La finestra "JARVIS - WhatsApp" è chiusa o in errore: riavvia `avvia_server_jarvis.bat`. |
 | Pagina `localhost:8080` non raggiungibile | La finestra "JARVIS - Pannello" è chiusa o in errore: leggi il messaggio e riavvia `avvia_server_jarvis.bat`. |
 | Jarvis non parla | La voce usa la sintesi vocale di Windows. Per una voce italiana: Impostazioni → Ora e lingua → Voce → Aggiungi voci → Italiano. Per spegnere la voce: `VOCE_ATTIVA = False` in `config.py`. |
+
+
+## Insegnare a Jarvis molti libri insieme (cartella da_importare)
+
+1. Crea la cartella **`C:\Jarvis\da_importare`** (Jarvis la crea da solo al primo uso).
+2. Copiaci dentro i PDF, DOCX, TXT o MD che hai il diritto di usare (libri tuoi, dispense della scuola, manuali gratuiti con licenza aperta). I file **.rar/.zip** vanno prima estratti con 7-Zip (gratuito).
+3. Di' o scrivi **`importa i libri`**. Jarvis li legge in sottofondo, uno alla volta (un libro intero può richiedere alcuni minuti sul PC server).
+4. **`stato importazione`** dice a che punto è e quali file non è riuscito a leggere.
+5. Gli originali finiscono in `da_importare\importati`; il testo estratto in `dati\documenti` (vedi sezione **Memoria** del pannello, dove puoi anche eliminarli).
+
+Da quel momento le domande di meccanica cercano anche in quei libri, con la stessa regola del 90%: se le fonti non coprono la domanda, Jarvis lo dice invece di inventare.
+
+Limiti: i PDF fatti di sole scansioni (immagini, senza testo selezionabile) non si possono leggere. Con decine di libri interi la ricerca diventa più lenta e usa più memoria: sul PC del 2015 *dati insufficienti per verificare* quanto; parti da pochi libri.

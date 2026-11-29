@@ -184,13 +184,13 @@ def nome_sicuro(nome):
     return base, est.lower()
 
 
-def aggiungi_documento(nome_file, dati_bytes):
+def aggiungi_documento(nome_file, dati_bytes, max_mb=MAX_MB):
     """Converte il file in testo e lo salva tra i documenti. Restituisce (nome, caratteri)."""
     base, est = nome_sicuro(nome_file)
     if est not in ESTENSIONI:
         raise ValueError(f"Formato non supportato ({est or 'nessuno'}). Usa: {', '.join(ESTENSIONI)}.")
-    if len(dati_bytes) > MAX_MB * 1024 * 1024:
-        raise ValueError(f"File troppo grande (massimo {MAX_MB} MB).")
+    if len(dati_bytes) > max_mb * 1024 * 1024:
+        raise ValueError(f"File troppo grande (massimo {max_mb} MB).")
     os.makedirs(CARTELLA_DOCUMENTI, exist_ok=True)
     tmp = os.path.join(CARTELLA_DOCUMENTI, f".caricamento{est}")
     with open(tmp, "wb") as f:
@@ -230,3 +230,60 @@ def elimina_documento(nome):
         os.remove(p)
         return 1
     return 0
+
+
+# ----------------------- importazione di molti file insieme -----------------------
+CARTELLA_DA_IMPORTARE = os.path.join(CARTELLA, "da_importare")
+MAX_MB_CARTELLA = 400  # i libri interi possono essere grandi
+_stato_importazione = {"in_corso": False, "fatti": 0, "totale": 0, "attuale": "", "errori": [], "finito": ""}
+
+
+def stato_importazione():
+    return dict(_stato_importazione, errori=list(_stato_importazione["errori"]))
+
+
+def importa_cartella(dopo=None):
+    """Legge tutti i file in C:\\Jarvis\\da_importare (PDF, DOCX, TXT, MD), li converte in testo
+    tra i documenti e sposta gli originali in da_importare/importati. Lavora in sottofondo."""
+    if _stato_importazione["in_corso"]:
+        return "Importazione già in corso: " + _riassunto()
+    os.makedirs(CARTELLA_DA_IMPORTARE, exist_ok=True)
+    file = [f for f in sorted(os.listdir(CARTELLA_DA_IMPORTARE))
+            if os.path.isfile(os.path.join(CARTELLA_DA_IMPORTARE, f))]
+    validi = [f for f in file if os.path.splitext(f)[1].lower() in ESTENSIONI]
+    scartati = [f for f in file if f not in validi]
+    if not validi:
+        extra = f" Formati non leggibili trovati: {', '.join(scartati[:5])} (estrai prima i .rar/.zip con 7-Zip)." if scartati else ""
+        return f"Nessun file da importare in {CARTELLA_DA_IMPORTARE}.{extra}"
+    _stato_importazione.update(in_corso=True, fatti=0, totale=len(validi), attuale="", errori=[], finito="")
+
+    def lavora():
+        fatti_dir = os.path.join(CARTELLA_DA_IMPORTARE, "importati")
+        os.makedirs(fatti_dir, exist_ok=True)
+        for nome in validi:
+            _stato_importazione["attuale"] = nome
+            p = os.path.join(CARTELLA_DA_IMPORTARE, nome)
+            try:
+                with open(p, "rb") as f:
+                    aggiungi_documento(nome, f.read(), MAX_MB_CARTELLA)
+                os.replace(p, os.path.join(fatti_dir, nome))
+            except Exception as e:  # un file rovinato non blocca gli altri
+                _stato_importazione["errori"].append(f"{nome}: {e}")
+            _stato_importazione["fatti"] += 1
+        _stato_importazione.update(in_corso=False, attuale="", finito=datetime.now().isoformat(timespec="minutes"))
+        if dopo:
+            dopo()
+
+    threading.Thread(target=lavora, daemon=True).start()
+    avviso = f" Ignorati {len(scartati)} file non leggibili (es. .rar: estraili prima)." if scartati else ""
+    return f"Importo {len(validi)} file in sottofondo. Chiedi 'stato importazione' per sapere a che punto sono.{avviso}"
+
+
+def _riassunto():
+    s = _stato_importazione
+    if s["in_corso"]:
+        return f"{s['fatti']} su {s['totale']} fatti, ora leggo {s['attuale']}."
+    if s["finito"]:
+        err = f" {len(s['errori'])} non letti: " + "; ".join(s["errori"][:3]) if s["errori"] else ""
+        return f"Importazione finita: {s['totale'] - len(s['errori'])} file su {s['totale']} imparati.{err}"
+    return "Nessuna importazione fatta finora."
