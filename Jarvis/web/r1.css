@@ -192,3 +192,15 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 @keyframes esplodi { from { transform: scale(0); } }
 @keyframes pulsa { to { transform: scale(1.06); } }
 #meme { --colore-meme: #f4f6f8; filter: drop-shadow(0 0 calc(var(--u) * 3) color-mix(in srgb, var(--colore-meme) 45%, transparent)); }
+/* interferenze sugli occhi quando parla arrabbiato (come un segnale disturbato) */
+#faccia[data-interferenza="1"] .occhi, #faccia[data-interferenza="1"] #meme { animation: disturbo 1.1s steps(1) infinite; }
+#faccia[data-interferenza="2"] .occhi, #faccia[data-interferenza="2"] #meme { animation: disturbo .6s steps(1) infinite; }
+#faccia[data-interferenza="3"] .occhi, #faccia[data-interferenza="3"] #meme { animation: disturbo .3s steps(1) infinite; }
+@keyframes disturbo {
+  0%, 62%, 100% { transform: none; opacity: 1; clip-path: none; }
+  64% { transform: translateX(-6%) skewX(-8deg); opacity: .7; }
+  70% { transform: translateX(5%); clip-path: inset(30% 0 40% 0); }
+  76% { transform: translateY(3%) scaleY(.9); opacity: .4; }
+  82% { transform: translateX(-3%); clip-path: inset(0 0 55% 0); opacity: .85; }
+  88% { transform: none; opacity: .55; }
+}

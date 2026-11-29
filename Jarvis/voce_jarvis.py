@@ -95,9 +95,49 @@ def _effetto_robottino(campioni, frequenza):
     return (y / picco * 27000).astype(np.int16)
 
 
-def sintetizza(testo, effetto=None):
+def _effetto_rabbia(campioni, frequenza, livello, seme):
+    """JV arrabbiato (livello 1-3): voce piu' robotica e dura, con interferenze come se
+    stesse andando in corto. Si sovrappone all'effetto robottino."""
+    import numpy as np
+
+    rng = np.random.default_rng(seme)
+    x = campioni.astype(np.float32) / 32768.0
+    n = len(x)
+    t = np.arange(n) / frequenza
+    # 1) modulazione ad anello: suono metallico da robot (piu' forte con la rabbia)
+    a = 0.18 + 0.08 * livello
+    x = x * ((1 - a) + a * np.sin(2 * np.pi * (55 + 15 * livello) * t))
+    # 2) distorsione morbida: voce "tirata"
+    spinta = 1.4 + 0.6 * livello
+    x = np.tanh(spinta * x) / np.tanh(spinta)
+    # 3) risoluzione ridotta e campioni "tenuti": suono digitale sporco
+    if livello >= 3:
+        x = np.repeat(x[::2], 2)[:n]
+    livelli_q = {1: 64, 2: 44, 3: 30}[livello]
+    x = np.round(x * livelli_q) / livelli_q
+    # 4) ronzio elettrico di fondo
+    x = x + (0.012 * livello) * np.sign(np.sin(2 * np.pi * 50 * t))
+    # 5) interferenze: scariche di rumore brevi
+    for _ in range(2 + 2 * livello):
+        inizio = int(rng.uniform(0, max(1, n - frequenza * 0.15)))
+        durata = int(frequenza * rng.uniform(0.03, 0.09 + 0.03 * livello))
+        fine = min(n, inizio + durata)
+        x[inizio:fine] += rng.uniform(-1, 1, fine - inizio) * (0.05 + 0.035 * livello)
+    # 6) "glitch": un pezzetto ripetuto come un disco che salta (livello 2-3)
+    for _ in range(1 if livello >= 2 else 0):
+        lung = int(frequenza * rng.uniform(0.04, 0.06))
+        pos = int(rng.uniform(n * 0.15, max(n * 0.15 + 1, n * 0.85 - lung * 3)))
+        pezzo = x[pos:pos + lung].copy()
+        ripetizioni = 2
+        x = np.concatenate([x[:pos], np.tile(pezzo, ripetizioni), x[pos:]])
+    picco = float(np.max(np.abs(x))) or 1.0
+    return (x / picco * 28000).astype(np.int16)
+
+
+def sintetizza(testo, effetto=None, rabbia=0):
     """Restituisce i byte di un file WAV con il testo detto dalla voce di Jarvis.
-    effetto: None = quello di config.EFFETTO_VOCE; "jarvis", "robottino" o "" (nessuno)."""
+    effetto: None = quello di config.EFFETTO_VOCE; "jarvis", "robottino" o "" (nessuno).
+    rabbia: 0-3, solo per "robottino": voce piu' robotica con interferenze."""
     testo = (testo or "").strip()[:1500]
     if not testo:
         raise ValueError("Testo vuoto")
@@ -110,7 +150,11 @@ def sintetizza(testo, effetto=None):
     if effetto == "robottino":
         nome = getattr(config, "VOCE_PIPER_R1", "it_IT-paola-medium") or nome
     velocita = float(getattr(config, "VELOCITA_PIPER", 1.0))
-    chiave = hashlib.sha1(f"{nome}|{effetto}|{velocita}|{ALTEZZA_ROBOTTINO}|{DURATA_ROBOTTINO}|{testo}"
+    try:
+        rabbia = max(0, min(3, int(rabbia or 0))) if effetto == "robottino" else 0
+    except (TypeError, ValueError):
+        rabbia = 0
+    chiave = hashlib.sha1(f"{nome}|{effetto}|{rabbia}|{velocita}|{ALTEZZA_ROBOTTINO}|{DURATA_ROBOTTINO}|{testo}"
                           .encode("utf-8")).hexdigest()
     os.makedirs(CARTELLA_CACHE, exist_ok=True)
     in_cache = os.path.join(CARTELLA_CACHE, chiave + ".wav")
@@ -126,6 +170,8 @@ def sintetizza(testo, effetto=None):
         grezzo = io.BytesIO()
         with wave.open(grezzo, "wb") as w:
             lunghezza = velocita * (ALTEZZA_ROBOTTINO * DURATA_ROBOTTINO if effetto == "robottino" else 1.0)
+            if rabbia:
+                lunghezza *= 0.94  # da arrabbiato parla un po' piu' secco e veloce
             voce.synthesize_wav(testo, w, syn_config=SynthesisConfig(length_scale=lunghezza))
     grezzo.seek(0)
     with wave.open(grezzo, "rb") as r:
@@ -135,6 +181,8 @@ def sintetizza(testo, effetto=None):
         campioni = _effetto_jarvis(campioni, frequenza)
     elif effetto == "robottino":
         campioni = _effetto_robottino(campioni, frequenza)
+        if rabbia:
+            campioni = _effetto_rabbia(campioni, frequenza, rabbia, int(chiave[:8], 16))
     uscita = io.BytesIO()
     with wave.open(uscita, "wb") as w:
         w.setnchannels(1)

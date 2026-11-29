@@ -847,7 +847,7 @@ def api_voce():
     if d.get("stile") == "r1":
         effetto = getattr(config, "VOCE_R1", "robottino")
     try:
-        dati = voce_jarvis.sintetizza(testo, effetto)
+        dati = voce_jarvis.sintetizza(testo, effetto, d.get("rabbia", 0) if d.get("stile") == "r1" else 0)
     except Exception as e:
         return jsonify(errore=f"Voce di Jarvis non disponibile: {e}"), 503
     from flask import send_file

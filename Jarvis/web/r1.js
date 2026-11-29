@@ -232,21 +232,32 @@ function voceBrowser(t) {
 // le frasi vanno in coda: il verso del meme e la risposta non si sovrappongono
 let codaVoce = Promise.resolve();
 let generazioneVoce = 0; // zittisci() annulla anche le frasi in coda
+// quanto e' arrabbiato mentre parla (0-3): la voce diventa piu' robotica e con interferenze
+function livelloRabbia() {
+  const arrabbiato = umoreAttuale === 'arrabbiato' || umoreAttuale === 'rosso';
+  if (irritazione >= 5) return 3;
+  if (irritazione >= 3) return arrabbiato ? 3 : 2;
+  if (arrabbiato) return irritazione >= 2 ? 2 : 1;
+  return 0;
+}
+
 function parla(testo) {
   const g = generazioneVoce;
-  codaVoce = codaVoce.then(() => (g === generazioneVoce ? parlaSubito(testo) : null)).catch(() => {});
+  const rabbia = livelloRabbia(); // calcolata adesso, non quando arriva il turno
+  codaVoce = codaVoce.then(() => (g === generazioneVoce ? parlaSubito(testo, rabbia) : null)).catch(() => {});
   return codaVoce;
 }
 
-async function parlaSubito(testo) {
+async function parlaSubito(testo, rabbia = 0) {
   const t = perLaVoce(testo);
   if (!t) return;
   faccia.classList.add('parla');
+  faccia.dataset.interferenza = rabbia || '';
   scriviStato('Parlo…', true);
   try {
     if (voceServer) {
       try {
-        const r = await fetch('/api/voce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ testo: t, stile: 'r1' }) });
+        const r = await fetch('/api/voce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ testo: t, stile: 'r1', rabbia }) });
         if (!r.ok) throw new Error('voce server assente');
         const url = URL.createObjectURL(await r.blob());
         await new Promise((ok) => {
@@ -261,6 +272,7 @@ async function parlaSubito(testo) {
   } finally {
     audioAttuale = null;
     faccia.classList.remove('parla');
+    faccia.dataset.interferenza = '';
   }
 }
 
