@@ -148,7 +148,8 @@ def _pref_ia():
 def _ollama(messaggi, timeout=240):
     if not getattr(config, "MODELLO_OLLAMA", ""):
         return None
-    corpo = {"model": config.MODELLO_OLLAMA, "stream": False, "options": {"temperature": 0.1}, "messages": messaggi}
+    corpo = {"model": config.MODELLO_OLLAMA, "stream": False, "options": {"temperature": 0.1}, "messages": messaggi,
+             "keep_alive": "30m"}
     req = urllib.request.Request(config.INDIRIZZO_OLLAMA.rstrip("/") + "/api/chat", data=json.dumps(corpo).encode(),
                                  headers={"Content-Type": "application/json"})
     try:

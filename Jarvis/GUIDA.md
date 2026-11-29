@@ -882,3 +882,12 @@ Con l'IA attiva capisce anche tutto il resto.
 
 - **🎤 Microfono**: ascolta tutta la frase anche se fai delle pause; mentre parli il testo compare nella barra; si ferma dopo circa 2 secondi di silenzio (o toccandolo di nuovo) e manda la richiesta.
 - **Tasto con le onde**: conversazione continua. Quando è attiva la barra diventa rossa e sopra compare "Ti ascolto…"; quando JV pensa compare "Ci penso…". Di' "basta" (o "grazie", "a dopo") oppure tocca il tasto rosso per chiudere. Si chiude da sola se non senti niente per un po'.
+
+## Manuali divisi per argomento
+
+All'avvio Jarvis legge tutti i manuali della cartella `manuali` e divide ogni brano per argomento: motore, alimentazione, accensione ed elettrico, trasmissione, freni, telaio e sospensioni, ruote e pneumatici, lubrificazione e raffreddamento, scarico, materiali, lavorazioni, disegno tecnico, fisica e termodinamica, guida e manutenzione.
+- La lettura avviene una volta sola: il risultato è salvato in `dati/indice_manuali.json` e rifatto solo se aggiungi o cambi un manuale.
+- A una domanda Jarvis riconosce l'argomento dalle parole chiave e cerca solo in quella parte; se lì non trova niente, cerca in tutti i manuali.
+- Le domande di meccanica vanno direttamente ai manuali, senza passare prima dall'IA. Le altre domande le risponde l'IA in una sola chiamata.
+- Il modello di Ollama resta in memoria per 30 minuti, così dopo la prima domanda le risposte partono subito.
+- Comando: `di cosa parlano i manuali?` mostra ogni manuale con i suoi argomenti.

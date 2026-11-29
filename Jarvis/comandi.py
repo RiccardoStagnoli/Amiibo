@@ -55,7 +55,7 @@ AIUTO = (
 )
 
 
-PAROLE_DOMANDA = r"^(come|cosa|che|quale|qual|quali|quanto|quanti|quanta|quante|chi|dove|quando|perche|perché|spiegami|dimmi|in che|di che|a che|parlami|raccontami|descrivi|definisci|cos)\b"
+PAROLE_DOMANDA = r"^(come|cosa|che|quale|qual|quali|quanto|quanti|quanta|quante|chi|dove|quando|perche|perché|spiegami|dimmi|in che|di che|a che|parlami|raccontami|descrivi|definisci|cos|a cosa|per cosa|in cosa|da cosa)\b"
 
 
 class Interprete:
@@ -202,8 +202,10 @@ class Interprete:
 
         domanda = originale.rstrip().endswith("?") or re.match(PAROLE_DOMANDA, t)
         d = None
+        # domanda di meccanica: va dritta ai manuali (divisi per argomento), senza far prima "pensare" l'IA
+        diretta_manuali = bool(domanda) and intelligenza.e_meccanica(t) and not self._fonte(t)
         # 2) con un'IA (Ollama sul PC o Gemini): capisce richieste qualunque
-        if _profondita == 0 and intelligenza.ia_disponibile():
+        if _profondita == 0 and not diretta_manuali and intelligenza.ia_disponibile():
             catalogo = AIUTO + " Altri: " + ", ".join(f"'{c}'" for c in intelligenza.INTENTI)
             d = intelligenza.instrada(orig, getattr(self, "storia", []), catalogo)
             reazione = {k: d[k] for k in ("emozione", "meme") if d and d.get(k)} if d else {}
@@ -225,7 +227,7 @@ class Interprete:
                 domanda = True
             ia_attiva = True
         else:
-            ia_attiva = False
+            ia_attiva = diretta_manuali and intelligenza.ia_disponibile()
             reazione = {}
 
         # 3) domanda: cerco nelle mie fonti (memoria, manuali, documenti, Wikipedia, notizie)
@@ -246,7 +248,7 @@ class Interprete:
             testo, brani = self.s["chiedi"](t, solo=solo)
             if brani:
                 return risposta(testo, "ok", fonti=[{"manuale": b["manuale"], "sezione": b["sezione"]} for b in brani])
-            if solo is None:  # domanda generale: cultura generale (Wikipedia, notizie, IA locale)
+            if solo is None and not (meccanica and ia_attiva):  # domanda generale: cultura generale (Wikipedia, notizie, IA locale)
                 import sapere
 
                 g = sapere.rispondi(orig)
@@ -339,6 +341,8 @@ class Interprete:
             (r"^(ricordami|promemoria|ricorda(mi)? di) (?P<q>(tra|fra|alle|domani) .*)$", self.ricorda),
             (r"^(quali |leggi i |i miei )?promemoria$", self.lista_promemoria),
             (r"^(importa|impara|leggi) (i |tutti i )?(libri|documenti|file|manuali)( nuovi)?$", self.importa_documenti),
+            (r"^(di (cosa|che cosa) parlano i (miei )?manuali|argomenti dei manuali|(quali|che) manuali hai|elenco manuali|manuali)\??$",
+             self.argomenti_manuali),
             (r"^(stato|a che punto (è|e)|come va) (l')?importazione$", self.stato_importazione),
             (r"^ricordami$", lambda m: risposta(errore_utente("Ricordarti cosa e quando? Es. 'ricordami tra 20 minuti di studiare'."), "errore_utente")),
             (r"^(cancella|elimina) (tutti )?(i )?promemoria$", lambda m: (extra.cancella_promemoria(), risposta("Promemoria cancellati."))[1]),
@@ -944,6 +948,16 @@ class Interprete:
             return risposta("Lo sapevo già.")
         self.s["ricarica"]()
         return risposta(f"Memorizzato: {f['testo']}")
+
+    def argomenti_manuali(self, m=None):
+        esperto = self.s.get("esperto")
+        if not esperto:
+            return risposta("Manuali non disponibili.", "errore")
+        elenco = esperto.argomenti_manuali()
+        if not elenco:
+            return risposta("Non ho manuali: mettili (PDF, Word o .txt) nella cartella 'manuali'.", "incerto")
+        righe = [f"• {m.replace('_', ' ')}: {', '.join(a) or 'argomento non riconosciuto'}" for m, a in sorted(elenco.items())]
+        return risposta(f"Ho {len(elenco)} manuali, divisi per argomento:\n" + "\n".join(righe))
 
     def importa_documenti(self, m):
         return risposta(memoria.importa_cartella(dopo=self.s["ricarica"]))

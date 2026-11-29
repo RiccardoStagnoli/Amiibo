@@ -218,7 +218,8 @@ def _ollama(messaggi, formato_json=False, timeout=90):
     modello = getattr(config, "MODELLO_OLLAMA", "")
     if not modello:
         return None
-    corpo = {"model": modello, "stream": False, "messages": messaggi, "options": {"temperature": 0.2}}
+    corpo = {"model": modello, "stream": False, "messages": messaggi, "options": {"temperature": 0.2},
+             "keep_alive": "30m"}  # resta in memoria 30 minuti: niente attesa per ricaricarlo
     if formato_json:
         corpo["format"] = "json"
     try:
@@ -361,9 +362,9 @@ def instrada(frase, storia, catalogo):
         "COMANDI disponibili (riscrivili come nel catalogo, sostituendo i <segnaposto> con i dati veri):\n" + catalogo + "\n\n"
         "Rispondi SOLO con un JSON con questi campi:\n"
         '"azione": "comando" se la richiesta corrisponde a un comando (allora metti "comando": "<comando>"); '
-        '"domanda" SOLO se e\' una domanda di cultura/fatti sul mondo da cercare nelle fonti (storia, scienza, tecnica, '
-        'definizioni, notizie); '
-        '"rispondi" per chiacchiere, complimenti, battute, domande retoriche, domande su di te (chi sei, come funzioni, '
+        '"domanda" SOLO se riguarda meccanica/motori/moto/auto (si cerca nei manuali) o notizie degli ultimi giorni; '
+        '"rispondi" per domande di cultura generale (storia, scienza, geografia, definizioni: rispondi tu, completo e '
+        'corretto), chiacchiere, complimenti, battute, domande retoriche, domande su di te (chi sei, come funzioni, '
         'che IA usi, come stai), consigli, ragionamenti, insulti ricevuti (allora metti "testo": la tua risposta col tuo '
         "carattere; se non sei sicuro almeno al 90% di un fatto dillo); "
         '"chiarisci" se manca un\'informazione indispensabile (allora "testo": una domanda breve).\n'
@@ -379,7 +380,9 @@ def instrada(frase, storia, catalogo):
         '"emozione":"arrabbiato","insulto":true,"meme":"urlo"}\n'
         '"che ia usi?" -> {"azione":"rispondi","testo":"Il mio cervello e\' ' + _nome_ia() + '. Contento?",'
         '"emozione":"normale","insulto":false,"meme":null}\n'
-        '"quando e\' nato napoleone" -> {"azione":"domanda","emozione":"normale","insulto":false,"meme":null}\n'
+        '"quando e\' nato napoleone" -> {"azione":"rispondi","testo":"Il 15 agosto 1769, ad Ajaccio, in Corsica.",'
+        '"emozione":"normale","insulto":false,"meme":"kowalski"}\n'
+        '"come funziona il carburatore" -> {"azione":"domanda","meccanica":true,"emozione":"normale","insulto":false,"meme":null}\n'
     )
     utente = (f"Conversazione recente:\n{contesto}\n\n" if contesto else "") + f"Richiesta: {frase}"
     testo = chiedi_ia([{"role": "system", "content": sistema}, {"role": "user", "content": utente}], formato_json=True)
