@@ -56,13 +56,14 @@ let pref = { ...PREF_BASE };
 try { pref = { ...PREF_BASE, ...JSON.parse(localStorage.getItem('jarvis_pref') || '{}') }; } catch { /* niente */ }
 function salvaPref() { try { localStorage.setItem('jarvis_pref', JSON.stringify(pref)); } catch { /* niente */ } }
 
-let profilo = { nome: 'Riccardo', stile_saggio: true, manuali: [] };
+let profilo = { nome: 'Riccardo', stile_saggio: false, manuali: [] };
 const saggio = () => (pref.saggio === null ? profilo.stile_saggio : pref.saggio);
 // Insulto solo se attivo in config.py (INSULTI_ATTIVI) e solo per errori dell'utente.
 const rimprovero = (conInsulto, senza) => (profilo.insulti === false ? senza : conInsulto);
 
 const parametri = new URLSearchParams(location.search);
-if (parametri.get('modo') === 'r1' || parametri.get('compatto') === '1') document.body.classList.add('compatto');
+if (parametri.get('modo') === 'r1') location.replace('/r1'); // versione R1 dedicata: faccina + barra
+if (parametri.get('compatto') === '1') document.body.classList.add('compatto');
 
 // =========================================================================
 // FRASI (parlata normale / da saggio maestro). Serie, senza complimenti.

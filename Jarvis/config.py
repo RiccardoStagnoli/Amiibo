@@ -19,7 +19,7 @@ VELOCITA_VOCE = 175
 # ------------------------- PANNELLO WEB (server) -------------------------
 NOME_UTENTE = "Riccardo"
 # Stile di parlata "saggio maestro" (frasi con soggetto e verbo invertiti).
-STILE_SAGGIO = True
+STILE_SAGGIO = False
 PORTA_PANNELLO = 8080
 # "127.0.0.1" = pannello visibile solo da questo PC.
 # "0.0.0.0"   = visibile anche da telefono/altri PC della stessa rete Wi-Fi

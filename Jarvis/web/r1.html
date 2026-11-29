@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Jarvis R1</title>
+<link rel="manifest" href="/web/manifest.json">
+<link rel="icon" href="/web/icona.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/web/r1.css">
+</head>
+<body>
+<div id="app">
+  <header class="testa">
+    <button class="tasto-icona" id="btn-menu" aria-label="Conversazioni">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+    </button>
+    <span id="stato">Pronto</span>
+    <span class="punto" id="punto-rete" title="Collegamento al server"></span>
+  </header>
+
+  <main id="faccia" class="umore-normale" aria-live="polite">
+    <div class="occhi" id="occhi">
+      <div class="occhio sx"></div>
+      <div class="occhio dx"></div>
+    </div>
+    <p id="didascalia">Ciao Riccardo.</p>
+  </main>
+
+  <form class="barra" id="barra" autocomplete="off">
+    <button type="button" class="tasto-icona" id="btn-allega" aria-label="Allega foto o video">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <input id="testo" enterkeyhint="send" placeholder="Scrivi a Jarvis" aria-label="Messaggio per Jarvis">
+    <button type="button" class="tasto-icona" id="btn-mic" aria-label="Detta">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+    </button>
+    <button type="button" class="tasto-voce" id="btn-voce" aria-label="Conversazione a voce">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10v4M10 7v10M14 9v6M18 10v4"/></svg>
+    </button>
+    <input type="file" id="file" accept="image/*,video/*" hidden>
+  </form>
+</div>
+
+<aside id="menu" hidden>
+  <div class="menu-testa">
+    <strong>Conversazioni</strong>
+    <button class="tasto-icona" id="btn-chiudi-menu" aria-label="Chiudi">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <button class="nuova" id="btn-nuova">+ Nuova conversazione</button>
+  <div id="lista-conv" class="lista-conv"></div>
+</aside>
+
+<section id="storico" hidden>
+  <div class="menu-testa">
+    <button class="tasto-icona" id="btn-indietro" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong id="titolo-storico">Conversazione</strong>
+    <button class="tasto-icona" id="btn-elimina" aria-label="Elimina conversazione">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>
+    </button>
+  </div>
+  <div id="messaggi" class="messaggi"></div>
+  <button class="nuova" id="btn-continua">Continua questa conversazione</button>
+</section>
+
+<script src="/web/r1.js"></script>
+</body>
+</html>

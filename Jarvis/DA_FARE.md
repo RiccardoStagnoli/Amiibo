@@ -84,7 +84,7 @@ Le parti segnate *(facoltativa)* si possono saltare: Jarvis funziona lo stesso, 
 31. [ ] Sull'app del telefono: Impostazioni → Voce → **Ascolto sempre attivo**, poi consenti il microfono.
 32. [ ] *(facoltativa)* Rabbit R1:
     - sul server esegui `tailscale funnel --bg 8080`;
-    - sul R1 apri `https://...ts.net/?modo=r1`. La procedura sul R1 non è verificata.
+    - sul R1 apri `https://...ts.net/r1` (faccina con gli occhi, barra in basso, menu ☰ con le vecchie conversazioni). La procedura sul R1 non è verificata.
 
 ## PARTE 8 – Scuola: Teams e ClasseViva (Fasi 12, 25, 26)
 

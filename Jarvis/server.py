@@ -32,7 +32,7 @@ CARTELLA = os.path.dirname(os.path.abspath(__file__))
 CARTELLA_WEB = os.path.join(CARTELLA, "web")
 CARTELLA_DATI = os.path.join(CARTELLA, "dati")
 API_WHATSAPP = "http://127.0.0.1:3010"
-FILE_WEB = ("style.css", "app.js", "manifest.json", "icona.svg", "icona-192.png", "icona-512.png")
+FILE_WEB = ("r1.css", "r1.js", "style.css", "app.js", "manifest.json", "icona.svg", "icona-192.png", "icona-512.png")
 
 os.makedirs(CARTELLA_DATI, exist_ok=True)
 
@@ -80,6 +80,7 @@ def richiede_accesso(funzione):
         if config.PASSWORD_PANNELLO and not session.get("autorizzato") and not _interno():
             if request.path.startswith("/api/"):
                 return jsonify(errore="Accesso richiesto"), 401
+            session["dopo"] = request.path  # dopo la password torna alla pagina giusta (es. /r1)
             return redirect("/accesso")
         return funzione(*args, **kwargs)
 
@@ -98,7 +99,7 @@ def accesso():
             session.permanent = True
             session["autorizzato"] = True
             extra.registra("accesso", "riuscito", ip)
-            return redirect("/")
+            return redirect("/r1" if session.pop("dopo", "") == "/r1" else "/")
         else:
             _tentativi.setdefault(ip, []).append(time.time())
             extra.registra("accesso", "PASSWORD ERRATA", ip)
@@ -117,6 +118,13 @@ def accesso():
 @richiede_accesso
 def pagina():
     return send_from_directory(CARTELLA_WEB, "index.html")
+
+
+@app.route("/r1")
+@richiede_accesso
+def pagina_r1():
+    """Versione per Rabbit R1 (va bene anche su telefono): faccina, barra in basso, conversazioni."""
+    return send_from_directory(CARTELLA_WEB, "r1.html")
 
 
 @app.route("/web/<nome>")
@@ -491,7 +499,68 @@ def comando():
                    "server (voce)" if _interno() else request.remote_addr)
     if d.get("annuncia"):
         annuncia(r["testo"], **{k: v for k, v in r.items() if k in ("azione_pannello", "immagine")})
+    if "conversazione" in d:  # la versione R1 salva lo storico
+        import conversazioni
+
+        r = dict(r, conversazione=conversazioni.aggiungi(str(d.get("conversazione") or ""), d.get("testo", ""),
+                                                         r.get("testo", ""), r.get("esito", "")))
     return jsonify(r)
+
+
+# ============================ CONVERSAZIONI ============================
+@app.route("/api/conversazioni")
+@richiede_accesso
+def api_conversazioni():
+    import conversazioni
+
+    return jsonify(conversazioni.elenco())
+
+
+@app.route("/api/conversazioni/<id_conv>")
+@richiede_accesso
+def api_conversazione(id_conv):
+    import conversazioni
+
+    c = conversazioni.leggi(id_conv)
+    return jsonify(c) if c else (jsonify(errore="Conversazione non trovata"), 404)
+
+
+@app.route("/api/conversazioni/<id_conv>/elimina", methods=["POST"])
+@richiede_accesso
+def api_conversazione_elimina(id_conv):
+    import conversazioni
+
+    return jsonify(ok=conversazioni.elimina(id_conv))
+
+
+# ================== TRASCRIZIONE OFFLINE (Vosk, per Rabbit R1) ==================
+_vosk = {"modello": None}
+_blocco_vosk = threading.Lock()
+
+
+@app.route("/api/trascrivi", methods=["POST"])
+@richiede_accesso
+def api_trascrivi():
+    """Riceve audio PCM 16 bit mono 16 kHz (grezzo) e restituisce il testo. Nessun dato esce dal server."""
+    dati = request.get_data(cache=False)
+    if not dati or len(dati) < 3200:
+        return jsonify(testo="")
+    if len(dati) > 16000 * 2 * 30:
+        return jsonify(errore="Audio troppo lungo (massimo 30 secondi)."), 400
+    try:
+        from vosk import KaldiRecognizer, Model, SetLogLevel
+
+        with _blocco_vosk:
+            if _vosk["modello"] is None:
+                import ascolto
+
+                SetLogLevel(-1)
+                _vosk["modello"] = Model(ascolto.prepara_modello())
+        ric = KaldiRecognizer(_vosk["modello"], 16000)
+        ric.AcceptWaveform(dati)
+        return jsonify(testo=json.loads(ric.FinalResult()).get("text", ""))
+    except Exception as e:
+        return jsonify(errore=f"Trascrizione non disponibile: {e}"), 503
 
 
 # ============================ FUNZIONI EXTRA ============================

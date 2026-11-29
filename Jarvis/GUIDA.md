@@ -295,7 +295,12 @@ Regola del 90%: se il nome del programma o del gioco non corrisponde almeno al 9
 
 **Rabbit R1:** sul R1 non si può installare Tailscale, quindi serve un indirizzo pubblico HTTPS:
 1. Sul server, nel Prompt dei comandi: `tailscale funnel --bg 8080`. La prima volta Tailscale può mostrare un link per abilitare HTTPS/Funnel nel pannello di amministrazione: aprilo e conferma, poi ripeti il comando. Tailscale mostra un indirizzo tipo `https://nome-pc.tuo-nome.ts.net`. Con `ACCESSO_REMOTO = True` e la password, chi apre quell'indirizzo deve fare l'accesso. Dopo 5 password sbagliate l'IP viene bloccato per 10 minuti.
-2. Indirizzo da usare sul R1: `https://nome-pc.tuo-nome.ts.net/?modo=r1` (layout compatto: nucleo, stato, microfono).
+2. Indirizzo da usare sul R1: `https://nome-pc.tuo-nome.ts.net/r1`. È una versione dedicata (va bene anche sul telefono):
+   - **faccina**: due occhi che sbattono le palpebre e si guardano intorno. **Bianchi** normale, **verdi** quando ascolta o ha fatto, **rossi** errore, **rossi arrabbiati** quando sbagli tu, **dubbiosi** quando non è sicuro (sotto il 90%), **socchiusi** dopo 3 minuti di inattività. Ogni tanto cambia espressione da sola;
+   - comandi per gli occhi: `occhi rossi`, `occhi verdi`, `occhi bianchi`, `occhi arrabbiati`, `occhi felici`, `occhi tristi` (resta così finché non lo cambi);
+   - **barra in basso**: `+` allega foto/video (serve una descrizione di almeno 2 parole), campo di testo (risposta scritta), microfono (domanda a voce → risposta a voce), tasto blu = conversazione a voce continua (di' "basta" o "grazie" per chiudere);
+   - **menu ☰ in alto a sinistra**: vecchie conversazioni (salvate sul server in `dati/conversazioni.json`, massimo 200), apri, continua o elimina;
+   - se il browser del R1 non ha il riconoscimento vocale, l'audio viene trascritto **offline dal server** con Vosk (nessun dato esce da casa). *Dati insufficienti per verificare* quale dei due metodi usi il R1.
 3. Come aprire una pagina web sul R1: *dati insufficienti per verificare la procedura attuale.* Il R1 supporta le "creations" (app web caricate tramite codice QR dal portale rabbithole); se il tuo R1 lo permette, crea una creation con l'indirizzo del punto 2. Il layout compatto è stato provato a 240×282 e 360×480 pixel.
 4. Per spegnere l'accesso pubblico: `tailscale funnel reset`.
 
