@@ -28,6 +28,31 @@ const G = {
 };
 let giocoAttivo = null; // funzione di pulizia del gioco corrente
 
+// Griglie a celle FISSE e quadrate (lato intero in pixel): il contenuto (X, emoji, numeri)
+// non le puo' piu' stirare. Il lato si calcola sullo spazio libero e si ricalcola se lo schermo cambia.
+// riserva = spazio da lasciare per pulsanti che compaiono dopo (es. "Ancora" a fine partita).
+function fissaGriglia(griglia, colonne, righe, riserva = 0) {
+  function calcola() {
+    if (!griglia.isConnected) { window.removeEventListener('resize', calcola); return; }
+    const area = G.area();
+    const st = getComputedStyle(griglia);
+    const gap = parseFloat(st.columnGap) || 0;
+    const pad = (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0);
+    const padV = (parseFloat(st.paddingTop) || 0) + (parseFloat(st.paddingBottom) || 0);
+    const gapArea = parseFloat(getComputedStyle(area).rowGap) || 0;
+    const altri = [...area.children].filter((c) => c !== griglia).reduce((h, c) => h + c.offsetHeight + gapArea, 0);
+    const liberoV = area.clientHeight - altri - riserva - 4 - padV - gap * (righe - 1);
+    const liberoO = area.clientWidth - 2 - pad - gap * (colonne - 1);
+    const cella = Math.max(14, Math.floor(Math.min(liberoO / colonne, liberoV / righe)));
+    griglia.style.gridTemplateColumns = `repeat(${colonne}, ${cella}px)`;
+    griglia.style.gridTemplateRows = `repeat(${righe}, ${cella}px)`;
+    griglia.style.width = 'max-content';
+    griglia.style.setProperty('--cella', cella + 'px');
+  }
+  calcola();
+  window.addEventListener('resize', calcola);
+}
+
 const FRASI_VITTORIA_JV = ['Ho vinto. Come previsto.', 'Scacco al tuo orgoglio.', 'Era facile. Per me.', 'GG. Per me, soprattutto.'];
 const FRASI_SCONFITTA_JV = ['Hai vinto… questa volta.', 'Ok, sei stato bravo. Non abituarti.', 'Ricontrollo i miei circuiti.'];
 const FRASI_PARI = ['Pareggio. Nessuno piange.', 'Patta. Rivincita?'];
@@ -114,19 +139,8 @@ async function scacchiPartita(elo, mioColore) {
     G.el('button', { onclick: () => { G.parla(G.a_caso(FRASI_VITTORIA_JV), 'felice'); fine('Hai abbandonato.'); } }, '🏳 Abbandona'),
     G.el('button', { onclick: () => scacchiImposta() }, '↻ Nuova'));
   G.area().replaceChildren(stato, scacchiera, barra);
-  // case perfettamente quadrate: lato intero in pixel, uguale per tutte le 64 case
-  function dimensiona() {
-    const area = G.area();
-    const libero = area.clientHeight - stato.offsetHeight - barra.offsetHeight - 10;
-    const cella = Math.max(16, Math.floor(Math.min(area.clientWidth, libero) / 8));
-    scacchiera.style.gridTemplateColumns = scacchiera.style.gridTemplateRows = `repeat(8, ${cella}px)`;
-    scacchiera.style.width = scacchiera.style.height = cella * 8 + 'px';
-    scacchiera.style.setProperty('--cella', cella + 'px');
-  }
-  dimensiona();
-  window.addEventListener('resize', dimensiona);
-  const fermaMotore = giocoAttivo;
-  giocoAttivo = () => { fermaMotore(); window.removeEventListener('resize', dimensiona); };
+  fissaGriglia(scacchiera, 8, 8);
+
   G.parla(mioColore === 'w' ? 'Muovi tu, col bianco.' : 'Inizio io. Preparati.', 'normale');
 
   function casa(r, c) { // r,c sullo schermo -> nome casa
@@ -238,6 +252,7 @@ function trisPartita(diff, primo) {
   const griglia = G.el('div', { class: 'tris' });
   const stato = G.el('div', { class: 'g-stato' });
   G.area().replaceChildren(stato, griglia, G.el('div', { class: 'g-barra' }, G.el('button', { onclick: () => trisPartita(diff, primo) }, '↻ Rivincita'), G.el('button', { onclick: trisImposta }, '⚙ Opzioni')));
+  fissaGriglia(griglia, 3, 3);
   function disegna(linea = []) {
     griglia.replaceChildren(...t.map((x, i) => G.el('button', { class: 'cella-tris' + (linea.includes(i) ? ' vince' : '') + (x ? ' ' + x : ''), 'data-i': i }, x === 'X' ? '✕' : x === 'O' ? '◯' : '')));
   }
@@ -328,6 +343,7 @@ function forza4Partita(diff) {
   const griglia = G.el('div', { class: 'forza4' });
   const stato = G.el('div', { class: 'g-stato' }, 'Tocca a te (🔴)');
   G.area().replaceChildren(stato, griglia, G.el('div', { class: 'g-barra' }, G.el('button', { onclick: () => forza4Partita(diff) }, '↻ Rivincita'), G.el('button', { onclick: forza4Imposta }, '⚙ Opzioni')));
+  fissaGriglia(griglia, C4, R4);
   function disegna(vincenti = []) {
     const celle = [];
     for (let r = 0; r < R4; r++) for (let c = 0; c < C4; c++) {
@@ -481,6 +497,7 @@ function memory() {
   });
   G.parla('Gira due carte alla volta.', 'normale');
   G.area().replaceChildren(stato, griglia);
+  fissaGriglia(griglia, 4, 4, 28);
   disegna();
 }
 
@@ -530,6 +547,7 @@ function duemila() {
   nuovo(); nuovo();
   G.parla('Trascina il dito sulla griglia per spostare i numeri.', 'normale');
   G.area().replaceChildren(stato, griglia);
+  fissaGriglia(griglia, 4, 4, 28);
   disegna();
 }
 
@@ -571,7 +589,7 @@ function campoMinato() {
     if (mine.has(i)) {
       fine = true; aperte.add(i); stato.textContent = 'BOOM!'; G.parla(G.a_caso(['Boom. Ti avevo avvisato?', 'Esploso. Riprova.', 'Ops.']), 'felice');
       try { mostraMeme('esplosione', 2200); } catch { /* */ }
-      disegna(); griglia.after(G.el('div', { class: 'g-barra' }, G.el('button', { onclick: campoMinato }, '↻ Ancora'))); return;
+      disegna(); btnBandiera.replaceWith(G.el('div', { class: 'g-barra' }, G.el('button', { onclick: campoMinato }, '↻ Ancora'))); return;
     }
     apri(i); G.bip(800, 900, 0.02);
     if (aperte.size === N * N - MINE) {
@@ -580,11 +598,12 @@ function campoMinato() {
       const r = G.record('mine', sec, (x, y) => x < y);
       stato.textContent = `Vinto in ${sec} s` + (r.nuovo ? ' · Record!' : ` · Record: ${r.record} s`);
       G.parla('Tutte trovate. Artificiere approvato.', 'felice');
-      griglia.after(G.el('div', { class: 'g-barra' }, G.el('button', { onclick: campoMinato }, '↻ Ancora')));
+      btnBandiera.replaceWith(G.el('div', { class: 'g-barra' }, G.el('button', { onclick: campoMinato }, '↻ Ancora')));
     }
     disegna();
   });
   G.parla('Tocca per scoprire. Attiva le bandierine per segnare le mine.', 'normale');
   G.area().replaceChildren(stato, griglia, btnBandiera);
+  fissaGriglia(griglia, N, N); // a fine partita "Ancora" prende il posto del tasto bandierine
   disegna();
 }

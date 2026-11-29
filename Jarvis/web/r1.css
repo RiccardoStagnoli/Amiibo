@@ -472,3 +472,17 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .scacchiera { aspect-ratio: auto; flex: none; }
 .casa { width: var(--cella); height: var(--cella); overflow: hidden; }
 .pezzo { font-size: calc(var(--cella) * 0.8); }
+
+/* ---- celle fisse in tutti i giochi a griglia (dimensioni dal JS: --cella) ---- */
+.scacchiera, .tris, .forza4, .memory, .g2048, .mine { aspect-ratio: auto !important; flex: none; box-sizing: content-box; }
+.casa, .cella-tris, .buco, .carta, .tessera, .cm {
+  width: var(--cella); height: var(--cella); min-width: 0; min-height: 0; aspect-ratio: auto;
+  padding: 0; margin: 0; box-sizing: border-box; overflow: hidden; line-height: 1;
+  display: flex; align-items: center; justify-content: center; }
+.cella-tris { font-size: calc(var(--cella) * 0.55); }
+.carta { font-size: calc(var(--cella) * 0.5); }
+.tessera { font-size: calc(var(--cella) * 0.36); }
+.tessera.v128, .tessera.v256, .tessera.v512 { font-size: calc(var(--cella) * 0.3); }
+.tessera.v1024, .tessera.v2048, .tessera.v4096 { font-size: calc(var(--cella) * 0.24); }
+.cm { font-size: calc(var(--cella) * 0.55); }
+.carta.su { transform: none; }
