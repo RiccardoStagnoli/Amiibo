@@ -102,8 +102,65 @@ function apriChiamata(domanda, testo, errore) {
   t.classList.toggle('errore', errore);
   app.classList.add('chiamata');
   $('#lungo').scrollTop = 0;
+  requestAnimationFrame(() => posizionaPip(angoloPip, false)); // nell'ultimo angolo dove l'avevi messo
 }
-function chiudiChiamata() { app.classList.remove('chiamata'); }
+function chiudiChiamata() {
+  app.classList.remove('chiamata');
+  faccia.style.left = faccia.style.top = faccia.style.right = faccia.style.bottom = '';
+  faccia.classList.remove('trascina', 'aggancia');
+}
+
+// Riquadro di JV trascinabile col dito (come la videochiamata di WhatsApp):
+// lo sposti dove non copre il testo e quando lo lasci si aggancia all'angolo piu' vicino.
+// Un tocco senza trascinare riporta la faccia grande.
+let angoloPip = (() => { try { return localStorage.getItem('jv_angolo_pip') || 'alto-destra'; } catch { return 'alto-destra'; } })();
+function posizionaPip(angolo, animato) {
+  const margine = 6;
+  const r = { width: faccia.offsetWidth, height: faccia.offsetHeight }; // senza l'animazione di ingresso
+  const alto = $('.testa').getBoundingClientRect().bottom + 4;
+  const basso = $('#barra').getBoundingClientRect().top - r.height - 6;
+  const x = angolo.endsWith('sinistra') ? margine : window.innerWidth - r.width - margine;
+  const y = angolo.startsWith('alto') ? alto : basso;
+  faccia.classList.toggle('aggancia', !!animato);
+  faccia.style.right = 'auto'; faccia.style.bottom = 'auto';
+  faccia.style.left = x + 'px'; faccia.style.top = y + 'px';
+  // il testo lascia libero lo spazio dove sta il riquadro
+  const spazio = r.height + 8 + 'px';
+  $('#lungo').style.paddingTop = angolo.startsWith('alto') ? spazio : '6px';
+  $('#lungo').style.paddingBottom = angolo.startsWith('basso') ? spazio : '10px';
+}
+let trascina = null;
+faccia.addEventListener('pointerdown', (e) => {
+  if (!app.classList.contains('chiamata')) return;
+  const r = faccia.getBoundingClientRect();
+  trascina = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, mosso: false };
+  faccia.setPointerCapture(e.pointerId);
+  faccia.classList.add('trascina'); faccia.classList.remove('aggancia');
+});
+faccia.addEventListener('pointermove', (e) => {
+  if (!trascina || e.pointerId !== trascina.id) return;
+  if (Math.hypot(e.clientX - trascina.x0, e.clientY - trascina.y0) > 5) trascina.mosso = true;
+  if (!trascina.mosso) return;
+  const r = faccia.getBoundingClientRect();
+  const x = Math.min(window.innerWidth - r.width, Math.max(0, e.clientX - trascina.dx));
+  const y = Math.min(window.innerHeight - r.height, Math.max(0, e.clientY - trascina.dy));
+  faccia.style.right = 'auto'; faccia.style.bottom = 'auto';
+  faccia.style.left = x + 'px'; faccia.style.top = y + 'px';
+});
+function finisciTrascina(e) {
+  if (!trascina || e.pointerId !== trascina.id) return;
+  const mosso = trascina.mosso;
+  trascina = null;
+  faccia.classList.remove('trascina');
+  if (!mosso) { chiudiChiamata(); return; } // semplice tocco: faccia grande
+  const r = faccia.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  angoloPip = (cy < window.innerHeight / 2 ? 'alto' : 'basso') + '-' + (cx < window.innerWidth / 2 ? 'sinistra' : 'destra');
+  try { localStorage.setItem('jv_angolo_pip', angoloPip); } catch { /* */ }
+  posizionaPip(angoloPip, true);
+}
+faccia.addEventListener('pointerup', finisciTrascina);
+faccia.addEventListener('pointercancel', finisciTrascina);
 function mostraRisposta(domanda, testo, errore) {
   if (eLunga(testo)) { apriChiamata(domanda, testo, errore); mostra(testo, errore); }
   else { chiudiChiamata(); mostra(testo, errore); }
@@ -218,7 +275,7 @@ function balla(conVoce) {
 let tocchi = [];
 let offesoFino = 0; // dopo essersi arrabbiato resta offeso per un po'
 faccia.addEventListener('pointerdown', (e) => {
-  if (app.classList.contains('chiamata')) { chiudiChiamata(); return; } // tocco sul riquadro: torna la faccia grande
+  if (app.classList.contains('chiamata')) return; // in videochiamata il riquadro si trascina (vedi sotto)
   if (e.target === didascalia) return;
   if (sveglia()) return;
   if (occupato) return;
@@ -716,8 +773,14 @@ $('#btn-fotocamera').addEventListener('click', () => { $('#menu-allega').hidden 
 document.addEventListener('pointerdown', (e) => {
   if (!$('#menu-allega').hidden && !e.target.closest('#menu-allega, #btn-allega')) $('#menu-allega').hidden = true;
 });
-$('#file').addEventListener('change', (e) => {
-  allegato = e.target.files[0] || null;
+$('#file').addEventListener('change', async (e) => {
+  const scelto = e.target.files[0] || null;
+  if (scelto && scelto.type.startsWith('image/')) { // foto dalla galleria: JV la guarda come quelle scattate
+    $('#file').value = '';
+    await apriFotoDaGalleria(scelto);
+    return;
+  }
+  allegato = scelto;
   aggiornaBarra();
   if (!allegato) return;
   mostra(`Allegato: ${allegato.name}. Scrivi una descrizione (almeno 2 parole) e premi invio.`);
@@ -809,6 +872,8 @@ let fotoScattata = null; // dataURL JPEG
 const cameraAperta = () => !$('#camera').hidden;
 
 async function apriCamera() {
+  daGalleria = false;
+  $('#camera-azioni [data-azione=rifai]').textContent = 'Rifai';
   $('#camera').hidden = false;
   $('#camera-foto').hidden = true; $('#camera-video').hidden = false;
   $('#camera-scatto').hidden = false; $('#camera-azioni').hidden = true;
@@ -826,6 +891,27 @@ async function apriCamera() {
     setTimeout(() => { f.removeAttribute('capture'); f.accept = 'image/*,video/*'; }, 1000);
   }
 }
+// foto scelta dalla galleria: ridimensionata (max 1280 px) e mostrata con le stesse azioni della fotocamera
+let daGalleria = false;
+async function apriFotoDaGalleria(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const tela = $('#camera-tela');
+    const scala = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    tela.width = Math.round(img.naturalWidth * scala); tela.height = Math.round(img.naturalHeight * scala);
+    tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+    fotoScattata = tela.toDataURL('image/jpeg', 0.85);
+  } catch { mostra('Non riesco ad aprire questa foto.', true); return; } finally { URL.revokeObjectURL(url); }
+  daGalleria = true;
+  $('#camera').hidden = false;
+  $('#camera-video').hidden = true;
+  $('#camera-foto').src = fotoScattata; $('#camera-foto').hidden = false;
+  $('#camera-scatto').hidden = true; $('#camera-azioni').hidden = false;
+  $('#camera-stato').textContent = 'Foto dalla galleria: cosa ne faccio?';
+  $('#camera-azioni [data-azione=rifai]').textContent = 'Un\'altra';
+}
+
 function fermaFlusso() { if (flussoCamera) { flussoCamera.getTracks().forEach((t) => t.stop()); flussoCamera = null; } }
 function chiudiCamera() { fermaFlusso(); $('#camera').hidden = true; fotoScattata = null; }
 function scatta() {
@@ -848,7 +934,7 @@ $('#btn-gira-camera').addEventListener('click', () => { verso = verso === 'envir
 $('#camera-azioni').addEventListener('click', async (e) => {
   const azione = e.target.dataset && e.target.dataset.azione;
   if (!azione || !fotoScattata) return;
-  if (azione === 'rifai') { apriCamera(); return; }
+  if (azione === 'rifai') { if (daGalleria) { chiudiCamera(); $('#file').click(); } else apriCamera(); return; }
   const foto = fotoScattata;
   chiudiCamera();
   if (azione === 'salva') {
