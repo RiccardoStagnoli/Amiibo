@@ -264,6 +264,158 @@ const MEME = {
     frasi: ['Fatto. Con stile.', 'Boom. Sparito tutto.'],
     suono: 'esplosione',
   },
+  // ----- nuovi meme (2026): disegnati da zero in stile JV, ispirati al CONCETTO del meme, non alle immagini -----
+  // Scheletro che batte sullo scudo: carica, pronti alla battaglia
+  scheletro: {
+    nome: 'Scheletro con lo scudo',
+    svg: `<path d="M56 22 Q100 -2 144 22 Q160 52 142 80 L134 96 H66 L58 80 Q40 52 56 22Z" fill="${BIANCO}"/>
+      <ellipse cx="80" cy="52" rx="14" ry="16" fill="${NERO}"/><ellipse cx="120" cy="52" rx="14" ry="16" fill="${NERO}"/>
+      <circle class="m-brilla" cx="82" cy="54" r="3.5" fill="#ff4b2b"/><circle class="m-brilla" cx="122" cy="54" r="3.5" fill="#ff4b2b"/>
+      <path d="M100 66 l-6 11 h12z" fill="${NERO}"/>
+      <rect x="70" y="90" width="60" height="16" rx="3" fill="${BIANCO}"/>
+      <path d="M80 90v16M90 90v16M100 90v16M110 90v16M120 90v16" stroke="${NERO}" stroke-width="2.5"/>
+      <circle cx="172" cy="104" r="26" fill="#7b5a34" stroke="#c9a46a" stroke-width="5"/><circle cx="172" cy="104" r="6" fill="#c9a46a"/>
+      <g class="m-colpo"><path d="M132 128 L158 96" stroke="${BIANCO}" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="160" cy="94" r="5.5" fill="${BIANCO}"/></g>`,
+    frasi: ['Tum. Tum. Tum. Pronto alla battaglia.', 'Che la sfida abbia inizio.', 'Si combatte. Scudo pronto.'],
+    suono: 'clang',
+  },
+  // Cavallo che suona la tromba ("mettila come sveglia"): svegliarsi, allarme rumoroso
+  tromba: {
+    nome: 'Sveglia a tromba',
+    svg: `<rect x="44" y="34" width="28" height="36" rx="10" fill="${BIANCO}"/><rect x="86" y="34" width="28" height="36" rx="10" fill="${BIANCO}"/>
+      <path d="M44 46 H72 M86 46 H114" stroke="${NERO}" stroke-width="5"/>
+      <g class="m-scuoti"><path d="M88 96 L162 116" stroke="#d8a93a" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="90" cy="96" r="6" fill="#e8b84a"/>
+      <path d="M158 102 Q196 104 198 138 Q178 124 152 130Z" fill="#e8b84a" stroke="#b98a22" stroke-width="2"/>
+      <path d="M120 100 v10 M130 103 v10" stroke="#b98a22" stroke-width="3"/></g>
+      <g class="m-brilla"><path d="M176 92 q10 -10 4 -22 M186 98 q16 -10 10 -30" stroke="${BIANCO}" stroke-width="3" fill="none" stroke-linecap="round"/></g>`,
+    frasi: ['SVEGLIAAA!', 'Mettila come suoneria della sveglia.', 'Buongiorno. Con delicatezza.'],
+    suono: 'tromba',
+  },
+  // Triangolo verde con le scarpe rosse che cammina: me ne vado, camminando
+  triangolo: {
+    nome: 'Triangolo con le scarpe',
+    svg: `<g class="m-cammina"><path d="M100 10 L150 102 H50Z" fill="#a6d64a" stroke="#7fb02c" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cx="88" cy="66" rx="7" ry="9" fill="${BIANCO}"/><ellipse cx="112" cy="66" rx="7" ry="9" fill="${BIANCO}"/>
+      <circle cx="89" cy="68" r="3.5" fill="${NERO}"/><circle cx="113" cy="68" r="3.5" fill="${NERO}"/>
+      <path d="M88 84 Q100 92 112 84" stroke="${NERO}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <g class="m-passo"><path d="M86 102 V122" stroke="${NERO}" stroke-width="4"/><ellipse cx="82" cy="125" rx="13" ry="6" fill="#e0282e"/></g>
+      <g class="m-passo m-ritardo"><path d="M114 102 V122" stroke="${NERO}" stroke-width="4"/><ellipse cx="118" cy="125" rx="13" ry="6" fill="#e0282e"/></g></g>`,
+    frasi: ['Io me ne vado. Camminando.', 'Ciao. Cammino via con stile.', 'Vado. Scarpe rosse, zero rimpianti.'],
+    suono: 'passi',
+  },
+  // Cavallo seduto su una bottiglia: assurdo, equilibrio impossibile
+  bottiglia: {
+    nome: 'Equilibrio sulla bottiglia',
+    svg: `<path d="M92 140 V116 Q92 108 97 104 V92 H103 V104 Q108 108 108 116 V140Z" fill="#2f6b3a" stroke="#4f9a5e" stroke-width="2"/>
+      <g class="m-inclina"><rect x="58" y="22" width="84" height="66" rx="22" fill="#8a5a3a"/>
+      <rect x="72" y="38" width="18" height="24" rx="7" fill="${BIANCO}"/><rect x="110" y="38" width="18" height="24" rx="7" fill="${BIANCO}"/>
+      <path d="M90 74 H110" stroke="${BIANCO}" stroke-width="4" stroke-linecap="round"/>
+      <path d="M64 82 L30 104 M136 82 L170 104" stroke="#8a5a3a" stroke-width="9" stroke-linecap="round"/>
+      <path d="M26 106 h10 M164 106 h10" stroke="${NERO}" stroke-width="6" stroke-linecap="round"/></g>`,
+    frasi: ['Non chiedermi come. Funziona e basta.', 'Equilibrio perfetto. Non toccare niente.', 'Fisica? Mai sentita.'],
+    suono: 'vetro',
+  },
+  // Gatto nero con un sorriso umano: sorriso forzato, inquietante
+  sorriso: {
+    nome: 'Sorriso forzato',
+    svg: `<path d="M48 40 L58 8 L80 30 M152 40 L142 8 L120 30" fill="${NERO}" stroke="${BIANCO}" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="76" cy="54" r="9" fill="${BIANCO}"/><circle cx="124" cy="54" r="9" fill="${BIANCO}"/>
+      <circle class="m-occhiata" cx="78" cy="55" r="3.5" fill="${NERO}"/><circle class="m-occhiata" cx="126" cy="55" r="3.5" fill="${NERO}"/>
+      <g class="m-pulsa"><path d="M54 86 Q100 128 146 86 Q100 98 54 86Z" fill="#fffdf2" stroke="${BIANCO}" stroke-width="3"/>
+      <path d="M68 90 v14 M80 93 v18 M92 95 v20 M104 95 v20 M116 94 v18 M128 91 v14" stroke="#b9b3a0" stroke-width="2"/></g>`,
+    frasi: ['Sto sorridendo. Non chiedere.', 'Sorriso di cortesia attivato.', ':) Tutto ok. Davvero.'],
+    suono: 'ding',
+  },
+  // Cane a occhi chiusi al tramonto: pace, finalmente finito
+  sereno: {
+    nome: 'Pace al tramonto',
+    svg: `<path class="m-brilla" d="M58 118 A42 42 0 0 1 142 118Z" fill="#ff9a3c" opacity=".45"/>
+      <path d="M72 118 A28 28 0 0 1 128 118Z" fill="#ffc46b"/><path d="M30 118 H170" stroke="#ff9a3c" stroke-width="3" stroke-linecap="round"/>
+      <path d="M60 126 H140 M80 133 H120" stroke="#ff9a3c" stroke-width="2" stroke-linecap="round" opacity=".5"/>
+      <path d="M50 46 Q66 58 82 46 M118 46 Q134 58 150 46" stroke="${BIANCO}" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M88 72 Q100 80 112 72" stroke="${BIANCO}" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path class="m-deriva" d="M20 24 q10 -6 20 0 M160 18 q10 -6 20 0" stroke="${BIANCO}" stroke-width="2" fill="none" opacity=".6"/>`,
+    frasi: ['Ahh. Pace.', 'Finalmente. Che silenzio.', 'Missione compiuta. Ora mi godo il tramonto.'],
+    suono: 'calmo',
+  },
+  // Nonno arrabbiato con la tecnologia
+  nonno: {
+    nome: 'Nonno arrabbiato',
+    svg: `<g class="m-scuoti"><path d="M46 44 L90 54 M154 44 L110 54" stroke="${BIANCO}" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="72" cy="64" r="16" fill="none" stroke="#c9d3dc" stroke-width="3"/><circle cx="128" cy="64" r="16" fill="none" stroke="#c9d3dc" stroke-width="3"/>
+      <path d="M88 64 H112" stroke="#c9d3dc" stroke-width="3"/>
+      <circle cx="74" cy="66" r="6" fill="${BIANCO}"/><circle cx="126" cy="66" r="6" fill="${BIANCO}"/>
+      <path d="M52 92 Q100 150 148 92 Q130 104 100 104 Q70 104 52 92Z" fill="#e9edf0"/>
+      <ellipse cx="100" cy="104" rx="16" ry="11" fill="#2a0f14"/></g>
+      <text class="m-lampeggia" x="166" y="40" font-size="26" font-weight="900" fill="#ff4b2b">!!</text>`,
+    frasi: ['Maledetta tecnologia!', 'Ai miei tempi i computer funzionavano!', 'Io questo coso lo butto dalla finestra!'],
+    suono: 'brontolio',
+  },
+  // Scoiattolo che fissa da vicino: ti sto guardando
+  scoiattolo: {
+    nome: 'Sguardo fisso',
+    svg: `<g class="m-avvicina"><ellipse cx="100" cy="66" rx="46" ry="42" fill="${BIANCO}"/>
+      <circle cx="108" cy="68" r="24" fill="${NERO}"/><circle cx="116" cy="58" r="7" fill="${BIANCO}"/>
+      <path d="M50 30 Q100 6 150 30" stroke="${BIANCO}" stroke-width="5" fill="none" stroke-linecap="round"/></g>`,
+    frasi: ['...', 'Ti sto guardando.', 'Non dico niente. Ti fisso e basta.'],
+    suono: 'suspense',
+  },
+  // Cavallo intervistato col microfono: nessun commento
+  intervista: {
+    nome: 'Nessun commento',
+    svg: `<rect x="52" y="34" width="30" height="40" rx="11" fill="${BIANCO}"/><rect x="118" y="34" width="30" height="40" rx="11" fill="${BIANCO}"/>
+      <path d="M86 98 H114" stroke="${BIANCO}" stroke-width="5" stroke-linecap="round"/>
+      <g class="m-dondola"><path d="M150 140 L128 104" stroke="#3a3a3a" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="124" cy="96" r="15" fill="#e0282e"/><path d="M114 92 h20 M114 99 h20" stroke="#ff8a7a" stroke-width="2"/></g>`,
+    frasi: ['Nessun commento.', 'Domanda successiva, grazie.', 'Parlerò solo in presenza del mio avvocato.'],
+    suono: 'microfono',
+  },
+  // Salto della pozzanghera tipo "obby" di Roblox: ce l'hai fatta per un pelo
+  parkour: {
+    nome: 'Per un pelo',
+    svg: `<ellipse cx="100" cy="126" rx="60" ry="11" fill="#5fa9d6" opacity=".8"/>
+      <g class="m-salto"><rect x="76" y="44" width="48" height="40" rx="12" fill="#2b2b2b" stroke="${BIANCO}" stroke-width="3"/>
+      <rect x="86" y="54" width="9" height="13" rx="3" fill="${BIANCO}"/><rect x="105" y="54" width="9" height="13" rx="3" fill="${BIANCO}"/></g>
+      <path d="M150 20 Q176 60 142 100" stroke="#e0282e" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M134 92 L142 104 L154 94" stroke="#e0282e" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <g class="m-pulsa"><circle cx="34" cy="40" r="22" fill="none" stroke="#e0282e" stroke-width="4"/>
+      <path d="M22 46 l8 -6 l8 4 l8 -8" stroke="#3ddc97" stroke-width="5" fill="none" stroke-linecap="round"/></g>`,
+    frasi: ['Per un pelo.', 'Livello superato. Di un millimetro.', 'Salvato all\'ultimo secondo.'],
+    suono: 'boing',
+  },
+  // Orso che corre verso la telecamera: scappa!
+  orso: {
+    nome: 'Scappa!',
+    svg: `<g class="m-carica"><circle cx="64" cy="34" r="14" fill="#6b4a2e"/><circle cx="136" cy="34" r="14" fill="#6b4a2e"/>
+      <ellipse cx="100" cy="72" rx="56" ry="48" fill="#7a5434"/>
+      <circle cx="80" cy="62" r="7" fill="${BIANCO}"/><circle cx="120" cy="62" r="7" fill="${BIANCO}"/>
+      <ellipse cx="100" cy="88" rx="20" ry="14" fill="#a87a52"/><ellipse cx="100" cy="82" rx="7" ry="5" fill="${NERO}"/></g>
+      <text class="m-lampeggia" x="100" y="136" font-size="18" font-weight="900" text-anchor="middle" fill="${BIANCO}">CORRI!</text>`,
+    frasi: ['SCAPPA!', 'Corri. Adesso. Non voltarti.', 'Sta arrivando. Ognuno per sé.'],
+    suono: 'galoppo',
+  },
+  // Urlo disperato "AUGH" (verso famoso dei cartoni): crollo emotivo
+  augh: {
+    nome: 'AUGH',
+    svg: `<g class="m-trema"><path d="M54 44 Q70 54 86 44 M114 44 Q130 54 146 44" stroke="${BIANCO}" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M78 66 Q100 58 122 66 L116 132 Q100 140 84 132Z" fill="#2a0f14" stroke="${BIANCO}" stroke-width="4"/>
+      <path d="M84 72 h32" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>`,
+    frasi: ['AUGH.', 'Ecco. Mi sono rotto. Emotivamente.', 'Non ce la faccio più.'],
+    suono: 'augh',
+  },
+  // Due che guardano il portatile da vicino: fammi vedere...
+  sbirciata: {
+    nome: 'Fammi vedere',
+    svg: `<rect x="40" y="88" width="120" height="44" rx="5" fill="#3b4250"/><rect x="48" y="94" width="104" height="32" rx="3" fill="#9fd3ff" opacity=".85"/>
+      <path class="m-scansione" d="M52 98 H148" stroke="#ffffff" stroke-width="2" opacity=".7"/>
+      <g class="m-inclina"><rect x="44" y="40" width="14" height="18" rx="5" fill="${BIANCO}"/><rect x="66" y="40" width="14" height="18" rx="5" fill="${BIANCO}"/>
+      <rect x="120" y="34" width="14" height="18" rx="5" fill="${BIANCO}"/><rect x="142" y="34" width="14" height="18" rx="5" fill="${BIANCO}"/>
+      <path d="M42 32 L60 36 M120 26 L136 30" stroke="${BIANCO}" stroke-width="4" stroke-linecap="round"/></g>`,
+    frasi: ['Fammi vedere... mh.', 'Controllo. Con molta attenzione.', 'Interessante. Molto interessante.'],
+    suono: 'tastieraPiano',
+  },
 };
 
 
@@ -366,6 +518,19 @@ function rumore(inizio, durata, freq, tipo = 'lowpass', volume = 0.2) {
   src.start(c.currentTime + inizio);
 }
 const SUONI_MEME = {
+  // suoni dei meme nuovi
+  clang: () => { nota(1500, 1350, 0, 0.18, 'square', 0.035); nota(2300, 2100, 0, 0.12, 'triangle', 0.03); rumore(0, 0.14, 3200, 'highpass', 0.22); nota(150, 110, 0, 0.12, 'sine', 0.35); },
+  tromba: () => [233, 233, 311, 233].forEach((f, i) => { nota(f, f * 1.01, i * 0.3, 0.26, 'sawtooth', 0.09); nota(f * 2, f * 2.02, i * 0.3, 0.26, 'square', 0.03); }),
+  passi: () => [0, 0.28].forEach((t, i) => { nota(i ? 1300 : 1100, i ? 1700 : 1500, t, 0.08, 'sine', 0.06); rumore(t, 0.05, 600, 'lowpass', 0.12); }),
+  vetro: () => [2637, 3136, 2349].forEach((f, i) => nota(f, f, i * 0.22, 0.35, 'sine', 0.04)),
+  ding: () => { nota(1760, 1755, 0, 1.0, 'sine', 0.05); nota(1765, 1760, 0, 1.0, 'sine', 0.04); },
+  calmo: () => [262, 330, 392, 523].forEach((f) => nota(f, f, 0, 1.8, 'sine', 0.035)),
+  brontolio: () => { rumore(0, 0.9, 260, 'lowpass', 0.3); nota(110, 90, 0, 0.8, 'sawtooth', 0.05); nota(140, 100, 0.25, 0.5, 'sawtooth', 0.04); },
+  suspense: () => { nota(55, 52, 0, 1.4, 'sine', 0.3); nota(1975, 1980, 0.1, 1.2, 'sine', 0.015); },
+  microfono: () => { nota(2900, 3300, 0, 0.5, 'sine', 0.025); rumore(0.1, 1.0, 1100, 'bandpass', 0.07); },
+  boing: () => { nota(180, 720, 0, 0.32, 'sine', 0.12); nota(140, 70, 0.5, 0.12, 'sine', 0.35); },
+  galoppo: () => { [0, 0.16, 0.32, 0.48].forEach((t) => nota(80, 45, t, 0.1, 'sine', 0.4)); rumore(0.55, 0.7, 300, 'lowpass', 0.35); },
+  augh: () => { nota(620, 160, 0, 1.1, 'sawtooth', 0.06); rumore(0, 1.0, 900, 'bandpass', 0.12); },
   violino: () => [659, 622, 587, 523, 494].forEach((f, i) => nota(f, f * 0.985, i * 0.32, 0.36, 'sawtooth', 0.025)),
   risata: () => [0, 1, 2, 3, 4].forEach((i) => nota(900 - i * 40, 700 - i * 40, i * 0.11, 0.09, 'square', 0.05)),
   allarme: () => [0, 1, 2, 3].forEach((i) => { nota(520, 820, i * 0.36, 0.17, 'square', 0.05); nota(820, 520, i * 0.36 + 0.17, 0.17, 'square', 0.05); }),
@@ -408,6 +573,9 @@ const SOTTOFONDO = {
   amongus: ['allarmePiano', 800], drammatico: ['tamburi', 1100], boom: ['grilli', 1300], huh: ['grilli', 1000],
   siuuu: ['folla', 1500], kowalski: ['tastieraPiano', 800], ciRisiamo: ['grilli', 1200], sideeye: ['battito', 1300],
   gattoballa: ['ritmo', 800], esplosione: ['fuoco', 900], urlo: ['battito', 700],
+  scheletro: ['clang', 520], tromba: ['tromba', 1400], triangolo: ['passi', 560], bottiglia: ['vetro', 1300],
+  sorriso: ['ding', 1500], sereno: ['calmo', 1900], nonno: ['brontolio', 1000], scoiattolo: ['suspense', 1500],
+  intervista: ['microfono', 1300], orso: ['galoppo', 700], augh: ['battito', 900], sbirciata: ['tastieraPiano', 900],
 };
 let timerSottofondo = null;
 

@@ -275,6 +275,13 @@ MEME_IA = {
     "siuuu": "successo, esultanza", "noot": "saluto", "kowalski": "analisi, ragionamento serio", "oof": "piccolo disastro",
     "ciRisiamo": "lo stesso errore di nuovo", "urlo": "esasperazione, sei arrabbiatissimo", "sideeye": "non ci credi, rimandare le cose",
     "gattoballa": "musica, festa, ballare", "esplosione": "distruzione, cancellare, caos",
+    "scheletro": "sfida, battaglia, carica prima di una prova", "tromba": "sveglia, svegliarsi, mattina presto",
+    "triangolo": "andarsene, salutare per andare via", "bottiglia": "cosa assurda che pero' funziona, equilibrio impossibile",
+    "sorriso": "sorriso forzato, imbarazzo educato", "sereno": "pace, relax, finalmente finito",
+    "nonno": "rabbia contro la tecnologia, computer che non funziona", "scoiattolo": "fissare in silenzio, sospetto muto",
+    "intervista": "domanda scomoda, nessun commento", "parkour": "ce l'hai fatta per un pelo",
+    "orso": "pericolo in arrivo, scappare, verifica a sorpresa", "augh": "crollo emotivo, disperazione esagerata",
+    "sbirciata": "controllare qualcosa da vicino, curiosita'",
 }
 EMOZIONI = ("normale", "felice", "arrabbiato", "triste", "dubbio")
 

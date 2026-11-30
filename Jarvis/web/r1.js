@@ -557,11 +557,22 @@ const NOMI_MEME = [
   [/huh/, 'huh'], [/^no$|spider/, 'no'], [/siu/, 'siuuu'], [/noot|pingu/, 'noot'], [/kowalski|pinguini|analisi/, 'kowalski'],
   [/oof|roblox/, 'oof'], [/risiamo|here we go/, 'ciRisiamo'], [/urlo|urla/, 'urlo'], [/side|occhiata/, 'sideeye'],
   [/balla|happy/, 'gattoballa'], [/esplo/, 'esplosione'],
+  [/scheletr|scudo|battaglia/, 'scheletro'], [/tromba|sveglia|cavallo/, 'tromba'], [/triangol|scarpe|cammin/, 'triangolo'],
+  [/bottiglia|equilibrio/, 'bottiglia'], [/sorris|denti|gatto nero/, 'sorriso'], [/pace|tramonto|seren|cane/, 'sereno'],
+  [/nonno|vecchio|arrabbiat/, 'nonno'], [/scoiattol|fiss|sguardo/, 'scoiattolo'], [/intervist|microfono|commento/, 'intervista'],
+  [/parkour|pelo|obby|salt|pozzanghera/, 'parkour'], [/orso|scapp|corri/, 'orso'], [/augh|plankton|disperat/, 'augh'],
+  [/sbirci|portatile|laptop|fammi vedere/, 'sbirciata'],
 ];
 const RX_SALUTO = /^(ciao|ehi|hey|ehilà|buongiorno|buonasera|bella)( jv| jarvis)?[!.]*$/i;
 const RX_SCUSA_SOSPETTA = /\b(ho finito i compiti|non sono stato io|non è colpa mia|giuro|fidati|non ho fatto niente)\b/i;
 const RX_RIMANDO = /^(dopo|più tardi|lo faccio dopo|domani lo faccio|non ho voglia|ora no|adesso no)[.!]*$/i;
 const RX_DAVVERO = /^(sei sicuro|davvero|ma va|non ci credo|seriamente|sul serio)\??[!.]*$/i;
+const RX_CONGEDO = /^(me ne vado|io vado|vado via|vado a (dormire|letto|studiare|mangiare)|buonanotte|a dopo|ci vediamo|ci sentiamo|bye|addio)( jv| jarvis)?[!.]*$/i;
+const RX_SVEGLIA = /^(sveglia|svegliati|sei sveglio\??|buongiorno jv|mi sono svegliato|sono sveglio)[!.?]*$/i;
+const RX_SFIDA = /^(sfida|sfidami|combattiamo|battaglia|ti sfido|andiamo|forza|carica|let'?s go)[!.]*$/i;
+const RX_FINITO = /^(ho finito( tutto| i compiti)?|finalmente|che pace|finito|fatto tutto|missione compiuta)[!.]*$/i;
+const RX_SCAPPA = /^(scappa|scappiamo|corri|arriva (il prof|la prof|mia madre|mio padre|mamma|papà|papa))[!.]*$/i;
+const RX_SORRIDI = /^(sorridi|fai un sorriso|fammi un sorriso|sorriso)[!.]*$/i;
 let ultimoErrore = '';
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -605,7 +616,13 @@ async function memeLocale(testo, aVoce) {
   if (RX_SALUTO.test(t)) { await reazioneMeme('noot', aVoce, 'Noot noot! Ciao.'); return true; }
   if (RX_SCUSA_SOSPETTA.test(t)) { await reazioneMeme(Math.random() < 0.6 ? 'amongus' : 'sus', aVoce); return true; }
   if (RX_RIMANDO.test(t)) { await reazioneMeme('sideeye', aVoce); return true; }
-  if (RX_DAVVERO.test(t)) { await reazioneMeme('boom', aVoce); return true; }
+  if (RX_DAVVERO.test(t)) { await reazioneMeme(Math.random() < 0.6 ? 'boom' : 'scoiattolo', aVoce); return true; }
+  if (RX_CONGEDO.test(t)) { await reazioneMeme('triangolo', aVoce); return true; }
+  if (RX_SVEGLIA.test(t)) { await reazioneMeme('tromba', aVoce); return true; }
+  if (RX_SFIDA.test(t)) { await reazioneMeme('scheletro', aVoce); return true; }
+  if (RX_FINITO.test(t)) { await reazioneMeme('sereno', aVoce); return true; }
+  if (RX_SCAPPA.test(t)) { await reazioneMeme('orso', aVoce); return true; }
+  if (RX_SORRIDI.test(t)) { await reazioneMeme('sorriso', aVoce); return true; }
   if (RX_CRINGE.test(t)) { await reazioneMeme('strizzata', aVoce, 'Cringe. Livello massimo.'); return true; }
   if (RX_COMPLIMENTO.test(t)) { await reazioneMeme('epico', aVoce); return true; }
   if (eTastieraCalpestata(testo)) { await reazioneMeme('strizzata', aVoce, 'Ma che hai scritto? Sembra una tastiera calpestata.'); return true; }
@@ -615,6 +632,7 @@ async function memeLocale(testo, aVoce) {
 // meme mentre pensa: comandi lunghi (riepilogo, compiti, guide...)
 function memeMentrePensa(comando) {
   if (prefServer.meme === 'mai') return null;
+  if (/\b(leggi|leggimi|controlla|mostra)\b.*\b(posta|email|mail|messaggi|whatsapp|chat)\b/i.test(comando) && Math.random() < 0.45) return 'sbirciata';
   return /\b(analizza|riepilogo|rapporto|controlla (i )?compiti|scansiona|guida|pulizia|novit)/i.test(comando) && Math.random() < 0.5
     ? 'kowalski' : null;
 }
@@ -630,7 +648,7 @@ function memePerRisposta(r, comando) {
     const stesso = comando.trim().toLowerCase() === ultimoErrore;
     ultimoErrore = comando.trim().toLowerCase();
     if (stesso) return 'ciRisiamo';                      // stesso errore ripetuto
-    if (irritazione >= 5) return caso < 0.6 ? 'urlo' : 'schifo';
+    if (irritazione >= 5) return caso < 0.4 ? 'urlo' : caso < 0.7 ? 'augh' : 'schifo';
     if (erroriDiFila >= 4) return caso < 0.35 ? 'risata' : caso < 0.6 ? 'schifo' : caso < 0.8 ? 'urlo' : null;
     if (erroriDiFila === 3) return caso < 0.45 ? 'risata' : caso < 0.7 ? 'sideeye' : null;
     if (erroriDiFila === 2) return caso < 0.35 ? 'strizzata' : null;
@@ -640,16 +658,22 @@ function memePerRisposta(r, comando) {
   if (r.esito === 'errore') {
     erroriSistema++; okDiFila = 0;
     if (/offline|spent|non collegat|non avviat/i.test(testo)) return 'oof';
+    if (erroriSistema >= 3) return caso < 0.5 ? 'nonno' : 'augh';
     return erroriSistema >= 2 || /non raggiungibile|non disponibile/i.test(testo) ? 'fine' : (caso < 0.25 ? 'oof' : null);
   }
   if (/\b(non posso|non lo faccio|rifiut|serve .*conferm|scrivi .*confermo|prima (devi|mostra|fammi))/i.test(testo)) return 'no';
   if (r.esito === 'sconosciuto') return caso < 0.4 ? 'confuso' : caso < 0.75 ? 'huh' : null;
-  if (r.esito === 'incerto' || /^Dati insufficienti/.test(testo)) return caso < 0.35 ? 'sus' : caso < 0.55 ? 'boom' : null;
+  if (r.esito === 'incerto' || /^Dati insufficienti/.test(testo)) return caso < 0.3 ? 'sus' : caso < 0.45 ? 'boom' : caso < 0.6 ? 'scoiattolo' : null;
+  const dopoTantiErrori = erroriDiFila >= 2;
   erroriDiFila = 0; erroriSistema = 0; okDiFila++;
+  if (dopoTantiErrori) return caso < 0.7 ? 'parkour' : null;              // ce l'hai fatta, per un pelo
+  if (/\b(che ne pensi|cosa ne pensi|la tua opinione|il tuo parere)\b/i.test(comando)) return caso < 0.35 ? 'intervista' : null;
   if (/manda esercizio/i.test(comando) && /inviat|mandat/i.test(testo)) return 'siuuu';
   if (/\b(svuota|elimina|cancella|pulisci)\b/i.test(comando)) return caso < 0.7 ? 'esplosione' : null;
   if (/\b(spotify|riproduci|metti (su )?(la |una )?(canzone|musica|playlist)|play)\b/i.test(comando)) return caso < 0.6 ? 'gattoballa' : null;
-  if (/\b(verifica|interrogazione|compito in classe)\b/i.test(testo) && /\b(nuov|domani|oggi)/i.test(testo)) return caso < 0.6 ? 'drammatico' : null;
+  if (/\b(verifica|interrogazione|compito in classe)\b/i.test(testo) && /\b(nuov|domani|oggi)/i.test(testo)) return caso < 0.4 ? 'drammatico' : caso < 0.7 ? 'orso' : null;
+  if (/\b(sveglia|svegliami|timer)\b/i.test(comando)) return caso < 0.5 ? 'tromba' : null;
+  if (/\b(segna|fatto|completat|finit)\w*/i.test(comando) && /\b(compit|eserciz|promemoria)\w*/i.test(comando)) return caso < 0.5 ? 'sereno' : null;
   if (okDiFila % 6 === 0) return caso < 0.4 ? 'epico' : caso < 0.6 ? 'siuuu' : null;
   return null;
 }

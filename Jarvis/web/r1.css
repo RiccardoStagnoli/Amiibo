@@ -506,3 +506,17 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 #app.modo-voce #btn-voce { background: #ff4b2b; animation: respira 1s ease-in-out infinite; }
 #app.modo-voce #btn-mic { opacity: .35; pointer-events: none; }
 #btn-mic.attivo { background: #ff4b2b; color: #fff; }
+
+/* animazioni dei meme nuovi */
+.m-colpo { transform-box: view-box; transform-origin: 132px 128px; animation: colpo .26s ease-in infinite alternate; }
+@keyframes colpo { from { transform: rotate(-28deg); } }
+.m-cammina { animation: cammina .56s ease-in-out infinite alternate; }
+@keyframes cammina { from { transform: translateX(-6px) rotate(-2deg); } to { transform: translateX(6px) rotate(2deg); } }
+.m-passo { animation: passo .28s ease-in-out infinite alternate; }
+@keyframes passo { to { transform: translateY(-6px); } }
+.m-avvicina { transform-box: view-box; transform-origin: 100px 66px; animation: avvicina 3.5s ease-in forwards; }
+@keyframes avvicina { from { transform: scale(.75); } to { transform: scale(1.25); } }
+.m-salto { animation: salto 1s ease-in-out infinite; }
+@keyframes salto { 0%, 100% { transform: translate(-48px, 30px); } 50% { transform: translate(0, -18px); } 99% { transform: translate(48px, 30px); } }
+.m-carica { transform-box: view-box; transform-origin: 100px 70px; animation: carica .7s ease-in infinite; }
+@keyframes carica { from { transform: scale(.55) translateY(10px); } to { transform: scale(1.15) translateY(-2px); } }
