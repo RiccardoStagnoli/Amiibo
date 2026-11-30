@@ -35,7 +35,7 @@ RX_ORA = re.compile(
 # frasi che indicano un impegno (non basta dire "domani")
 RX_IMPEGNO = re.compile(
     r"\b(devo|dovr[oò]|ho|avr[oò]|abbiamo|avremo|c'?[eè]|ci sar[aà]|vado|andr[oò]|andiamo|dobbiamo|mi tocca|tocca|"
-    r"appuntamento|verifica|interrogazion\w*|esame|compito in classe|dentista|medico|visita|allenamento|partita|gara|"
+    r"appuntamento|verifica|interrog\w*|esame|compito in classe|dentista|medico|visita|allenamento|partita|gara|"
     r"compleanno|festa|cena|pranzo|riunione|lezione|corso|consegn\w*|scadenza|esco|usciamo|vengo|viene|arriva|parto|"
     r"partenza|prenotat\w*|colloquio|udienza|ricevimento|gita|uscita didattica|ricordami|ricordarmi)\b", re.I)
 RX_PASSATO = re.compile(r"\b(ieri|l'altro ieri|(ho|hai|abbiamo|sono|siamo|e') (gia |già )?\w+(ato|ata|ati|ate|uto|uta|uti|ito|ita|iti))\b", re.I)
@@ -230,7 +230,11 @@ def ultimi(n=10):
 def dal_messaggio(frase, oggi=None):
     """Se la frase accenna a un impegno con un giorno, lo mette nel calendario. Restituisce la voce o None."""
     f = frase.strip()
-    if len(f) < 8 or RX_NON_IMPEGNO.search(f) or RX_PASSATO.search(f) or not RX_IMPEGNO.search(f):
+    interrogazione = bool(re.search(r"\binterrog\w*", f, re.I))
+    passato = RX_PASSATO.search(f)
+    if passato and interrogazione and re.search(r"interrog", passato.group(0), re.I):
+        passato = None  # "sono interrogato martedi'" e' futuro, non passato
+    if len(f) < 8 or RX_NON_IMPEGNO.search(f) or passato or not RX_IMPEGNO.search(f):
         return None
     # domande ("domani ho verifica?") e comandi per il calendario stesso non contano
     if f.endswith("?") or re.match(r"^(togli|rimuovi|cancella|elimina|aggiungi|metti|crea|che|cosa|quando|quanto|come|dove|chi|perch)", f, re.I):
@@ -241,6 +245,8 @@ def dal_messaggio(frase, oggi=None):
     giorno, ora, pezzi = q
     if giorno < (oggi or date.today()):
         return None
+    if interrogazione:
+        return segna_interrogazione(f, giorno, ora, fonte="Detto a JV")
     titolo = titolo_da_frase(f, pezzi)
     if len(titolo) < 3:
         return None
@@ -258,6 +264,8 @@ def sincronizza_scuola():
             for e in classeviva.agenda(giorni=30):
                 if e["tipo"] not in ("compito", "verifica"):
                     continue
+                if RX_INTERROGAZIONE.search(e.get("testo") or ""):
+                    continue  # le interrogazioni solo se ci sei tu: vedi interrogazioni()
                 try:
                     inizio = datetime.fromisoformat((e["inizio"] or "").replace("Z", "+00:00"))
                 except ValueError:
@@ -291,4 +299,153 @@ def sincronizza_scuola():
                     nuove.append(v)
     except Exception as ex:
         print("Calendario/Teams:", ex)
+    return nuove
+
+
+# ------------------------------------------------------------------ interrogazioni in cui ci sei tu
+MATERIE = ["matematica", "italiano", "storia", "inglese", "meccanica", "tecnologia meccanica", "tecnologia", "disegno",
+           "sistemi", "sistemi e automazione", "dpo", "disegno progettazione", "religione", "educazione civica", "fisica",
+           "chimica", "elettrotecnica", "informatica", "economia", "diritto", "scienze motorie", "tedesco", "spagnolo",
+           "francese", "tpsee", "tmpp", "impianti"]
+RX_INTERROGAZIONE = re.compile(r"\binterrog\w*", re.I)
+PAROLE_NON_NOMI = {"interrogazione", "interrogazioni", "interrogati", "interrogato", "interrogata", "programmata", "programmate",
+                   "capitolo", "pagina", "pag", "unita", "modulo", "argomento", "argomenti", "prof", "professore",
+                   "professoressa", "lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"} | set(MESI)
+
+
+def _cognome():
+    import config
+
+    return (getattr(config, "COGNOME_UTENTE", "") or "Stagnoli").strip()
+
+
+def _materia(testo, materia=""):
+    if materia:
+        return materia.strip().title()
+    t = _norm(testo)
+    for m in sorted(MATERIE, key=len, reverse=True):
+        if re.search(r"\b" + re.escape(m) + r"\b", t):
+            return m.title() if len(m) > 4 else m.upper()
+    return ""
+
+
+def riguarda_me(testo):
+    """True se il testo parla di un'interrogazione e c'e' il tuo cognome
+    (o e' per tutta la classe, cioe' non c'e' nessun nome)."""
+    if not RX_INTERROGAZIONE.search(testo or ""):
+        return False
+    cognome = _cognome()
+    if re.search(r"\b" + re.escape(cognome) + r"\b", testo, re.I):
+        return True
+    nomi = [n for n in re.findall(r"\b[A-ZÀ-Ý][a-zà-ÿ']{2,}\b", testo[1:]) if _norm(n) not in PAROLE_NON_NOMI
+            and _norm(n) not in MATERIE]
+    return not nomi  # nessun nome scritto: tocca a tutti
+
+
+def segna_interrogazione(testo, giorno, ora=None, materia="", fonte="", origine=None):
+    """Mette (o SPOSTA, se la data e' cambiata) l'interrogazione di quella materia nel calendario."""
+    materia = _materia(testo, materia)
+    chiave = "interr-" + (_norm(materia) or "generale")
+    with _blocco:
+        s = _stato()
+        prima = s.setdefault("interrogazioni", {}).get(chiave)
+        if origine and origine in s.get("origini", {}):
+            return None
+    if prima and prima["giorno"] == giorno.isoformat():
+        if origine:
+            with _blocco:
+                s = _stato()
+                s.setdefault("origini", {})[origine] = prima["id"]
+                _salva(s)
+        return None  # gia' in calendario per quel giorno
+    spostata = bool(prima and date.fromisoformat(prima["giorno"]) >= date.today())
+    if spostata:  # la data e' cambiata: tolgo quella vecchia
+        cal = _calendario()
+        try:
+            cal and cal.events().delete(calendarId="primary", eventId=prima["id"]).execute()
+        except Exception:
+            pass
+    titolo = "🎤 Interrogazione" + (f" {materia}" if materia else "")
+    voce = aggiungi(titolo, giorno, ora, descrizione=f"{fonte}: «{testo.strip()[:300]}»", origine=origine,
+                    tutto_il_giorno=ora is None)
+    if voce:
+        voce["spostata"] = spostata
+        with _blocco:
+            s = _stato()
+            s.setdefault("interrogazioni", {})[chiave] = {"id": voce["id"], "giorno": voce["giorno"]}
+            if spostata:
+                s["aggiunti"] = [v for v in s.get("aggiunti", []) if v["id"] != prima["id"]]
+            _salva(s)
+    return voce
+
+
+def interrogazioni():
+    """Cerca interrogazioni che ti riguardano in ClasseViva, Teams e nei gruppi WhatsApp. Restituisce le voci nuove."""
+    nuove = []
+    with _blocco:
+        letti = set(_stato().get("messaggi_letti", []))
+    segnati = []
+
+    def da_messaggio(id_msg, testo, quando, fonte):
+        if id_msg in letti:
+            return
+        segnati.append(id_msg)
+        if not riguarda_me(testo):
+            return
+        try:
+            rif = datetime.fromisoformat((quando or "").replace("Z", "+00:00"))
+            rif = (rif.astimezone() if rif.tzinfo else rif).date()
+        except ValueError:
+            rif = date.today()
+        q = trova_quando(testo, rif)
+        if not q or q[0] < date.today():
+            return
+        v = segna_interrogazione(testo, q[0], q[1], fonte=fonte, origine=id_msg)
+        if v:
+            nuove.append(v)
+
+    # ClasseViva: annotazioni e verifiche in agenda
+    try:
+        import classeviva
+
+        if classeviva.configurato():
+            for e in classeviva.agenda(giorni=30):
+                testo = e.get("testo") or ""
+                if not riguarda_me(testo):
+                    continue
+                try:
+                    inizio = datetime.fromisoformat((e["inizio"] or "").replace("Z", "+00:00")).replace(tzinfo=None)
+                except ValueError:
+                    continue
+                ora = inizio.strftime("%H:%M") if (inizio.hour, inizio.minute) != (0, 0) else None
+                v = segna_interrogazione(testo, inizio.date(), ora, materia=e.get("materia") or "", fonte="ClasseViva",
+                                         origine="interr-" + e["id"])
+                if v:
+                    nuove.append(v)
+    except Exception as ex:
+        print("Interrogazioni/ClasseViva:", ex)
+    # Teams: messaggi dei prof
+    try:
+        import teams_reader
+
+        if teams_reader.configurato():
+            for m in teams_reader.nuovi_messaggi(includi_visti=True).get("messaggi", []):
+                da_messaggio("teams-" + m["id"], m.get("testo", ""), m.get("ora"), f"Teams ({m.get('da', '')})")
+    except Exception as ex:
+        print("Interrogazioni/Teams:", ex)
+    # WhatsApp: messaggi dei gruppi (es. il gruppo della classe)
+    try:
+        with open(os.path.join(CARTELLA, "dati", "whatsapp_archivio.json"), encoding="utf-8") as f:
+            archivio = json.load(f)
+        for m in archivio[-500:]:
+            if m.get("gruppo") and m.get("tipo") == "chat":
+                da_messaggio("wa-" + m["id"], m.get("testo", ""), m.get("ora"),
+                             f"WhatsApp {m.get('chat_nome', '')} ({m.get('autore', '')})")
+    except (OSError, ValueError):
+        pass
+    if segnati:
+        with _blocco:
+            s = _stato()
+            s["messaggi_letti"] = (s.get("messaggi_letti", []) + segnati)[-5000:]
+            _salva(s)
     return nuove

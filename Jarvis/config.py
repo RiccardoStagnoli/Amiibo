@@ -25,6 +25,8 @@ VELOCITA_VOCE = 175
 
 # ------------------------- PANNELLO WEB (server) -------------------------
 NOME_UTENTE = "Riccardo"
+# Cognome: serve a capire quando un'interrogazione riguarda te ("Stagnoli interrogato martedi'").
+COGNOME_UTENTE = "Stagnoli"
 # Stile di parlata "saggio maestro" (frasi con soggetto e verbo invertiti).
 STILE_SAGGIO = False
 PORTA_PANNELLO = 8080

@@ -918,6 +918,11 @@ def _calendario_scuola():
     for v in calendario_auto.sincronizza_scuola():
         testo = f"📅 Messo in calendario: {v['titolo']} – {calendario_auto.quando_leggibile(v)}."
         annuncia(testo, jv=True)
+    for v in calendario_auto.interrogazioni():
+        verbo = "Spostata in calendario" if v.get("spostata") else "Messa in calendario"
+        testo = f"🎤 Tocca a te! {verbo}: {v['titolo']} – {calendario_auto.quando_leggibile(v)}."
+        annuncia(testo, jv=True)
+        _a_me(testo)
 
 
 def pianificatore():
