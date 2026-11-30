@@ -1084,7 +1084,14 @@ class Interprete:
         if vuole(r"ollama", r"\bia\b", r"intelligenza") or tutto:
             righe.append(f"✅ IA: attiva ({getattr(config, 'MODELLO_OLLAMA', '')})." if intelligenza.ia_disponibile()
                          else f"❌ IA: {intelligenza.perche_niente_ia()}.")
-        return risposta("\n".join(righe) or "Non so a quale collegamento ti riferisci.")
+        elenco = "\n".join(righe) or "Non so a quale collegamento ti riferisci."
+        if m and intelligenza.ia_disponibile():  # risposta "umana" di Ollama, basata sullo stato appena controllato
+            testo = intelligenza.chiacchiera(
+                f"{m.group(0)}\n\n(STATO CONTROLLATO ADESSO, usa solo questo per rispondere, breve e col tuo carattere:\n{elenco})",
+                getattr(self, "storia", []))
+            if testo and not testo.startswith("Dati insufficienti"):
+                return risposta(testo + "\n\n" + elenco, ia=True)
+        return risposta(elenco)
 
     def togli_calendario(self, m):
         import calendario_auto

@@ -218,7 +218,7 @@ def _ollama(messaggi, formato_json=False, timeout=90):
     modello = getattr(config, "MODELLO_OLLAMA", "")
     if not modello:
         return None
-    corpo = {"model": modello, "stream": False, "messages": messaggi, "options": {"temperature": 0.2},
+    corpo = {"model": modello, "stream": False, "messages": messaggi, "options": {"temperature": 0.2, "num_ctx": 8192},
              "keep_alive": "30m"}  # resta in memoria 30 minuti: niente attesa per ricaricarlo
     if formato_json:
         corpo["format"] = "json"
@@ -353,6 +353,12 @@ def chiacchiera(frase, storia):
                "rispondi in modo completo e corretto, anche con piu' frasi, mantenendo il tuo carattere. Se e' una domanda su fatti (storia, scienza, numeri, date, "
                "persone reali) e non sei sicuro almeno al 90%, rispondi solo 'Dati insufficienti per verificare.' "
                "Non inventare nomi, numeri o date. " + preferenze.per_ia())
+    try:
+        import contesto as _ctx
+
+        sistema += _ctx.per_ia(frase)
+    except Exception:
+        pass
     return chiedi_ia([{"role": "system", "content": sistema}, *contesto, {"role": "user", "content": frase}])
 
 
@@ -360,6 +366,7 @@ def instrada(frase, storia, catalogo):
     """Chiede all'IA cosa vuole l'utente e COME deve reagire JV. Restituisce un dict:
        azione: "comando" (+ "comando") | "rispondi" (+ "testo") | "domanda" | "chiarisci" (+ "testo")
        emozione: normale/felice/arrabbiato/triste/dubbio · meme: chiave di MEME_IA o null · insulto: l'utente ha insultato JV"""
+    import contesto as _ctx
     import preferenze
 
     contesto = "\n".join(f"{'Utente' if r == 'io' else 'JV'}: {t[:300]}" for r, t in storia[-6:])
@@ -370,6 +377,8 @@ def instrada(frase, storia, catalogo):
         "Rispondi SOLO con un JSON con questi campi:\n"
         '"azione": "comando" se la richiesta corrisponde a un comando (allora metti "comando": "<comando>"); '
         '"domanda" SOLO se riguarda meccanica/motori/moto/auto (si cerca nei manuali) o notizie degli ultimi giorni; '
+        '"rispondi" anche per domande su cosa JV ha fatto o sa (calendario, compiti, collegamenti, notifiche): '
+        'rispondi usando i DATI VERI DI JV qui sotto; '
         '"rispondi" per domande di cultura generale (storia, scienza, geografia, definizioni: rispondi tu, completo e '
         'corretto), chiacchiere, complimenti, battute, domande retoriche, domande su di te (chi sei, come funzioni, '
         'che IA usi, come stai), consigli, ragionamenti, insulti ricevuti (allora metti "testo": la tua risposta col tuo '
@@ -380,7 +389,7 @@ def instrada(frase, storia, catalogo):
         'disegno tecnico (si cerca nei manuali), altrimenti false.\n'
         '"insulto": true se Riccardo ti ha insultato o offeso, altrimenti false (se true: emozione "arrabbiato").\n'
         '"meme": il nome di un meme SOLO se l\'argomento ci sta davvero bene, altrimenti null. Meme: ' + meme + ".\n"
-        + preferenze.per_ia() + "\nEsempi:\n"
+        + preferenze.per_ia() + _ctx.per_ia(frase) + "\nEsempi:\n"
         '"ti hanno mai detto che sei bello" -> {"azione":"rispondi","testo":"Me lo dico da solo ogni mattina allo specchio. '
         'Cioe\' al monitor.","emozione":"felice","insulto":false,"meme":"epico"}\n'
         '"sei proprio stupido" -> {"azione":"rispondi","testo":"Stupido io? Detto da uno che sbaglia a scrivere \'meteo\'...",'

@@ -943,3 +943,11 @@ JV non consegna niente al professore: lo controlli e lo consegni tu. Serve Ollam
 - Quando dici a JV qualcosa che devi fare con un giorno, anche solo accennato ("domani alle 15 ho il dentista", "venerdì sera esco con Giulia", "il 12 dicembre c'è il compleanno di Giulia"), lo mette nel calendario e te lo dice. Non conta le domande ("domani ho verifica?") e le cose passate ("oggi ho studiato").
 - "togli dal calendario dentista" / "togli dal calendario l'ultimo"; "cosa hai messo nel calendario".
 Per spegnere: `CALENDARIO_AUTOMATICO = False`.
+
+## JV e l'IA lavorano insieme
+
+Prima di ogni risposta JV passa a Ollama i suoi **dati veri**: cosa ha messo nel calendario e quando ha controllato ClasseViva/Teams (con eventuali errori), compiti trovati e svolti, collegamenti attivi, notifiche, email messe nello spam, cose che gli hai insegnato. Così puoi chiedere in modo libero ("hai aggiornato l'agenda?", "che verifiche ho questa settimana?", "hai fatto i compiti di italiano?") e Ollama risponde con quei dati. Se un dato non c'è, deve dire che non lo sa.
+
+## Calendario con i dettagli
+
+Verifiche, interrogazioni e compiti finiscono in calendario con **materia, argomenti e prof**, es. "📝 Verifica Meccanica – ingranaggi e cinghie, cap. 5-6 (prof. Rossi)". Gli argomenti li prende solo da quello che è scritto (ClasseViva, Teams, WhatsApp): se non ci sono scrive "argomenti non indicati". Quando arrivano dettagli nuovi (il prof aggiunge gli argomenti, qualcuno scrive il capitolo nel gruppo) l'evento già in calendario viene **aggiornato**, non duplicato.

@@ -62,7 +62,34 @@ def _svolgi_con_ia(bozza):
     ])
 
 
+def _registra(bozza, risultato):
+    import json
+    import os
+
+    percorso = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dati", "compiti_auto.json")
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            log = json.load(f)
+    except (OSError, ValueError):
+        log = []
+    log.append({"titolo": bozza.get("titolo", ""), "fatto": risultato["fatto"],
+                "file": (risultato.get("file") or {}).get("nome"), "motivo": risultato["messaggio"][:200],
+                "ora": datetime.now().isoformat(timespec="minutes")})
+    os.makedirs(os.path.dirname(percorso), exist_ok=True)
+    with open(percorso, "w", encoding="utf-8") as f:
+        json.dump(log[-50:], f, ensure_ascii=False)
+
+
 def svolgi(bozza):
+    r = _svolgi(bozza)
+    try:
+        _registra(bozza, r)
+    except OSError:
+        pass
+    return r
+
+
+def _svolgi(bozza):
     """Prova a fare il compito. Restituisce {'fatto': bool, 'file': {...} | None, 'messaggio': str}."""
     import creatore
     import compiti

@@ -156,8 +156,10 @@ def aggiungi(titolo, giorno, ora=None, durata_min=60, descrizione="", origine=No
     """Crea l'evento. Con 'origine' (id di ClasseViva/Teams) non crea mai doppioni. Restituisce il dict salvato o None."""
     with _blocco:
         s = _stato()
-        if origine and origine in s.get("origini", {}):
-            return None
+    if origine and origine in s.get("origini", {}):
+        if s.get("titoli", {}).get(origine) != titolo:  # stesso impegno, dettagli nuovi: aggiorno l'evento
+            aggiorna_evento(s["origini"][origine], titolo, descrizione, origine)
+        return None
     cal = _calendario()
     if not cal:
         return None
@@ -177,9 +179,135 @@ def aggiungi(titolo, giorno, ora=None, durata_min=60, descrizione="", origine=No
         s = _stato()
         if origine:
             s.setdefault("origini", {})[origine] = ev["id"]
+            s.setdefault("titoli", {})[origine] = titolo
         s.setdefault("aggiunti", []).append(voce)
         _salva(s)
     return voce
+
+
+def aggiorna_evento(id_evento, titolo, descrizione="", origine=None):
+    """Cambia titolo e descrizione di un evento gia' messo (es. arrivano gli argomenti della verifica)."""
+    cal = _calendario()
+    if not cal:
+        return False
+    try:
+        cal.events().patch(calendarId="primary", eventId=id_evento, body={
+            "summary": titolo, "description": (descrizione + "\n\n(Aggiunto da JV)").strip()}).execute()
+    except Exception as e:
+        print("Calendario, aggiornamento non riuscito:", e)
+        return False
+    with _blocco:
+        s = _stato()
+        if origine:
+            s.setdefault("titoli", {})[origine] = titolo
+        for v in s.get("aggiunti", []):
+            if v["id"] == id_evento:
+                v["titolo"] = titolo
+        _salva(s)
+    return True
+
+
+# ------------------------------------------------------------------ dettagli: materia, argomenti, prof
+RX_ARGOMENTI = re.compile(
+    r"\b(?:sulla|sullo|sulle|sugli|sul|sui|sull'|su|argoment[oi]\s*:?|programma\s*:?|riguard\w*|tema\s*:?)(?:\s+|(?<='))(?P<a>[^;\n]{3,160})", re.I)
+RX_RIFERIMENTI = re.compile(r"\b(cap(?:\.|itol[oi])\s*[\d][\d\s,\-–ea]*|pag(?:\.|in[ae])\s*[\d][\d\s,\-–ea]*|"
+                            r"unit[aà]\s*\d+[\d\s,\-–ea]*|modul[oi]\s*\d+[\d\s,\-–ea]*)", re.I)
+RX_PROF = re.compile(r"\b(?:la |il |dalla |dal |con la |con il )?prof(?:\.|essor(?:e|essa))?\s+([A-ZÀ-Ý][a-zà-ÿ']+)")
+
+
+def _cognome_prof(nome, cognome_prima=True):
+    """'ROSSI MARIO' (ClasseViva) -> 'Rossi'; 'Mario Rossi' (Teams) -> 'Rossi'."""
+    parti = [p for p in re.split(r"\s+", (nome or "").strip()) if p]
+    if not parti:
+        return ""
+    return (parti[0] if cognome_prima else parti[-1]).title()
+
+
+def _pulisci_argomenti(a):
+    a = re.split(r"\.\s+[A-ZÀ-Ý]|:|\b(?:interrogat\w*|interroga|stagn\w*)\b", a, maxsplit=1, flags=re.I)[0]
+    a = re.sub(r"[.,]\s*$", "", a)
+    a = re.sub(r"\b(?:il|la|lo|i|le|gli|l')\s*$", "", a.strip(" ,-–"), flags=re.I).strip(" ,-–")
+    return a[:70]
+
+
+def _dettagli_con_ia(testo):
+    """Con cache: lo stesso messaggio non viene ri-analizzato ogni 15 minuti."""
+    import hashlib
+
+    chiave = hashlib.sha1(testo.encode("utf-8")).hexdigest()[:16]
+    with _blocco:
+        cache = _stato().get("cache_dettagli", {})
+    if chiave in cache:
+        return cache[chiave]
+    d = _dettagli_con_ia_ora(testo)
+    if d is not None:
+        with _blocco:
+            s = _stato()
+            c = s.setdefault("cache_dettagli", {})
+            c[chiave] = d
+            if len(c) > 600:
+                for k in list(c)[:200]:
+                    del c[k]
+            _salva(s)
+    return d or {}
+
+
+def _dettagli_con_ia_ora(testo):
+    import intelligenza
+
+    if not intelligenza.ia_disponibile():
+        return None  # niente cache: riprovo quando l'IA c'e'
+    r = intelligenza.chiedi_ia([
+        {"role": "system", "content": (
+            "Estrai dal messaggio scolastico: materia, argomenti (o capitoli/pagine) della verifica/interrogazione/compito, "
+            "cognome del professore. Rispondi SOLO con JSON {\"materia\": \"\", \"argomenti\": \"\", \"prof\": \"\"}. "
+            "Scrivi SOLO quello che c'e' scritto nel messaggio; se un dato non c'e' lascia la stringa vuota. Argomenti brevi.")},
+        {"role": "user", "content": testo[:800]}], formato_json=True)
+    if not r:
+        return None
+    try:
+        d = json.loads(re.search(r"\{.*\}", r, re.S).group(0))
+    except (AttributeError, ValueError):
+        return {}
+    # anti-invenzione: tengo un dato solo se le sue parole sono davvero nel messaggio
+    t = _norm(testo)
+    buoni = {}
+    for k in ("materia", "argomenti", "prof"):
+        v = str(d.get(k) or "").strip()
+        parole = [p for p in re.findall(r"[a-z0-9]{3,}", _norm(v))]
+        if v and parole and sum(p in t for p in parole) / len(parole) >= 0.7:
+            buoni[k] = v[:70]
+    return buoni
+
+
+def dettagli(testo, materia="", docente="", docente_cognome_prima=True):
+    """{'materia','argomenti','prof'} presi dal testo (prima con l'IA, controllata; poi con le regole)."""
+    testo = re.sub(r"\s+", " ", testo or "").strip()
+    d = _dettagli_con_ia(testo) if testo else {}
+    mat = materia.strip().title() if materia else (d.get("materia") or _materia(testo))
+    argomenti = d.get("argomenti", "")
+    if not argomenti:
+        rif = [r.strip(" ,") for r in RX_RIFERIMENTI.findall(testo)]
+        m = RX_ARGOMENTI.search(testo)
+        principale = _pulisci_argomenti(m.group("a")) if m else ""
+        pezzi = ([principale] if principale else []) + [r for r in rif if r not in principale]
+        argomenti = ", ".join(p for p in pezzi if p and len(p) >= 3)[:70]
+    prof = _cognome_prof(docente, docente_cognome_prima) if docente else ""
+    if not prof:
+        mp = RX_PROF.search(testo)
+        prof = mp.group(1) if mp else d.get("prof", "")
+    return {"materia": mat.title() if mat and len(mat) > 4 else mat, "argomenti": argomenti, "prof": prof.title() if prof else ""}
+
+
+def titolo_scuola(icona, tipo, det):
+    t = f"{icona} {tipo}" + (f" {det['materia']}" if det.get("materia") else "")
+    t += f" – {det['argomenti']}" if det.get("argomenti") else " – argomenti non indicati"
+    return t + (f" (prof. {det['prof']})" if det.get("prof") else "")
+
+
+def descrizione_scuola(det, testo, fonte):
+    return (f"Materia: {det.get('materia') or 'non indicata'}\nArgomenti: {det.get('argomenti') or 'non indicati'}\n"
+            f"Prof: {det.get('prof') or 'non indicato'}\n\nDa {fonte}: «{testo.strip()[:400]}»")
 
 
 def quando_leggibile(voce):
@@ -271,15 +399,15 @@ def sincronizza_scuola():
                 except ValueError:
                     continue
                 inizio = inizio.replace(tzinfo=None)  # ClasseViva usa gia' l'ora italiana
-                materia = (e.get("materia") or "").title()
                 testo = re.sub(r"\s+", " ", e.get("testo") or "")
+                det = dettagli(testo, e.get("materia") or "", e.get("docente") or "")
                 if e["tipo"] == "verifica":
-                    titolo = f"📝 Verifica {materia}".strip()
+                    titolo = titolo_scuola("📝", "Verifica", det)
                     ora = inizio.strftime("%H:%M") if (inizio.hour, inizio.minute) != (0, 0) else None
-                else:
-                    titolo = f"📚 Compiti {materia}: {testo[:50]}".strip(": ")
+                else:  # compiti: l'argomento e' la consegna stessa
+                    titolo = f"📚 Compiti {det['materia']}: {testo[:50]}".strip(": ") + (f" (prof. {det['prof']})" if det["prof"] else "")
                     ora = None
-                v = aggiungi(titolo, inizio.date(), ora, descrizione=f"ClasseViva – {e.get('docente', '')}\n{testo}",
+                v = aggiungi(titolo, inizio.date(), ora, descrizione=descrizione_scuola(det, testo, "ClasseViva"),
                              origine=e["id"], tutto_il_giorno=ora is None)
                 if v:
                     nuove.append(v)
@@ -294,8 +422,11 @@ def sincronizza_scuola():
                 if not c.get("scadenza"):
                     continue
                 scad = datetime.fromisoformat(c["scadenza"].replace("Z", "+00:00")).astimezone()
-                v = aggiungi(f"📚 Consegna Teams: {c['titolo'][:60]}", scad.date(), scad.strftime("%H:%M"), durata_min=30,
-                             descrizione=f"{c.get('testo', '')}\n{c.get('url') or ''}", origine="teams-" + c["id"])
+                det = dettagli(c["titolo"] + ". " + (c.get("testo") or ""))
+                v = aggiungi(f"📚 Consegna Teams: {c['titolo'][:60]}" + (f" ({det['materia']})" if det["materia"] else ""),
+                             scad.date(), scad.strftime("%H:%M"), durata_min=30,
+                             descrizione=descrizione_scuola(det, c.get("testo", ""), "Teams") + f"\n{c.get('url') or ''}",
+                             origine="teams-" + c["id"])
                 if v:
                     nuove.append(v)
     except Exception as ex:
@@ -375,9 +506,18 @@ def riguarda_me(testo):
     return not nomi  # nessun nome scritto: tocca a tutti
 
 
-def segna_interrogazione(testo, giorno, ora=None, materia="", fonte="", origine=None):
-    """Mette (o SPOSTA, se la data e' cambiata) l'interrogazione di quella materia nel calendario."""
-    materia = _materia(testo, materia)
+def segna_interrogazione(testo, giorno, ora=None, materia="", fonte="", origine=None, docente="", cognome_prima=True):
+    """Mette (o SPOSTA, se la data e' cambiata) l'interrogazione di quella materia nel calendario,
+    con argomenti e prof; se arrivano dettagli nuovi aggiorna l'evento."""
+    det = dettagli(testo, materia, docente, cognome_prima)
+    if not det["materia"]:
+        # materia non scritta: se quel giorno c'e' gia' un'interrogazione, e' quella (prendo la sua materia)
+        stesse = [k for k, v in _stato().get("interrogazioni", {}).items() if v.get("giorno") == giorno.isoformat()]
+        if len(stesse) == 1 and stesse[0] != "interr-generale":
+            det["materia"] = stesse[0][len("interr-"):].title()
+    materia = det["materia"]
+    titolo = titolo_scuola("🎤", "Interrogazione", det)
+    descrizione = descrizione_scuola(det, testo, fonte)
     chiave = "interr-" + (_norm(materia) or "generale")
     with _blocco:
         s = _stato()
@@ -385,6 +525,15 @@ def segna_interrogazione(testo, giorno, ora=None, materia="", fonte="", origine=
         if origine and origine in s.get("origini", {}):
             return None
     if prima and prima["giorno"] == giorno.isoformat():
+        # stessa interrogazione: se ora conosco piu' dettagli (argomenti, prof) aggiorno il titolo
+        vecchio = prima.get("titolo", "")
+        if titolo != vecchio and ("non indicati" in vecchio or "prof." not in vecchio or not vecchio) \
+                and not ("non indicati" in titolo and "non indicati" not in vecchio):
+            if aggiorna_evento(prima["id"], titolo, descrizione):
+                with _blocco:
+                    s = _stato()
+                    s["interrogazioni"][chiave]["titolo"] = titolo
+                    _salva(s)
         if origine:
             with _blocco:
                 s = _stato()
@@ -398,14 +547,12 @@ def segna_interrogazione(testo, giorno, ora=None, materia="", fonte="", origine=
             cal and cal.events().delete(calendarId="primary", eventId=prima["id"]).execute()
         except Exception:
             pass
-    titolo = "🎤 Interrogazione" + (f" {materia}" if materia else "")
-    voce = aggiungi(titolo, giorno, ora, descrizione=f"{fonte}: «{testo.strip()[:300]}»", origine=origine,
-                    tutto_il_giorno=ora is None)
+    voce = aggiungi(titolo, giorno, ora, descrizione=descrizione, origine=origine, tutto_il_giorno=ora is None)
     if voce:
         voce["spostata"] = spostata
         with _blocco:
             s = _stato()
-            s.setdefault("interrogazioni", {})[chiave] = {"id": voce["id"], "giorno": voce["giorno"]}
+            s.setdefault("interrogazioni", {})[chiave] = {"id": voce["id"], "giorno": voce["giorno"], "titolo": titolo}
             if spostata:
                 s["aggiunti"] = [v for v in s.get("aggiunti", []) if v["id"] != prima["id"]]
             _salva(s)
@@ -419,7 +566,7 @@ def interrogazioni():
         letti = set(_stato().get("messaggi_letti", []))
     segnati = []
 
-    def da_messaggio(id_msg, testo, quando, fonte):
+    def da_messaggio(id_msg, testo, quando, fonte, docente=""):
         if id_msg in letti:
             return
         segnati.append(id_msg)
@@ -433,7 +580,7 @@ def interrogazioni():
         q = trova_quando(testo, rif)
         if not q or q[0] < date.today():
             return
-        v = segna_interrogazione(testo, q[0], q[1], fonte=fonte, origine=id_msg)
+        v = segna_interrogazione(testo, q[0], q[1], fonte=fonte, origine=id_msg, docente=docente, cognome_prima=False)
         if v:
             nuove.append(v)
 
@@ -452,7 +599,7 @@ def interrogazioni():
                     continue
                 ora = inizio.strftime("%H:%M") if (inizio.hour, inizio.minute) != (0, 0) else None
                 v = segna_interrogazione(testo, inizio.date(), ora, materia=e.get("materia") or "", fonte="ClasseViva",
-                                         origine="interr-" + e["id"])
+                                         origine="interr-" + e["id"], docente=e.get("docente") or "")
                 if v:
                     nuove.append(v)
     except Exception as ex:
@@ -463,7 +610,7 @@ def interrogazioni():
 
         if teams_reader.configurato():
             for m in teams_reader.nuovi_messaggi(includi_visti=True).get("messaggi", []):
-                da_messaggio("teams-" + m["id"], m.get("testo", ""), m.get("ora"), f"Teams ({m.get('da', '')})")
+                da_messaggio("teams-" + m["id"], m.get("testo", ""), m.get("ora"), f"Teams ({m.get('da', '')})", docente=m.get("da", ""))
     except Exception as ex:
         print("Interrogazioni/Teams:", ex)
     # WhatsApp: messaggi dei gruppi (es. il gruppo della classe)
