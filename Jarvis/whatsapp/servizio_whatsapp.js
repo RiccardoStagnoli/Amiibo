@@ -63,7 +63,8 @@ function scriviJson(file, dati) {
 
 // risposta_automatica: "scelte" (solo chat_risposta_auto), "tutti" (tutte le private), "nessuno"
 let impostazioni = Object.assign(
-  { escluse: [], risposta_automatica: 'scelte', chat_risposta_auto: [] },
+  // sondaggi_auto: nei gruppi indicati JV vota da solo appena arriva un sondaggio ("ultimo_giorno" o "ultima")
+  { escluse: [], risposta_automatica: 'scelte', chat_risposta_auto: [], sondaggi_auto: [{ gruppo: '5AM', scelta: 'ultimo_giorno' }] },
   leggiJson(FILE_IMPOSTAZIONI, {}),
 );
 let segreteria = leggiJson(FILE_SEGRETERIA, []);
@@ -249,6 +250,62 @@ async function gestisciSegreteria(msg, nomeContatto, contenuto) {
   salvaSegreteria();
 }
 
+// ---------------- voto automatico nei sondaggi (es. gruppo 5AM: sempre l'ultimo giorno) ----------------
+const GIORNI_SETT = ['domenica', 'lunedi', 'martedi', 'mercoledi', 'giovedi', 'venerdi', 'sabato'];
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+function dataDiOpzione(testo, oggi = new Date()) {
+  const t = testo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const base = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate());
+  let m = t.match(/\b(\d{1,2})\s*[\/.-]\s*(\d{1,2})(?:\s*[\/.-]\s*(\d{2,4}))?\b/);
+  if (m) {
+    let anno = m[3] ? Number(m[3].length === 2 ? '20' + m[3] : m[3]) : base.getFullYear();
+    let d = new Date(anno, Number(m[2]) - 1, Number(m[1]));
+    if (!m[3] && d < base - 60 * 86400000) d = new Date(anno + 1, Number(m[2]) - 1, Number(m[1]));
+    if (!isNaN(d)) return d;
+  }
+  m = t.match(new RegExp('\\b(\\d{1,2})\\s+(' + MESI.join('|') + ')'));
+  if (m) {
+    let d = new Date(base.getFullYear(), MESI.indexOf(m[2]), Number(m[1]));
+    if (d < base - 60 * 86400000) d = new Date(base.getFullYear() + 1, MESI.indexOf(m[2]), Number(m[1]));
+    return d;
+  }
+  if (/\bdopodomani\b/.test(t)) return new Date(base.getTime() + 2 * 86400000);
+  if (/\bdomani\b/.test(t)) return new Date(base.getTime() + 86400000);
+  if (/\boggi\b/.test(t)) return base;
+  const g = GIORNI_SETT.findIndex((x) => new RegExp('\\b' + x.slice(0, 3) + '(' + x.slice(3) + ')?\\.?(?![a-z])').test(t));
+  if (g >= 0) {
+    let diff = (g - base.getDay() + 7) % 7;
+    if (/prossim/.test(t)) diff += diff === 0 ? 7 : 0;
+    return new Date(base.getTime() + diff * 86400000);
+  }
+  return null;
+}
+function sceltaSondaggio(opzioni, regola) {
+  if (!opzioni.length) return null;
+  if (regola === 'ultimo_giorno') {
+    // con date vere (5/12, "5 dicembre") vince la piu' lontana; con solo i nomi dei giorni, l'ultimo dell'elenco
+    const conData = opzioni.filter((o) => /\d/.test(o)).map((o) => ({ o, d: dataDiOpzione(o) })).filter((x) => x.d);
+    if (conData.length) return conData.reduce((a, b) => (b.d >= a.d ? b : a)).o;
+    const giorni = opzioni.filter((o) => dataDiOpzione(o));
+    if (giorni.length) return giorni[giorni.length - 1];
+  }
+  return opzioni[opzioni.length - 1]; // altrimenti l'ultima opzione
+}
+async function votoAutomatico(msg, nomeChat) {
+  const regola = (impostazioni.sondaggi_auto || []).find((r) =>
+    new RegExp('(^|[^a-z0-9])' + r.gruppo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)', 'i').test(nomeChat || ''));
+  if (!regola) return;
+  const opzioni = (msg.pollOptions || []).map((o) => o.name);
+  const scelta = sceltaSondaggio(opzioni, regola.scelta);
+  if (!scelta) return;
+  await msg.vote([scelta]);
+  log(`Sondaggio in ${nomeChat}: votato "${scelta}"`);
+  try {
+    await client.sendMessage(client.info.wid._serialized,
+      `🗳️ Sondaggio «${msg.pollName || msg.body}» nel gruppo ${nomeChat}: ho votato «${scelta}».`);
+  } catch { /* avviso facoltativo */ }
+}
+
 client.on('message', async (msg) => {
   try {
     if (msg.fromMe || eDaIgnorare(msg.from) || eEsclusa(msg.from)) return;
@@ -273,6 +330,10 @@ client.on('message', async (msg) => {
       sondaggio: sondaggioDi(msg),
     });
     salvaArchivio();
+
+    if (msg.type === 'poll_creation' && gruppo) {
+      try { await votoAutomatico(msg, nomeChat); } catch (e) { log('Voto automatico non riuscito: ' + e.message); }
+    }
 
     if (rispostaAutoAttiva(msg.from)) {
       const contenuto = vocale ? { vocale } : descriviTesto(msg);
@@ -416,6 +477,16 @@ const rotte = {
     const grande = fs.statSync(percorso).size > 16 * 1024 * 1024; // oltre 16 MB: come documento
     await client.sendMessage(b.chat, media, { caption: b.didascalia || '', sendMediaAsDocument: grande });
     return { ok: true, come_documento: grande };
+  },
+
+  // file creato da Jarvis (dati/creati: compiti in Word/PDF...) mandato nella chat "Tu"
+  'POST /invia_file_a_me': async (b) => {
+    const nome = path.basename(String(b.file || ''));
+    const percorso = path.join(CARTELLA_DATI, 'creati', nome);
+    if (!nome || !fs.existsSync(percorso)) throw new Error('File non trovato');
+    const media = MessageMedia.fromFilePath(percorso);
+    await client.sendMessage(client.info.wid._serialized, media, { caption: b.didascalia || '', sendMediaAsDocument: true });
+    return { ok: true };
   },
 
   'POST /invia_a_me': async (b) => {

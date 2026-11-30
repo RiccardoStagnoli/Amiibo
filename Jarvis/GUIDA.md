@@ -921,3 +921,25 @@ Le email che imitano una banca o Amazon (es. `intesasanpaolo.com.truffa.xyz`) va
 
 Comandi: "che mail hai messo nello spam" (elenco numerato), "non è spam 3" (la rimette in arrivo e non tocca più quel mittente), "smista la posta" (lo fa subito).
 Lo spam di Gmail si svuota da solo dopo 30 giorni. Per spegnere tutto: `GMAIL_SPAM_AUTOMATICO = False`.
+
+## Sondaggi del gruppo 5AM: voto automatico
+
+Quando nel gruppo WhatsApp **5AM** arriva un sondaggio, JV vota subito l'**ultimo giorno**:
+- se le opzioni hanno date (es. "5/12", "venerdì 5 dicembre") sceglie la data più lontana;
+- se hanno solo i nomi dei giorni ("lunedì", "venerdì") sceglie l'ultimo giorno dell'elenco;
+- se non ci sono giorni sceglie l'ultima opzione.
+Poi ti scrive nella chat "Tu" di WhatsApp cosa ha votato. Per cambiare gruppo o regola modifica `sondaggi_auto` in `dati/impostazioni_whatsapp.json`, es. `[{"gruppo": "5AM", "scelta": "ultimo_giorno"}]` (`"ultima"` = sempre l'ultima opzione).
+
+## Compiti fatti da JV
+
+Ogni 15 minuti JV controlla Teams e ClasseViva. Per ogni compito nuovo:
+- se si può fare su un documento (esercizi, domande, riassunti, temi, ricerche, relazioni) lo svolge con l'IA, crea il file **Word** (o **PDF** se il prof chiede il PDF) e te lo manda su WhatsApp (chat "Tu") e nella chat di JV;
+- se non si può (disegni tecnici, laboratorio, orali, studio, esercizi sul libro di cui non ha il testo) ti scrive perché. Per gli esercizi del libro mandagli una foto della pagina.
+JV non consegna niente al professore: lo controlli e lo consegni tu. Serve Ollama acceso. Per spegnere: `COMPITI_SVOLGI_DA_SOLO = False`.
+
+## Calendario automatico
+
+- Compiti e verifiche di **ClasseViva** e le consegne di **Teams** vanno da soli nel Google Calendar (senza doppioni).
+- Quando dici a JV qualcosa che devi fare con un giorno, anche solo accennato ("domani alle 15 ho il dentista", "venerdì sera esco con Giulia", "il 12 dicembre c'è il compleanno di Giulia"), lo mette nel calendario e te lo dice. Non conta le domande ("domani ho verifica?") e le cose passate ("oggi ho studiato").
+- "togli dal calendario dentista" / "togli dal calendario l'ultimo"; "cosa hai messo nel calendario".
+Per spegnere: `CALENDARIO_AUTOMATICO = False`.

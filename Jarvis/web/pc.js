@@ -156,3 +156,9 @@ function impostaAttivazione(acceso) {
   if (prefLocali.ascolto === 'acceso') impostaAttivazione(true);
   campo.focus();
 })();
+
+// avvisi di JV (compiti fatti, calendario): nella chat, con il file scaricabile
+mostraAnnuncio = function (a) {
+  aggiungiJV(a.testo, false, a.file || null, '');
+  mostra(a.testo.split('\n')[0].slice(0, 120));
+};

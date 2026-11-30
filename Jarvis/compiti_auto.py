@@ -1,0 +1,90 @@
+"""
+Jarvis - Compiti di Teams e ClasseViva svolti da JV in Word (o PDF se il prof lo chiede) e mandati in chat.
+
+Per ogni compito nuovo trovato da compiti.scansiona():
+- se si puo' fare su un documento (esercizi, domande, riassunti, temi, ricerche, relazioni...) JV lo svolge,
+  crea il file e te lo manda su WhatsApp (chat "Tu") e nella chat di JV;
+- se non si puo' (disegni, tavole, laboratorio, orali, studio sul libro, cose da fare a mano...) te lo scrive
+  e ti dice perche'.
+Il compito NON viene consegnato al professore: lo controlli tu e lo consegni tu.
+"""
+
+import re
+from datetime import datetime
+
+# cose che un documento non puo' sostituire
+NON_FATTIBILE = [
+    (r"\b(disegn\w*|tavol[ae]|squadr[ae]|compasso|schizz\w*|quotatur\w*|assonometri\w*|proiezion\w* ortogonal\w*)\b",
+     "è un disegno tecnico da fare a mano"),
+    (r"\b(laboratori\w*|esperiment\w*|officina|montaggio|smontaggio|costruir\w*|costruit\w*|modellin\w*|plastic\w*)\b",
+     "è un'attività pratica"),
+    (r"\b(oral\w*|interrogazion\w*|esposizion\w*|presenta(re|zione) (alla|in) classe)\b", "è una prova orale"),
+    (r"\b(studia\w*|ripass\w*|imparare a memoria|memorizz\w*|leggere|leggete|lettura)\b",
+     "è da studiare o leggere: posso farti un riassunto se mi mandi il testo"),
+    (r"\b(educazione fisica|motoria|corsa|allenament\w*)\b", "è un'attività fisica"),
+    (r"\b(verifica|compito in classe)\b", "è una verifica in classe: la metto nel calendario"),
+]
+
+
+def fattibile(testo, bozza=None):
+    """(True, "") se si puo' fare su un documento, altrimenti (False, motivo)."""
+    t = testo or ""
+    for rx, motivo in NON_FATTIBILE:
+        if re.search(rx, t, re.I):
+            # "studia pag. 40 e fai gli esercizi 3-5": gli esercizi si possono comunque preparare
+            if motivo.startswith("è da studiare") and re.search(r"\b(eserciz\w*|domand\w*|rispond\w*|riassun\w*)\b", t, re.I):
+                continue
+            return False, motivo
+    libro = (bozza or {}).get("libro") or []
+    risolti = [e for e in (bozza or {}).get("esercizi", []) if e.get("risolto")]
+    if libro and not risolti and len(t) < 160:
+        return False, ("gli esercizi sono sul libro (" + "; ".join(x.strip() for x in libro) +
+                       ") e io non ho il testo: mandami una foto della pagina e li faccio")
+    return True, ""
+
+
+def _svolgi_con_ia(bozza):
+    import intelligenza
+
+    if not intelligenza.ia_disponibile():
+        return None
+    risolti = "\n".join(f"- {e['testo']}: {e['risultato']}" for e in bozza.get("esercizi", []) if e.get("risolto"))
+    return intelligenza.chiedi_ia([
+        {"role": "system", "content": (
+            "Sei uno studente di quinta superiore (istituto tecnico, meccanica) bravo e preciso. Svolgi il compito "
+            "assegnato dal professore in italiano, completo, ordinato, con titoli che iniziano con '# '. "
+            "Per gli esercizi scrivi Dati, Formula, Calcoli, Risultato con le unita' di misura. "
+            "Per temi, riassunti e domande scrivi il testo vero, non istruzioni. "
+            "Non inventare dati: se ti manca un'informazione indispensabile scrivi [da completare: ...].")},
+        {"role": "user", "content": (f"Materia/titolo: {bozza.get('titolo', '')}\nProfessore: {bozza.get('da', '')}\n"
+                                     f"Consegna: {bozza.get('scadenza') or 'non indicata'}\n\nTESTO DEL COMPITO:\n{bozza.get('testo', '')}"
+                                     + (f"\n\nRisultati gia' calcolati (esatti, usali):\n{risolti}" if risolti else ""))},
+    ])
+
+
+def svolgi(bozza):
+    """Prova a fare il compito. Restituisce {'fatto': bool, 'file': {...} | None, 'messaggio': str}."""
+    import creatore
+    import compiti
+
+    titolo = bozza.get("titolo") or "Compito"
+    ok, motivo = fattibile(bozza.get("testo", ""), bozza)
+    if not ok:
+        return {"fatto": False, "file": None,
+                "messaggio": f"📚 Compito «{titolo}»: non posso farlo io, {motivo}.\nTesto: {bozza.get('testo', '')[:300]}"}
+    contenuto = _svolgi_con_ia(bozza)
+    if not contenuto:
+        risolti = [e for e in bozza.get("esercizi", []) if e.get("risolto")]
+        if not risolti:
+            return {"fatto": False, "file": None,
+                    "messaggio": f"📚 Compito «{titolo}»: per svolgerlo mi serve l'IA (Ollama acceso sul PC). "
+                                 f"Testo: {bozza.get('testo', '')[:300]}"}
+        contenuto = compiti._testo_risposta(bozza)
+    intestazione = (f"# {titolo}\n\nAssegnato da: {bozza.get('da', '')}\n"
+                    + (f"Consegna: {bozza['scadenza'][:10]}\n" if bozza.get("scadenza") else "")
+                    + f"Preparato da JV il {datetime.now():%d/%m/%Y}: controllalo prima di consegnarlo.\n\n")
+    tipo = "pdf" if re.search(r"\bpdf\b", bozza.get("testo", ""), re.I) else "docx"
+    nome = re.sub(r"[^A-Za-z0-9À-ÿ ]+", "", "Compito " + titolo)[:45] + f" {datetime.now():%d-%m}"
+    f = creatore.scrivi_file(tipo, intestazione + contenuto, nome)
+    return {"fatto": True, "file": f,
+            "messaggio": f"📚 Compito «{titolo}» fatto: {f['nome']}. Controllalo e consegnalo tu."}

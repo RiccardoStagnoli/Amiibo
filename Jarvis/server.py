@@ -892,6 +892,34 @@ def _a_me(testo):
         pass
 
 
+def _svolgi_compiti(bozze):
+    """Compiti nuovi: JV li fa in Word/PDF e li manda in chat, oppure dice perche' non puo'."""
+    import compiti_auto
+
+    for b in bozze:
+        if b.get("fonte") not in ("teams_chat", "teams_compito", "classeviva", "posta_scuola"):
+            continue  # solo i compiti della scuola (Teams e ClasseViva)
+        try:
+            r = compiti_auto.svolgi(b)
+        except Exception as e:
+            r = {"fatto": False, "file": None, "messaggio": f"📚 Compito «{b.get('titolo', '')}»: non riuscito ({e})."}
+        annuncia(r["messaggio"], jv=True, **({"file": r["file"]} if r["file"] else {}))
+        _a_me(r["messaggio"])
+        if r["file"]:
+            try:
+                wa("invia_file_a_me", {"file": r["file"]["nome"], "didascalia": r["file"]["nome"]})
+            except Exception:
+                pass
+
+
+def _calendario_scuola():
+    import calendario_auto
+
+    for v in calendario_auto.sincronizza_scuola():
+        testo = f"📅 Messo in calendario: {v['titolo']} – {calendario_auto.quando_leggibile(v)}."
+        annuncia(testo, jv=True)
+
+
 def pianificatore():
     """Ogni 20 secondi: promemoria scaduti, fine non disturbare, riepilogo quotidiano."""
     ultimo_riepilogo = None
@@ -946,6 +974,10 @@ def pianificatore():
                                  "Bozza pronta nella sezione Compiti.")
                         annuncia(testo, azione_pannello="compiti")
                         _a_me("📚 " + testo)
+                    if nuove and getattr(config, "COMPITI_SVOLGI_DA_SOLO", True):
+                        threading.Thread(target=_svolgi_compiti, args=(nuove,), daemon=True).start()
+                if getattr(config, "CALENDARIO_AUTOMATICO", True):
+                    threading.Thread(target=_calendario_scuola, daemon=True).start()
             ogni_spam = getattr(config, "GMAIL_SPAM_OGNI_MINUTI", 10) * 60
             if getattr(config, "GMAIL_SPAM_AUTOMATICO", False) and time.time() - ultimo_spam > ogni_spam:
                 ultimo_spam = time.time()

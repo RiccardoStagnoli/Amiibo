@@ -93,6 +93,21 @@ class Interprete:
                     r = dict(r, testo=r.get("testo", "") + "\n" + inviata["testo"])
                 return r
         r = self._esegui(frase, _profondita)
+        if _profondita == 0 and r.get("esito") not in ("errore_utente",) and getattr(config, "CALENDARIO_AUTOMATICO", True) \
+                and not re.match(r"^(togli|rimuovi|cancella|elimina)\b.*calendario", testo, re.I):
+            try:
+                import calendario_auto
+
+                voce = calendario_auto.dal_messaggio(testo)
+            except Exception:
+                voce = None
+            if voce:
+                nota_cal = (f"📅 Messo in calendario: {voce['titolo']} – {calendario_auto.quando_leggibile(voce)}. "
+                            f"Se non va, di' «togli dal calendario {voce['titolo']}».")
+                if r.get("esito") in ("incerto", "sconosciuto"):  # era solo un accenno: basta la conferma
+                    r = risposta(nota_cal, "ok")
+                else:
+                    r = dict(r, testo=r.get("testo", "") + "\n" + nota_cal)
         if _profondita == 0 and r.get("testo"):
             self.ultima_risposta = r["testo"]
             self.storia = (getattr(self, "storia", []) + [("io", testo), ("jv", r["testo"])])[-12:]
@@ -354,6 +369,9 @@ class Interprete:
              self.spam_spostati),
             (r"^(non (e|è) spam|non era spam|ripristina|rimetti (in arrivo )?(la )?(mail|email)?)\s*(n\.?|numero)?\s*(?P<n>\d+)$", self.non_spam),
             (r"^(smista|pulisci|sistema) (la )?(posta|mail|email|gmail)( adesso| ora)?$", self.smista_posta),
+            (r"^(togli|rimuovi|cancella|elimina) (dal|dal mio|dalla) (calendario|agenda)\s*(?P<cosa>.*)$", self.togli_calendario),
+            (r"^(togli|rimuovi|cancella|elimina) (?P<cosa>.+?) (dal|dal mio) calendario$", self.togli_calendario),
+            (r"^(cosa hai messo|cos'hai messo|che cosa hai messo) (nel|in) calendario\??$", self.calendario_aggiunti),
             (r"^(di (cosa|che cosa) parlano i (miei )?manuali|argomenti dei manuali|(quali|che) manuali hai|elenco manuali|manuali)\??$",
              self.argomenti_manuali),
             (r"^(stato|a che punto (è|e)|come va) (l')?importazione$", self.stato_importazione),
@@ -961,6 +979,27 @@ class Interprete:
             return risposta("Lo sapevo già.")
         self.s["ricarica"]()
         return risposta(f"Memorizzato: {f['testo']}")
+
+    def togli_calendario(self, m):
+        import calendario_auto
+
+        try:
+            voce = calendario_auto.rimuovi(m["cosa"])
+        except Exception as e:
+            return risposta(f"Calendario non raggiungibile: {e}", "errore")
+        if not voce:
+            return risposta(errore_utente("Non trovo niente del genere tra le cose che ho messo io in calendario. "
+                                          "Chiedimi «cosa hai messo nel calendario»."), "errore_utente")
+        return risposta(f"Tolto dal calendario: {voce['titolo']} – {calendario_auto.quando_leggibile(voce)}.")
+
+    def calendario_aggiunti(self, m=None):
+        import calendario_auto
+
+        elenco = calendario_auto.ultimi(12)
+        if not elenco:
+            return risposta("Non ho ancora messo niente nel calendario.")
+        return risposta("Ultime cose che ho messo nel calendario:\n" + "\n".join(
+            f"• {v['titolo']} – {calendario_auto.quando_leggibile(v)}" for v in elenco))
 
     def spam_spostati(self, m=None):
         import gmail_spam

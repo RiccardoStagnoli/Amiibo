@@ -1102,6 +1102,24 @@ async function avvioJV() {
   setInterval(controllaServer, 30000);
   controllaNotifiche();
   setInterval(controllaNotifiche, 30000);
+  controllaAnnunci();
+  setInterval(controllaAnnunci, 20000);
+}
+
+// avvisi che JV ti da' da solo (compiti fatti, cose messe in calendario...)
+let ultimoAnnuncioJV = null;
+async function controllaAnnunci() {
+  let r;
+  try { r = await api('/api/annunci?dopo=' + (ultimoAnnuncioJV ?? 0)); } catch { return; }
+  const primaVolta = ultimoAnnuncioJV === null;
+  ultimoAnnuncioJV = r.ultimo;
+  if (primaVolta) return; // quelli vecchi non li ripete
+  for (const a of r.annunci) if (a.jv) mostraAnnuncio(a);
+}
+function mostraAnnuncio(a) {
+  if (occupato) { setTimeout(() => mostraAnnuncio(a), 4000); return; }
+  mostraRisposta('', a.testo + (a.file ? `\n(File: ${a.file.nome} – te l'ho mandato anche su WhatsApp)` : ''), false);
+  try { nota(988, 988, 0, 0.1, 'sine', 0.05); nota(1319, 1319, 0.1, 0.16, 'sine', 0.05); } catch { /* audio */ }
 }
 
 // =========================================================================

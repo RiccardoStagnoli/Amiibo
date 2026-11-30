@@ -68,6 +68,10 @@ MITTENTI_PROTETTI = []
 # Restano: persone, banca, ordini Amazon, codici/avvisi di sicurezza, MITTENTI_PROTETTI. False = spento.
 GMAIL_SPAM_AUTOMATICO = True
 GMAIL_SPAM_OGNI_MINUTI = 10
+# Compiti nuovi di Teams/ClasseViva: JV li svolge in Word/PDF e te li manda (o ti dice perche' non puo').
+COMPITI_SVOLGI_DA_SOLO = True
+# Compiti e verifiche (ClasseViva, Teams) e impegni che accenni a JV vanno da soli nel Google Calendar.
+CALENDARIO_AUTOMATICO = True
 # Se la tua banca non e' riconosciuta, aggiungi qui il suo dominio, es. ["miabanca.it"]
 GMAIL_BANCHE_EXTRA = []
 
