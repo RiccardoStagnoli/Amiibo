@@ -350,6 +350,10 @@ class Interprete:
             (r"^(ricordami|promemoria|ricorda(mi)? di) (?P<q>(tra|fra|alle|domani) .*)$", self.ricorda),
             (r"^(quali |leggi i |i miei )?promemoria$", self.lista_promemoria),
             (r"^(importa|impara|leggi) (i |tutti i )?(libri|documenti|file|manuali)( nuovi)?$", self.importa_documenti),
+            (r"^((quali |che )?(mail|email) (hai )?(messo|spostato|mandato|messe|spostate|mandate) (nello|in) spam|(mostra |elenco )?(mail|email) (nello|in) spam|cosa hai messo (nello|in) spam)\??$",
+             self.spam_spostati),
+            (r"^(non (e|è) spam|non era spam|ripristina|rimetti (in arrivo )?(la )?(mail|email)?)\s*(n\.?|numero)?\s*(?P<n>\d+)$", self.non_spam),
+            (r"^(smista|pulisci|sistema) (la )?(posta|mail|email|gmail)( adesso| ora)?$", self.smista_posta),
             (r"^(di (cosa|che cosa) parlano i (miei )?manuali|argomenti dei manuali|(quali|che) manuali hai|elenco manuali|manuali)\??$",
              self.argomenti_manuali),
             (r"^(stato|a che punto (è|e)|come va) (l')?importazione$", self.stato_importazione),
@@ -957,6 +961,42 @@ class Interprete:
             return risposta("Lo sapevo già.")
         self.s["ricarica"]()
         return risposta(f"Memorizzato: {f['testo']}")
+
+    def spam_spostati(self, m=None):
+        import gmail_spam
+
+        elenco = gmail_spam.ultimi_spostati(15)
+        if not elenco:
+            return risposta("Nessuna email spostata nello spam finora.")
+        righe = []
+        for n, x in enumerate(elenco, 1):
+            nome = x["da"].split("<")[0].strip(' "') or x["da"]
+            righe.append(f"{n}. {nome} – {x['oggetto'][:60]} ({x['motivo']})")
+        return risposta("Ultime email messe nello spam:\n" + "\n".join(righe) +
+                        "\nSe una non andava, di' «non è spam» e il numero.")
+
+    def non_spam(self, m):
+        import gmail_spam
+
+        try:
+            x = gmail_spam.non_spam(int(m["n"]))
+        except Exception as e:
+            return risposta(f"Gmail non raggiungibile: {e}", "errore")
+        if not x:
+            return risposta(errore_utente("Numero non valido: guarda l'elenco con «mail messe nello spam»."), "errore_utente")
+        return risposta(f"Rimessa in Posta in arrivo: «{x['oggetto'][:60]}». Da {x['da'].split('<')[0].strip()} non sposto più niente.")
+
+    def smista_posta(self, m=None):
+        import gmail_spam
+
+        try:
+            spostati = gmail_spam.smista()
+        except Exception as e:
+            return risposta(f"Gmail non raggiungibile: {e}", "errore")
+        if not spostati:
+            return risposta("Posta in arrivo già pulita: niente da spostare.")
+        return risposta(f"Fatto: {len(spostati)} email automatiche spostate nello spam "
+                        "(pubblicità, newsletter, notifiche). Banca, ordini Amazon e persone sono rimasti.")
 
     def argomenti_manuali(self, m=None):
         esperto = self.s.get("esperto")

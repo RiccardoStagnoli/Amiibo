@@ -899,3 +899,25 @@ In `C:\Jarvis\info` puoi mettere foto, Word, PDF, PowerPoint, Excel e testi con 
 - Se nei file la risposta non c'è, lo dice: non inventa niente.
 - I file sono letti una volta sola (testo salvato in `dati/info_testo`) e riletti solo se li modifichi.
 - Dettagli e limiti: `info/_LEGGIMI.md`.
+
+## Notifiche: il "!" di JV
+
+Quando arriva qualcosa di nuovo compare un **!** in alto a destra di JV (anche su PC e nella modalità videochiamata), con un piccolo "ding":
+- **bianco** Gmail, **rosso** ClasseViva, **verde** WhatsApp, **blu** Teams;
+- se le app sono più di una, il "!" si divide in fasce di più colori.
+
+Toccalo per vedere cosa è arrivato (es. "WhatsApp: 2 nuovi (Marco, Giulia)"): il "!" si spegne. Si spegne da solo anche quando chiedi a JV di leggere quella cosa (es. "leggimi i messaggi" spegne il verde). Controllo ogni 30 secondi; Teams ogni 3 minuti.
+
+## Gmail: smistamento automatico nello spam
+
+Ogni 10 minuti Jarvis sposta nello **spam** tutte le email che non arrivano da persone vere (pubblicità, Temu, Shein, newsletter, social, notifiche automatiche).
+Restano nella Posta in arrivo:
+- le email scritte da persone, e quelle di chi hai già scritto almeno una volta;
+- le email della **banca** (le principali banche italiane e online; se la tua manca aggiungi il dominio in `config.py` → `GMAIL_BANCHE_EXTRA = ["miabanca.it"]`);
+- le email di **Amazon** che parlano dei tuoi ordini (ordine, spedizione, consegna, reso, rimborso, pagamento). Le pubblicità di Amazon vanno nello spam;
+- **codici di verifica e avvisi di sicurezza** (altrimenti non potresti più accedere ai tuoi account);
+- le email con la stella e i mittenti in `MITTENTI_PROTETTI` (es. il dominio della scuola).
+Le email che imitano una banca o Amazon (es. `intesasanpaolo.com.truffa.xyz`) vanno nello spam.
+
+Comandi: "che mail hai messo nello spam" (elenco numerato), "non è spam 3" (la rimette in arrivo e non tocca più quel mittente), "smista la posta" (lo fa subito).
+Lo spam di Gmail si svuota da solo dopo 30 giorni. Per spegnere tutto: `GMAIL_SPAM_AUTOMATICO = False`.

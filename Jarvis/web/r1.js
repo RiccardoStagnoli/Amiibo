@@ -760,6 +760,7 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
     r = { testo: e.message === 'Failed to fetch' ? 'Server non raggiungibile.' : e.message, esito: 'errore' };
   }
   const errore = r.esito === 'errore' || r.esito === 'errore_utente';
+  if (!foto && !errore) notificheDaComando(testo + ' ' + (r.whatsapp ? 'whatsapp' : ''));
   if (r.whatsapp && eLunga(r.testo)) { // prima l'animazione grande, poi il testo a tutto schermo
     mostra(r.whatsapp === 'invia' ? 'Invio…' : 'Leggo WhatsApp…');
     setTimeout(() => mostraRisposta(testo, r.testo, errore), 2700);
@@ -1099,7 +1100,67 @@ async function avvioJV() {
   mostra(pr ? `${saluto}, ${pr.nome || 'Riccardo'}.` : 'Server non raggiungibile.', !pr);
   if (!pr) umore('rosso', 3000);
   setInterval(controllaServer, 30000);
+  controllaNotifiche();
+  setInterval(controllaNotifiche, 30000);
 }
+
+// =========================================================================
+// NOTIFICHE: "!" in alto a destra di JV, colorato per app (a strisce se sono piu' app)
+// =========================================================================
+const COLORI_NOTIFICA = { gmail: '#f4f6f8', classeviva: '#ff3b30', whatsapp: '#25d366', teams: '#3b82f6' };
+const NOMI_NOTIFICA = { whatsapp: 'WhatsApp', gmail: 'Gmail', classeviva: 'ClasseViva', teams: 'Teams' };
+const RX_FONTE_NOTIFICA = {
+  whatsapp: /whatsapp|messaggi|chat|segreteria/i, gmail: /\b(posta|mail|email|e-mail|gmail)\b/i,
+  classeviva: /classeviva|registro|agenda|compiti|verific|interrogaz/i, teams: /\bteams\b|\bprof/i,
+};
+let notificheAttuali = { conteggi: {}, dettagli: {} };
+async function controllaNotifiche() {
+  try { notificheAttuali = await api('/api/notifiche'); } catch { return; }
+  disegnaNotifica(notificheAttuali.conteggi || {});
+}
+function disegnaNotifica(c) {
+  const el = $('#notifica');
+  if (!el) return;
+  const attive = Object.keys(COLORI_NOTIFICA).filter((k) => c[k] > 0);
+  if (!attive.length) { el.hidden = true; el.dataset.fonti = ''; return; }
+  const chiave = attive.map((k) => k + c[k]).join(',');
+  const passo = 100 / attive.length;
+  const strisce = attive.map((k, i) => `${COLORI_NOTIFICA[k]} ${(i * passo).toFixed(1)}% ${((i + 1) * passo).toFixed(1)}%`).join(', ');
+  const span = el.querySelector('span');
+  span.style.backgroundImage = `linear-gradient(180deg, ${strisce})`;
+  el.style.setProperty('--colore-notifica', COLORI_NOTIFICA[attive[0]]);
+  el.title = attive.map((k) => `${NOMI_NOTIFICA[k]}: ${c[k]}`).join(' · ');
+  el.setAttribute('aria-label', 'Notifiche: ' + el.title);
+  if (el.dataset.fonti !== chiave) { // qualcosa di nuovo: salta e fa "ding"
+    const prima = el.dataset.fonti;
+    el.dataset.fonti = chiave;
+    el.hidden = false;
+    el.classList.remove('nuova'); void el.offsetWidth; el.classList.add('nuova');
+    if (prima !== undefined) { try { nota(1318, 1318, 0, 0.12, 'sine', 0.05); nota(1760, 1760, 0.12, 0.18, 'sine', 0.05); } catch { /* audio */ } }
+  }
+}
+async function segnaNotificheViste(fonti) {
+  const c = notificheAttuali.conteggi || {};
+  fonti = (fonti || Object.keys(COLORI_NOTIFICA)).filter((f) => c[f] > 0);
+  if (!fonti.length) return;
+  fonti.forEach((f) => { c[f] = 0; });
+  disegnaNotifica(c);
+  try { await api('/api/notifiche/visto', { fonti }); } catch { /* riprovera' al prossimo controllo */ }
+}
+function notificheDaComando(comando) {
+  const fonti = Object.keys(RX_FONTE_NOTIFICA).filter((f) => RX_FONTE_NOTIFICA[f].test(comando));
+  if (fonti.length) segnaNotificheViste(fonti);
+}
+$('#notifica').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const c = notificheAttuali.conteggi || {};
+  const d = notificheAttuali.dettagli || {};
+  const righe = Object.keys(COLORI_NOTIFICA).filter((k) => c[k] > 0)
+    .map((k) => `${NOMI_NOTIFICA[k]}: ${c[k]} nuov${c[k] === 1 ? 'o' : 'i'}` + (d[k] && d[k].length ? ` (${d[k].slice(0, 3).join(', ')})` : ''));
+  if (!righe.length) return;
+  mostra(righe.join(' · '));
+  segnaNotificheViste();
+});
 
 
 // =========================================================================

@@ -64,6 +64,13 @@ CITTA_METEO = "Milano"
 # Mittenti o domini da non toccare MAI nella pulizia (es. "scuola.it", "banca.it").
 MITTENTI_PROTETTI = []
 
+# Smistamento automatico: nello SPAM tutto quello che non arriva da persone vere (pubblicita', Temu, newsletter...).
+# Restano: persone, banca, ordini Amazon, codici/avvisi di sicurezza, MITTENTI_PROTETTI. False = spento.
+GMAIL_SPAM_AUTOMATICO = True
+GMAIL_SPAM_OGNI_MINUTI = 10
+# Se la tua banca non e' riconosciuta, aggiungi qui il suo dominio, es. ["miabanca.it"]
+GMAIL_BANCHE_EXTRA = []
+
 # ------------------------- PC MSI (controllo remoto) -------------------------
 # Token segreto condiviso con l'agente sul PC Msi (GUIDA, Fase 13).
 # Lascia vuoto per disattivare il controllo del PC Msi.

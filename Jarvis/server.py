@@ -258,6 +258,34 @@ def annuncia(testo, **extra):
         del _annunci[:-100]
 
 
+@app.route("/api/notifiche")
+@richiede_accesso
+def api_notifiche():
+    import notifiche
+
+    notifiche._wa = wa
+    return jsonify(notifiche.conteggi())
+
+
+@app.route("/api/notifiche/visto", methods=["POST"])
+@richiede_accesso
+def api_notifiche_visto():
+    import notifiche
+
+    return jsonify(conteggi=notifiche.segna_visto((request.get_json(silent=True) or {}).get("fonti")))
+
+
+def _smista_gmail():
+    import gmail_spam
+
+    try:
+        spostati = gmail_spam.smista()
+        if spostati:
+            print(f"Gmail: {len(spostati)} email spostate nello spam.")
+    except Exception as e:
+        print("Smistamento Gmail:", e)
+
+
 @app.route("/api/annunci")
 @richiede_accesso
 def annunci():
@@ -870,6 +898,7 @@ def pianificatore():
     ultimo_controllo_compiti = 0.0
     ultima_ora_suggerita = None
     ultimo_controllo_oggetti = 0.0
+    ultimo_spam = time.time() - 9 * 60  # primo smistamento circa 1 minuto dopo l'avvio
     while True:
         try:
             ora_corrente = time.strftime("%Y-%m-%d %H")
@@ -917,6 +946,10 @@ def pianificatore():
                                  "Bozza pronta nella sezione Compiti.")
                         annuncia(testo, azione_pannello="compiti")
                         _a_me("📚 " + testo)
+            ogni_spam = getattr(config, "GMAIL_SPAM_OGNI_MINUTI", 10) * 60
+            if getattr(config, "GMAIL_SPAM_AUTOMATICO", False) and time.time() - ultimo_spam > ogni_spam:
+                ultimo_spam = time.time()
+                threading.Thread(target=_smista_gmail, daemon=True).start()
             for p in extra.promemoria_scaduti():
                 annuncia("Promemoria: " + p["testo"])
                 extra.registra("promemoria", p["testo"])

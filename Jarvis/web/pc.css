@@ -120,3 +120,5 @@ body { font-size: 15px; }
 #giochi .lettere button { font-size: 15px; padding: 7px 0; }
 
 #banner-voce { grid-area: allega; margin: 0 auto; width: min(100%, 780px); box-sizing: border-box; font-size: 14px; padding: 8px 12px; }
+
+#notifica { font-size: clamp(48px, 6vw, 110px); top: 14px; right: 22px; }
