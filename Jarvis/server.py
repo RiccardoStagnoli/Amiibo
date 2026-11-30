@@ -281,6 +281,7 @@ def _smista_gmail():
     try:
         spostati = gmail_spam.smista()
         if spostati:
+            extra.registra("auto", f"messe nello spam {len(spostati)} email automatiche")
             print(f"Gmail: {len(spostati)} email spostate nello spam.")
     except Exception as e:
         print("Smistamento Gmail:", e)
@@ -688,7 +689,7 @@ def comando():
         gusti.osserva_comando(d.get("testo", ""), r.get("esito"))  # impara i tuoi gusti dai comandi
     except Exception:
         pass
-    extra.registra("comando", f"{d.get('testo', '')} -> {r['esito']}",
+    extra.registra("comando", f"{d.get('testo', '')} -> {r['esito']}: {str(r.get('testo', ''))[:120]}",
                    "server (voce)" if _interno() else request.remote_addr)
     if d.get("annuncia"):
         annuncia(r["testo"], **{k: v for k, v in r.items() if k in ("azione_pannello", "immagine")})
@@ -754,6 +755,17 @@ _vosk = {"modello": None}
 _blocco_vosk = threading.Lock()
 
 
+def _correggi_trascrizione(t):
+    """Vosk non sente la 'h': 'domani o il dentista' -> 'domani ho il dentista'."""
+    t = re.sub(r"^(o|a|anno)\s+(?=(il|la|lo|l'|un|una|uno|i|gli|le|fame|sete|sonno|freddo|caldo|finito|fatto|visto|detto|"
+               r"bisogno|voglia|paura|ragione|torto|capito|preso|messo|scritto|letto|mangiato|studiato|perso|vinto)\b)",
+               lambda m: {"o": "ho ", "a": "ha ", "anno": "hanno "}[m.group(1)], t)
+    t = re.sub(r"\b(oggi|domani|dopodomani|stasera|stamattina|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica|"
+               r"alle \w+|io|non|gi[aà]|anche|che|poi)\s+o\s+(?=(il|la|lo|l'|un|una|uno|i|gli|le|fame|sete|sonno|bisogno|voglia|paura|"
+               r"finito|fatto|visto|capito|preso|messo|scritto|letto|studiato|la verifica|l'interrogazione)\b)", r"\1 ho ", t)
+    return t
+
+
 @app.route("/api/trascrivi", methods=["POST"])
 @richiede_accesso
 def api_trascrivi():
@@ -774,7 +786,8 @@ def api_trascrivi():
                 _vosk["modello"] = Model(ascolto.prepara_modello())
         ric = KaldiRecognizer(_vosk["modello"], 16000)
         ric.AcceptWaveform(dati)
-        return jsonify(testo=json.loads(ric.FinalResult()).get("text", ""))
+        testo = json.loads(ric.FinalResult()).get("text", "")
+        return jsonify(testo=_correggi_trascrizione(testo))
     except Exception as e:
         return jsonify(errore=f"Trascrizione non disponibile: {e}"), 503
 
@@ -904,6 +917,7 @@ def _svolgi_compiti(bozze):
         except Exception as e:
             r = {"fatto": False, "file": None, "messaggio": f"📚 Compito «{b.get('titolo', '')}»: non riuscito ({e})."}
         annuncia(r["messaggio"], jv=True, **({"file": r["file"]} if r["file"] else {}))
+        extra.registra("auto", r["messaggio"][:200])
         _a_me(r["messaggio"])
         if r["file"]:
             try:
@@ -918,10 +932,12 @@ def _calendario_scuola():
     for v in calendario_auto.sincronizza_scuola():
         testo = f"📅 Messo in calendario: {v['titolo']} – {calendario_auto.quando_leggibile(v)}."
         annuncia(testo, jv=True)
+        extra.registra("auto", testo)
     for v in calendario_auto.interrogazioni():
         verbo = "Spostata in calendario" if v.get("spostata") else "Messa in calendario"
         testo = f"🎤 Tocca a te! {verbo}: {v['titolo']} – {calendario_auto.quando_leggibile(v)}."
         annuncia(testo, jv=True)
+        extra.registra("auto", testo)
         _a_me(testo)
 
 

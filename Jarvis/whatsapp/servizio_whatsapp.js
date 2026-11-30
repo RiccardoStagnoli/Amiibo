@@ -300,6 +300,10 @@ async function votoAutomatico(msg, nomeChat) {
   if (!scelta) return;
   await msg.vote([scelta]);
   log(`Sondaggio in ${nomeChat}: votato "${scelta}"`);
+  try { // registro delle azioni automatiche di JV (lo legge l'IA per rispondere a "hai votato?")
+    fs.appendFileSync(path.join(CARTELLA_DATI, 'azioni_jv.jsonl'), JSON.stringify({ ora: new Date().toISOString(), tipo: 'whatsapp',
+      dettaglio: `votato «${scelta}» nel sondaggio «${msg.pollName || msg.body}» del gruppo ${nomeChat}` }) + '\n');
+  } catch { /* facoltativo */ }
   try {
     await client.sendMessage(client.info.wid._serialized,
       `🗳️ Sondaggio «${msg.pollName || msg.body}» nel gruppo ${nomeChat}: ho votato «${scelta}».`);

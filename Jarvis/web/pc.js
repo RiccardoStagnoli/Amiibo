@@ -62,8 +62,9 @@ mostraRisposta = function (domanda, testo, errore) {
 apriChiamata = function () {}; // su PC JV non si rimpicciolisce mai
 const memeLocaleDiJV = memeLocale;
 memeLocale = async function (testo, aVoce) {
+  const prima = document.querySelectorAll('.m-jv').length;
   const gestito = await memeLocaleDiJV(testo, aVoce);
-  if (gestito) { aggiungiMio(testo); aggiungiJV(didascalia.textContent); }
+  if (gestito && document.querySelectorAll('.m-jv').length === prima) { aggiungiMio(testo); aggiungiJV(didascalia.textContent); }
   return gestito;
 };
 

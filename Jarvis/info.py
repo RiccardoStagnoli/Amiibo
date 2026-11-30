@@ -36,7 +36,7 @@ VECCHI = {".doc", ".ppt", ".xls"}  # formati vecchi di Office: non leggibili sen
 # "usando la cartella info ...", "nella cartella info ...", "secondo info ...", "cerca in info ..."
 RX_RICHIESTA = re.compile(
     r"^(?P<prima>.*?)\b(usando|usa|utilizzando|utilizza|con|dalla|nella|nelle|dalle|secondo|guardando|guarda|cerca|cercando|"
-    r"controlla|controllando|leggi|leggendo|in|tra|fra|da)\s+(la |le |nella |nei |i |dei )?(cartella|file|documenti)?\s*(\"|«)?info(\"|»)?\b"
+    r"controlla|controllando|leggi|leggendo|prendi|prendendo|prendilo|prendila|pesca|recupera|tira fuori|in|tra|fra|da)\s+(da |dalla |in |nella )?(la |le |nella |nei |i |dei )?(cartella|file|documenti)?\s*(\"|«)?info(\"|»)?\b"
     r"[,:;.]?\s*(?P<dopo>.*)$", re.I)
 
 
@@ -46,7 +46,8 @@ def richiesta(frase):
     if not m:
         return None
     # serve la parola "cartella" oppure un verbo esplicito: "info" da solo e' troppo generico
-    if not re.search(r"cartella|file|documenti|usando|usa|utilizz|secondo|cerca|controll|guard|leggi", m.group(0), re.I):
+    if not re.search(r"cartella|file|documenti|usando|usa|utilizz|secondo|cerca|controll|guard|leggi|prend|pesca|recupera|tira fuori",
+                     m.group(0), re.I):
         return None
     domanda = (m["prima"] + " " + m["dopo"]).strip(" ,;:.")
     domanda = re.sub(r"^(e|poi|ok|allora)\s+", "", domanda, flags=re.I)

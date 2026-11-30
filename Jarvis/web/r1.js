@@ -417,8 +417,21 @@ function zittisci() {
 // ASCOLTO: riconoscimento del browser se c'e', altrimenti Vosk sul server (offline)
 // =========================================================================
 const Riconoscitore = window.SpeechRecognition || window.webkitSpeechRecognition;
-let usaVosk = !Riconoscitore || memoria.leggi('jarvis_r1_vosk') === '1';
+try { localStorage.removeItem('jarvis_r1_vosk'); } catch { /* vecchia scelta "per sempre": ora si riprova ogni volta */ }
+// se il riconoscimento del browser non funziona (rete, Edge, permessi del servizio) si usa quello del PC (Vosk)
+// solo fino a quando la pagina resta aperta: alla prossima apertura si riprova quello del browser
+let usaVosk = !Riconoscitore || sessionStorage.getItem('jv_usa_vosk') === '1';
+let motoreAscolto = '';
 let fermaAscolto = null;
+const ERRORI_MIC = {
+  'not-allowed': 'Microfono bloccato: clicca sul lucchetto vicino all\'indirizzo → Microfono → Consenti, poi ricarica la pagina. '
+    + 'Su Windows controlla anche Impostazioni → Privacy e sicurezza → Microfono → "Consenti alle app desktop".',
+  NotAllowedError: 'Microfono bloccato: clicca sul lucchetto vicino all\'indirizzo → Microfono → Consenti, poi ricarica la pagina.',
+  NotFoundError: 'Nessun microfono trovato: collegalo o sceglilo in Impostazioni di Windows → Sistema → Audio → Input.',
+  NotReadableError: 'Il microfono è usato da un\'altra app (es. la finestra "JARVIS - Ascolto", Discord, Teams): chiudila e riprova.',
+  'audio-capture': 'Il browser non riesce a usare il microfono: controlla che sia collegato e scelto in Windows.',
+};
+const spiegaErroreMic = (e) => ERRORI_MIC[e.name] || ERRORI_MIC[e.message] || ('Microfono: ' + (e.message || e.name));
 
 // Ascolta TUTTA la frase: resta in ascolto anche nelle piccole pause e si ferma solo dopo
 // ~1,8 secondi di silenzio (o quando tocchi di nuovo il microfono). Mentre parli il testo compare nella barra.
@@ -431,10 +444,12 @@ function ascoltaBrowser() {
     let parziale = '';
     let timer = null;
     let chiuso = false;
+    let sentito = false;
     const testo = () => (finali.join(' ') + ' ' + parziale).replace(/\s+/g, ' ').trim();
     const ferma = () => { clearTimeout(timer); try { r.stop(); } catch { /* gia' fermo */ } };
     const silenzio = (ms) => { clearTimeout(timer); timer = setTimeout(ferma, ms); };
     r.onresult = (ev) => {
+      sentito = true;
       parziale = '';
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         if (ev.results[i].isFinal) finali[i] = ev.results[i][0].transcript.trim();
@@ -450,13 +465,33 @@ function ascoltaBrowser() {
     };
     r.onend = () => { if (!chiuso) { chiuso = true; clearTimeout(timer); ok(testo()); } };
     fermaAscolto = ferma;
-    r.start();
+    try { r.start(); } catch (e) { chiuso = true; ko(e); return; }
     silenzio(8000); // se non dici niente per 8 secondi, smette
+    // alcuni browser (Edge, Chrome senza rete) "ascoltano" ma non restituiscono mai niente: dopo 9 s senza parole
+    // e con il microfono che sente voce, passo al riconoscimento del PC
+    setTimeout(() => { if (!sentito && !chiuso && livelloMic > 0.03) { chiuso = true; ferma(); ko(new Error('nessun-risultato')); } }, 9000);
   });
 }
 
+let livelloMic = 0; // volume del microfono (0..1), per la barretta e per capire se stai parlando
+let piccoMic = 0;   // volume massimo durante l'ultimo ascolto
+function pcm16k(pezzi, frequenza) {
+  const tutti = new Float32Array(pezzi.reduce((n, p) => n + p.length, 0));
+  let pos = 0;
+  for (const p of pezzi) { tutti.set(p, pos); pos += p.length; }
+  const passo = frequenza / 16000;
+  const pcm = new Int16Array(Math.floor(tutti.length / passo));
+  for (let i = 0; i < pcm.length; i++) { // media dei campioni (filtro semplice): audio piu' pulito per Vosk
+    const a = Math.floor(i * passo), b = Math.max(a + 1, Math.floor((i + 1) * passo));
+    let somma = 0;
+    for (let j = a; j < b && j < tutti.length; j++) somma += tutti[j];
+    const v = Math.max(-1, Math.min(1, somma / (b - a)));
+    pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  return pcm;
+}
 async function ascoltaVosk() {
-  const flusso = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  const flusso = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const sorgente = ctx.createMediaStreamSource(flusso);
   const proc = ctx.createScriptProcessor(4096, 1, 1);
@@ -464,6 +499,17 @@ async function ascoltaVosk() {
   const inizio = Date.now();
   let parlato = false;
   let ultimoSuono = Date.now();
+  let ultimoInvio = 0;
+  let inViaggio = false;
+  // mentre parli, ogni 1,5 s mando quello che hai detto finora: le parole compaiono nella barra
+  const anteprima = async () => {
+    if (inViaggio || !parlato) return;
+    inViaggio = true;
+    try {
+      const r = await api('/api/trascrivi', pcm16k(pezzi, ctx.sampleRate).buffer, true);
+      if (r.testo && fermaAscolto) { campo.value = r.testo; aggiornaBarra(); }
+    } catch { /* l'anteprima e' facoltativa */ } finally { inViaggio = false; }
+  };
   await new Promise((fine) => {
     fermaAscolto = fine;
     proc.onaudioprocess = (e) => {
@@ -471,30 +517,42 @@ async function ascoltaVosk() {
       pezzi.push(new Float32Array(x));
       let somma = 0;
       for (let i = 0; i < x.length; i++) somma += x[i] * x[i];
-      const rms = Math.sqrt(somma / x.length);
-      if (rms > 0.02) { parlato = true; ultimoSuono = Date.now(); }
+      livelloMic = Math.sqrt(somma / x.length);
+      if (livelloMic > 0.015) { parlato = true; ultimoSuono = Date.now(); }
       const ora = Date.now();
-      if ((parlato && ora - ultimoSuono > 1300) || ora - inizio > 12000 || (!parlato && ora - inizio > 6000)) fine();
+      if (parlato && ora - ultimoInvio > 1500) { ultimoInvio = ora; anteprima(); }
+      if ((parlato && ora - ultimoSuono > 1600) || ora - inizio > 25000 || (!parlato && ora - inizio > 8000)) fine();
     };
     sorgente.connect(proc); proc.connect(ctx.destination);
   });
   proc.disconnect(); sorgente.disconnect(); flusso.getTracks().forEach((t) => t.stop());
   const frequenza = ctx.sampleRate;
   ctx.close();
+  livelloMic = 0;
   if (!parlato) return '';
-  // da Float32 alla frequenza del microfono a PCM 16 bit, 16 kHz
-  const tutti = new Float32Array(pezzi.reduce((n, p) => n + p.length, 0));
-  let pos = 0;
-  for (const p of pezzi) { tutti.set(p, pos); pos += p.length; }
-  const passo = frequenza / 16000;
-  const pcm = new Int16Array(Math.floor(tutti.length / passo));
-  for (let i = 0; i < pcm.length; i++) {
-    const v = Math.max(-1, Math.min(1, tutti[Math.floor(i * passo)]));
-    pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
-  }
   scriviStato('Trascrivo…', true);
-  const r = await api('/api/trascrivi', pcm.buffer, true);
+  const r = await api('/api/trascrivi', pcm16k(pezzi, frequenza).buffer, true);
+  if (r.errore) throw new Error(r.errore);
   return (r.testo || '').trim();
+}
+
+// misura il volume del microfono in sottofondo mentre ascolta il browser (serve a capire se il browser "dorme")
+async function misuraLivello(durataMs) {
+  try {
+    const flusso = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ctx.createAnalyser();
+    ctx.createMediaStreamSource(flusso).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    const fine = Date.now() + durataMs;
+    while (Date.now() < fine && (fermaAscolto || Date.now() < fine - durataMs + 1500)) {
+      an.getFloatTimeDomainData(buf);
+      livelloMic = Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length);
+      piccoMic = Math.max(piccoMic, livelloMic);
+      await new Promise((ok) => setTimeout(ok, 120));
+    }
+    flusso.getTracks().forEach((t) => t.stop()); ctx.close();
+  } catch { /* solo misura */ }
 }
 
 // ---- Rabbit R1: riconoscimento vocale del dispositivo (CreationVoiceHandler) ----
@@ -525,12 +583,29 @@ async function ascolta() {
   scriviStato('In ascolto…', true);
   campo.value = ''; aggiornaBarra();
   try {
-    if (typeof window.CreationVoiceHandler !== 'undefined') return await ascoltaR1();
+    if (typeof window.CreationVoiceHandler !== 'undefined') { motoreAscolto = 'Rabbit R1'; return await ascoltaR1(); }
     if (!usaVosk) {
-      try { return await ascoltaBrowser(); } catch (e) {
-        if (!/not-allowed/.test(e.message)) { usaVosk = true; memoria.scrivi('jarvis_r1_vosk', '1'); } else throw e;
+      try {
+        motoreAscolto = 'browser';
+        piccoMic = 0;
+        misuraLivello(10000);
+        const t0 = Date.now();
+        const t = await ascoltaBrowser();
+        if (t) return t;
+        // il browser non ha restituito parole: se il microfono sentiva voce (o ha smesso subito) il browser non funziona qui
+        if (piccoMic > 0.02 || Date.now() - t0 < 2500) throw new Error(piccoMic > 0.02 ? 'nessuna parola riconosciuta' : 'si è fermato subito');
+        return t;
+      } catch (e) {
+        if (/not-allowed/.test(e.message)) throw e;
+        // rete, servizio non disponibile, Edge che non risponde...: passo al riconoscimento del PC (Vosk), offline
+        usaVosk = true;
+        try { sessionStorage.setItem('jv_usa_vosk', '1'); } catch { /* */ }
+        mostra('Il riconoscimento del browser non va (' + e.message + '): uso quello del PC. Ripeti pure.');
+        await new Promise((ok) => setTimeout(ok, 900));
       }
     }
+    motoreAscolto = 'PC (Vosk)';
+    scriviStato('In ascolto (PC)…', true);
     return await ascoltaVosk();
   } finally {
     fermaAscolto = null;
@@ -592,6 +667,7 @@ async function reazioneMeme(chiave, aVoce, frase) {
 // frasi gestite da JV senza disturbare il server
 async function memeLocale(testo, aVoce) {
   const t = testo.toLowerCase().trim();
+  if (/^(prova|testa|controlla) (il )?microfono$/.test(t)) { await provaMicrofono(); return true; }
   if (/^(mostra|fammi vedere|fai vedere)?\s*(tutti )?i meme$/.test(t)) {
     for (const k of Object.keys(MEME)) {
       mostraMeme(k, 2300); mostra(`${MEME[k].nome}: ${fraseMeme(k)}`);
@@ -744,7 +820,7 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
   if (memePensa) mostraMeme(memePensa, 2600, umorePrima);
   scriviStato('Penso…', true);
   // cartella info: JV annuncia prima che la sta usando
-  if (!foto && /\b(cartella|file|documenti)\s+(\"|«)?info\b|\b(usando|usa|secondo|cerca|controlla|guarda)\s+(in |nella |la )?info\b/i.test(testo)) {
+  if (!foto && /\b(cartella|file|documenti)\s+(\"|«)?info\b|\b(usando|usa|secondo|cerca|controlla|guarda|prendi|prendendo|pesca|recupera)\s+(da |dalla |in |nella |la )?info\b/i.test(testo)) {
     scriviStato('Cerco nella cartella info…', true);
     mostra('📁 Guardo nella cartella info…');
     if (aVoce) parla('Guardo nella cartella info.');
@@ -809,15 +885,59 @@ $('#btn-mic').addEventListener('click', async () => {
   if (modoVoce) fermaModoVoce();
   const b = $('#btn-mic');
   b.classList.add('attivo');
+  const prima = campo.value.trim();
+  campo.placeholder = '🎤 Parla: scrivo quello che dici…';
   try {
     const t = await ascolta();
-    if (t) await invia(t, true);
-    else mostra('Non ho sentito niente.');
+    if (t) {
+      campo.value = (prima ? prima + ' ' : '') + t; // dettatura: il testo resta nella barra, lo correggi e premi invio
+      aggiornaBarra();
+      campo.focus();
+      mostra('Scritto. Controlla e premi invio (↑).');
+    } else {
+      campo.value = prima; aggiornaBarra();
+      mostra('Non ho sentito parole. Parla più vicino al microfono e riprova.');
+    }
   } catch (e) {
-    mostra(/not-allowed|Permission|NotAllowed/i.test(e.message) ? 'Microfono non permesso: consentilo nelle impostazioni del browser.' : 'Microfono: ' + e.message, true);
+    campo.value = prima; aggiornaBarra();
+    mostra(spiegaErroreMic(e), true);
     umore('rosso', 2500);
-  } finally { b.classList.remove('attivo'); occupato = false; }
+  } finally { b.classList.remove('attivo'); occupato = false; campo.placeholder = 'Scrivi a JV'; }
 });
+
+// prova del microfono (Impostazioni o "prova microfono"): dice cosa non va
+document.getElementById('btn-prova-mic')?.addEventListener('click', () => { document.getElementById('impostazioni').hidden = true; provaMicrofono(); });
+async function provaMicrofono() {
+  const righe = [];
+  righe.push('Riconoscimento del browser: ' + (Riconoscitore ? 'presente' : 'assente (uso quello del PC)'));
+  righe.push('Pagina sicura (serve per il microfono): ' + (window.isSecureContext ? 'sì' : 'NO: apri JV da http://localhost:8080 sul PC'));
+  try {
+    const flusso = await navigator.mediaDevices.getUserMedia({ audio: true });
+    righe.push('Permesso microfono: sì (' + (flusso.getAudioTracks()[0].label || 'microfono') + ')');
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ctx.createAnalyser();
+    ctx.createMediaStreamSource(flusso).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let massimo = 0;
+    mostra('🎤 Prova: parla per 3 secondi…');
+    const fine = Date.now() + 3000;
+    while (Date.now() < fine) {
+      an.getFloatTimeDomainData(buf);
+      const v = Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length);
+      massimo = Math.max(massimo, v);
+      mostra('🎤 Prova: parla per 3 secondi… ' + '▮'.repeat(Math.min(20, Math.round(v * 200))));
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    flusso.getTracks().forEach((t) => t.stop()); ctx.close();
+    righe.push('Volume sentito: ' + (massimo > 0.03 ? 'ok' : massimo > 0.005 ? 'basso (alza il volume del microfono in Windows)' : 'NIENTE: il microfono non riceve suono'));
+  } catch (e) { righe.push('Permesso microfono: ' + spiegaErroreMic(e)); }
+  try {
+    const r = await api('/api/trascrivi', new Int16Array(16000).buffer, true);
+    righe.push('Riconoscimento del PC (Vosk): ' + (r.errore ? 'NON disponibile – ' + r.errore : 'pronto'));
+  } catch (e) { righe.push('Riconoscimento del PC (Vosk): NON disponibile – ' + e.message); }
+  righe.push('Motore usato adesso: ' + (usaVosk ? 'PC (Vosk)' : 'browser'));
+  mostraRisposta('prova microfono', '🎤 Prova del microfono\n' + righe.join('\n'), false);
+}
 
 // tasto blu: conversazione a voce continua (come la modalita' vocale di ChatGPT)
 let modoVoce = false;

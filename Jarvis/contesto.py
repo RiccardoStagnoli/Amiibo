@@ -69,7 +69,7 @@ def _collegamenti():
 
 
 def riassunto(frase=""):
-    """Testo compatto (max ~2500 caratteri) con lo stato vero di JV, scelto in base alla domanda."""
+    """Testo compatto (max ~4000 caratteri) con lo stato vero di JV, scelto in base alla domanda."""
     f = (frase or "").lower()
     adesso = datetime.now()
     parti = [f"Adesso: {GIORNI[adesso.weekday()]} {adesso:%d/%m/%Y} ore {adesso:%H:%M}.",
@@ -107,11 +107,56 @@ def riassunto(frase=""):
         parti.append(f"Email spostate nello spam da JV: {len(sp)} in totale" +
                      ("; ultime: " + "; ".join(f"{x['da'].split('<')[0].strip()} – {x['oggetto'][:40]}" for x in sp[-3:]) if sp else "") + ".")
 
+    # registro: ultime cose fatte da JV (comandi tuoi e azioni automatiche: spam, compiti, calendario, sondaggi...)
+    azioni = []
+    for nome in ("registro.jsonl", "azioni_jv.jsonl"):
+        try:
+            with open(os.path.join(DATI, nome), encoding="utf-8") as fh:
+                for riga in fh.readlines()[-60:]:
+                    try:
+                        a = json.loads(riga)
+                    except ValueError:
+                        continue
+                    if a.get("tipo") in ("accesso",):
+                        continue
+                    azioni.append(a)
+        except OSError:
+            pass
+    azioni.sort(key=lambda a: a.get("ora", ""))
+    if azioni:
+        quante = 14 if re.search(r"\b(hai|fatto|fatta|mandat|inviat|votat|messo|scritto|cosa|ieri|oggi|prima|ultim)", f) else 8
+        parti.append("Ultime cose fatte da JV (dalla piu' vecchia): " + "; ".join(
+            f"[{_quando(a.get('ora', '')[:19])}] {a.get('tipo')}: {a.get('dettaglio', '')[:140]}" for a in azioni[-quante:]) + ".")
+
+    # WhatsApp: ultimi messaggi ricevuti
+    if re.search(r"whatsapp|messagg|chat|grupp|scritt|sondagg|5am|risposto|vocale", f) or not f:
+        archivio = _json("whatsapp_archivio.json", [])
+        if archivio:
+            parti.append("Ultimi messaggi WhatsApp ricevuti: " + "; ".join(
+                f"{m.get('chat_nome', '?')}{' (' + m['autore'] + ')' if m.get('gruppo') and m.get('autore') else ''}: "
+                f"{(m.get('testo') or '')[:70]} [{_quando((m.get('ora') or '')[:19])}]" for m in archivio[-6:]) + ".")
+
+    # promemoria e note
+    prom = _json("promemoria.json", [])
+    if prom:
+        parti.append("Promemoria attivi: " + "; ".join(f"{p.get('testo', '')} ({p.get('quando', '')[:16].replace('T', ' ')})" for p in prom[:6]) + ".")
+    if re.search(r"not[ae]|appunt|ricord|segnat", f):
+        note = _json("note.json", [])
+        if note:
+            parti.append("Note: " + "; ".join(str(n.get("testo", n))[:80] for n in note[-6:]) + ".")
+
+    # bozze di compiti da rivedere
+    if re.search(r"compit|eserciz|bozz|prof|scuola", f):
+        bozze = [b for b in _json("compiti.json", {}).get("bozze", []) if b.get("stato") == "da_rivedere"]
+        if bozze:
+            parti.append("Bozze di compiti da rivedere: " + "; ".join(f"{i}. {b.get('titolo', '')} (da {b.get('da', '')})" for i, b in enumerate(bozze[:5], 1)) + ".")
+
     try:
         import notifiche
 
         c = notifiche._cache.get("conteggi", {})
-        nuove = [f"{k} {n}" for k, n in c.items() if n]
+        d = notifiche._cache.get("dettagli", {})
+        nuove = [f"{k} {n}" + (f" ({', '.join(map(str, d.get(k, [])[:3]))})" if d.get(k) else "") for k, n in c.items() if n]
         parti.append("Notifiche nuove non viste: " + (", ".join(nuove) if nuove else "nessuna") + ".")
     except Exception:
         pass
@@ -125,7 +170,7 @@ def riassunto(frase=""):
     except Exception:
         pass
     testo = "\n".join(parti)
-    return testo[:2500]
+    return testo[:4000]
 
 
 def per_ia(frase=""):
