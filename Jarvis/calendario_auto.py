@@ -285,6 +285,7 @@ def sincronizza_scuola():
                     nuove.append(v)
     except Exception as ex:
         print("Calendario/ClasseViva:", ex)
+        _segna_esito("classeviva", str(ex))
     try:
         import teams_reader
 
@@ -299,7 +300,25 @@ def sincronizza_scuola():
                     nuove.append(v)
     except Exception as ex:
         print("Calendario/Teams:", ex)
+        _segna_esito("teams", str(ex))
+    _segna_esito("scuola", None, len(nuove))
     return nuove
+
+
+def _segna_esito(cosa, errore=None, quanti=None):
+    """Ricorda quando e come e' andato l'ultimo controllo (per rispondere a "hai aggiornato l'agenda?")."""
+    with _blocco:
+        s = _stato()
+        e = s.setdefault("esiti", {}).setdefault(cosa, {})
+        e["ora"] = datetime.now().isoformat(timespec="minutes")
+        e["errore"] = errore
+        if quanti is not None:
+            e["nuovi"] = quanti
+        _salva(s)
+
+
+def esiti():
+    return _stato().get("esiti", {})
 
 
 # ------------------------------------------------------------------ interrogazioni in cui ci sei tu

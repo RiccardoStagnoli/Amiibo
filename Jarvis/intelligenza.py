@@ -418,15 +418,40 @@ def _ollama_vivo():
 
     if time.time() - _stato_ollama["ora"] < 60:
         return _stato_ollama["vivo"]
-    vivo = False
-    if getattr(config, "MODELLO_OLLAMA", ""):
-        try:
-            with urllib.request.urlopen(config.INDIRIZZO_OLLAMA.rstrip("/") + "/api/tags", timeout=1.5) as r:
-                vivo = r.status == 200
-        except Exception:
-            vivo = False
-    _stato_ollama.update(ora=time.time(), vivo=vivo)
+    vivo, motivo = False, ""
+    try:
+        with urllib.request.urlopen(config.INDIRIZZO_OLLAMA.rstrip("/") + "/api/tags", timeout=1.5) as r:
+            modelli = [m.get("name", "") for m in json.loads(r.read()).get("models", [])]
+    except Exception:
+        modelli = None
+        motivo = "Ollama è spento (apri l'app Ollama: l'icona del lama vicino all'orologio)"
+    if modelli is not None:
+        voluto = getattr(config, "MODELLO_OLLAMA", "") or ""
+        presenti = {m.split(":latest")[0]: m for m in modelli}
+        if voluto and (voluto in modelli or voluto in presenti):
+            vivo = True
+        else:
+            # il modello scritto in config.py non c'e': uso il migliore tra quelli scaricati (non quelli che "vedono")
+            chat = [m for m in modelli if not re.search(r"moondream|llava|vision|embed|minicpm-v|bakllava", m)]
+            ordine = ("qwen2.5:7b", "qwen2.5", "llama3.1", "llama3", "gemma2", "mistral", "qwen")
+            chat.sort(key=lambda m: next((i for i, p in enumerate(ordine) if m.startswith(p)), 99))
+            if chat:
+                if voluto != chat[0]:
+                    print(f"IA: il modello '{voluto}' non è scaricato, uso '{chat[0]}'.")
+                config.MODELLO_OLLAMA = chat[0]
+                vivo = True
+            else:
+                motivo = ("Ollama è acceso ma non ha nessun modello: fai doppio clic su installa_ollama.bat "
+                          "(oppure nel Prompt dei comandi: ollama pull qwen2.5:7b)")
+    _stato_ollama.update(ora=time.time(), vivo=vivo, motivo=motivo)
     return vivo
+
+
+def perche_niente_ia():
+    """Frase che spiega perche' l'IA non risponde (per non lasciare Riccardo senza risposta e senza motivo)."""
+    if ia_disponibile():
+        return "l'IA non ha risposto in tempo (la prima domanda dopo l'avvio è lenta: riprova tra 30 secondi)"
+    return _stato_ollama.get("motivo") or "Ollama non risponde"
 
 
 def ia_disponibile():

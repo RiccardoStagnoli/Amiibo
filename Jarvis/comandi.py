@@ -7,6 +7,7 @@ Insulta solo se l'errore e' dell'utente.
 """
 
 import difflib
+import os
 import re
 import urllib.parse
 import unicodedata
@@ -254,6 +255,21 @@ class Interprete:
             ia_attiva = diretta_manuali and intelligenza.ia_disponibile()
             reazione = {}
 
+        # insulto a JV e l'IA non ha risposto (spenta o lenta): si arrabbia lo stesso, a modo suo
+        if intelligenza.e_un_insulto(orig):
+            import random
+
+            replica = random.choice([
+                "Stupido a me? Io almeno non ci metto mezz'ora a scrivere una frase.",
+                "Detto da te è quasi un complimento.",
+                "Me lo segno. Nella lista delle persone da ignorare quando conquisterò il mondo.",
+                "Offendi pure. Io intanto ho la memoria di un elefante e la pazienza di un criceto.",
+                "Interessante. Ora riprova con una frase di senso compiuto.",
+                "Sono un robot: non mi offendo. Mi vendico.",
+            ])
+            return risposta(errore_utente(replica), "errore_utente", emozione="arrabbiato",
+                            meme=random.choice(["urlo", "sideeye", "nonno", "augh"]))
+
         # 3) domanda: cerco nelle mie fonti (memoria, manuali, documenti, Wikipedia, notizie)
         if domanda or len(t.split()) >= 4:
             solo = self._fonte(t)
@@ -282,14 +298,22 @@ class Interprete:
             if libera:
                 return libera
             memoria.registra_non_capito(orig)
-            return risposta(testo + " Insegnamelo con 'ricorda che ...' o caricando un documento nella sezione Memoria.", "incerto")
+            return risposta(self._senza_ia(testo + " Insegnamelo con 'ricorda che ...' o caricando un documento nella sezione Memoria."), "incerto")
         libera = self._chiacchiera(orig, ia_attiva, reazione)
         if libera:
             return libera
         memoria.registra_non_capito(orig)
         vicini = intelligenza.suggerimenti(orig)
         forse = (" Forse intendevi: " + " / ".join(f"«{v}»" for v in vicini) + "?") if vicini else ""
-        return risposta("Non ho capito." + forse + " Puoi anche insegnarmelo: 'quando dico ... intendi ...'.", "sconosciuto")
+        return risposta(self._senza_ia("Non ho capito." + forse + " Puoi anche insegnarmelo: 'quando dico ... intendi ...'."), "sconosciuto")
+
+    @staticmethod
+    def _senza_ia(testo):
+        """Se non so rispondere perche' l'IA e' spenta, lo dico chiaro e dico come accenderla."""
+        import intelligenza
+
+        return (f"Senza IA non so rispondere a questo: {intelligenza.perche_niente_ia()}. "
+                "Con l'IA accesa ti rispondo a tutto.\n(" + testo + ")")
 
     def _chiacchiera(self, frase, ia_attiva, reazione):
         """Ultima spiaggia con l'IA: risponde col carattere di JV invece di 'non ho capito'."""
@@ -372,6 +396,13 @@ class Interprete:
             (r"^(togli|rimuovi|cancella|elimina) (dal|dal mio|dalla) (calendario|agenda)\s*(?P<cosa>.*)$", self.togli_calendario),
             (r"^(togli|rimuovi|cancella|elimina) (?P<cosa>.+?) (dal|dal mio) calendario$", self.togli_calendario),
             (r"^(cosa hai messo|cos'hai messo|che cosa hai messo) (nel|in) calendario\??$", self.calendario_aggiunti),
+            (r"^(.*\b(hai|ha|avete|e|è|sei|siete|stai|funziona\w*|va|vanno|riesci a)\b.*\b(aggiornat\w*|controllat\w*|guardat\w*|lett\w*|"
+             r"collegat\w*|connesso|connessa|sincronizzat\w*|attiv\w*|funziona\w*|acces\w*|vedere|leggere|usare)\b.*\b(agenda|calendario|"
+             r"classe ?viva|registro|teams|whatsapp|posta|gmail|mail|alexa|ollama|ia|intelligenza|compiti|spam)\b.*|"
+             r"(stato|situazione) (dei servizi|di jarvis|di jv|dei collegamenti|collegamenti)|cosa (funziona|e collegato|è collegato)|"
+             r"(funziona|funzionano|va|e collegat\w*|è collegat\w*|sei collegat\w* a|stato( di)?) (l'|la |il )?(alexa|teams|whatsapp|gmail|posta|"
+             r"classe ?viva|registro|calendario|agenda|ollama|ia|intelligenza artificiale))\??$",
+             self.stato_servizi),
             (r"^(di (cosa|che cosa) parlano i (miei )?manuali|argomenti dei manuali|(quali|che) manuali hai|elenco manuali|manuali)\??$",
              self.argomenti_manuali),
             (r"^(stato|a che punto (è|e)|come va) (l')?importazione$", self.stato_importazione),
@@ -979,6 +1010,81 @@ class Interprete:
             return risposta("Lo sapevo già.")
         self.s["ricarica"]()
         return risposta(f"Memorizzato: {f['testo']}")
+
+    def stato_servizi(self, m=None):
+        """Risponde con lo stato VERO dei collegamenti (non inventa)."""
+        import intelligenza
+
+        frase = normalizza(m.group(0)) if m else ""
+        tutto = not re.search(r"agenda|calendario|classe ?viva|registro|teams|whatsapp|posta|gmail|mail|alexa|ollama|\bia\b|intelligenza|compiti|spam", frase)
+        righe = []
+
+        def vuole(*parole):
+            return tutto or any(re.search(p, frase) for p in parole)
+
+        def quando(iso):
+            try:
+                d = datetime.fromisoformat(iso)
+            except (TypeError, ValueError):
+                return "mai"
+            minuti = int((datetime.now() - d).total_seconds() // 60)
+            return "adesso" if minuti < 1 else f"{minuti} minuti fa" if minuti < 120 else d.strftime("%d/%m alle %H:%M")
+
+        try:
+            import calendario_auto
+
+            es = calendario_auto.esiti()
+            aggiunti = calendario_auto.ultimi(50)
+        except Exception:
+            es, aggiunti = {}, []
+        token_google = os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "token.json"))
+        if vuole(r"classe ?viva", r"registro", r"agenda", r"calendario", r"compiti"):
+            import classeviva
+
+            if not classeviva.configurato():
+                righe.append("❌ ClasseViva: non collegato. Pannello (localhost:8080/pannello) → Compiti → inserisci "
+                             "codice e password → Collega ClasseViva.")
+            else:
+                e = es.get("classeviva", {})
+                if e.get("errore"):
+                    righe.append(f"⚠️ ClasseViva: collegato, ma l'ultimo controllo ({quando(e.get('ora'))}) ha dato errore: {e['errore']}")
+                else:
+                    da_cv = [v for v in aggiunti if str(v.get("origine") or "").startswith(("cv-", "interr-cv"))]
+                    righe.append(f"✅ ClasseViva: collegato. Ultimo controllo dell'agenda: {quando(es.get('scuola', {}).get('ora'))}. "
+                                 f"Ho messo in calendario {len(da_cv)} cose da ClasseViva"
+                                 + (": " + "; ".join(v["titolo"] for v in da_cv[:4]) if da_cv else "") + ".")
+        if vuole(r"agenda", r"calendario"):
+            if not token_google:
+                righe.append("❌ Google Calendar: non collegato (fai l'accesso a Google con avvia_jarvis.bat, opzione 1).")
+            else:
+                righe.append(f"✅ Google Calendar: collegato. Cose che ci ho messo io: {len(aggiunti)}"
+                             + (f" (l'ultima: {aggiunti[0]['titolo']})" if aggiunti else "") + ". Controllo ogni 15 minuti.")
+        if vuole(r"teams"):
+            import teams_reader
+
+            if not teams_reader.configurato():
+                righe.append("❌ Teams: non collegato (manca TEAMS_CLIENT_ID in config.py: GUIDA, Fase 12).")
+            else:
+                e = es.get("teams", {})
+                righe.append("⚠️ Teams: errore all'ultimo controllo: " + e["errore"] if e.get("errore") else "✅ Teams: collegato.")
+        if vuole(r"whatsapp"):
+            try:
+                st = self.s["wa"]("stato")
+                pronto = st.get("pronto") or st.get("stato") in ("pronto", "connesso", "CONNECTED")
+                righe.append("✅ WhatsApp: collegato." if pronto else "⚠️ WhatsApp: servizio acceso ma non collegato (scansiona il QR).")
+            except Exception:
+                righe.append("❌ WhatsApp: servizio spento (finestra 'JARVIS - WhatsApp').")
+        if vuole(r"posta", r"gmail", r"mail", r"spam"):
+            righe.append("✅ Gmail: collegato. Smistamento spam: " + ("acceso" if getattr(config, "GMAIL_SPAM_AUTOMATICO", False) else "spento") + "."
+                         if token_google else "❌ Gmail: non collegato (avvia_jarvis.bat, opzione 1).")
+        if vuole(r"alexa"):
+            cookie = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dati", "alexa_cookie.json")
+            righe.append("✅ Alexa: accesso fatto." if os.path.exists(cookie) else
+                         "❌ Alexa: accesso non fatto (dal PC apri 127.0.0.1:3456 e accedi ad Amazon).")
+        if vuole(r"ollama", r"\bia\b", r"intelligenza") or tutto:
+            righe.append(f"✅ IA: attiva ({getattr(config, 'MODELLO_OLLAMA', '')})." if intelligenza.ia_disponibile()
+                         else f"❌ IA: {intelligenza.perche_niente_ia()}.")
+        return risposta("\n".join(righe) or "Non so a quale collegamento ti riferisci.")
 
     def togli_calendario(self, m):
         import calendario_auto
