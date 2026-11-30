@@ -27,6 +27,8 @@ VELOCITA_VOCE = 175
 NOME_UTENTE = "Riccardo"
 # Cognome: serve a capire quando un'interrogazione riguarda te ("Stagnoli interrogato martedi'").
 COGNOME_UTENTE = "Stagnoli"
+# Altri modi in cui ti chiamano nei messaggi (le abbreviazioni del cognome, es. "Stagno", "Stagn.", le capisce gia' da solo)
+SOPRANNOMI_UTENTE = []
 # Stile di parlata "saggio maestro" (frasi con soggetto e verbo invertiti).
 STILE_SAGGIO = False
 PORTA_PANNELLO = 8080

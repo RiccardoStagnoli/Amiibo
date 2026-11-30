@@ -319,6 +319,21 @@ def _cognome():
     return (getattr(config, "COGNOME_UTENTE", "") or "Stagnoli").strip()
 
 
+def rx_me():
+    """Riconosce il cognome anche abbreviato ("Stagno", "Stagn.", "Stagnol") e i soprannomi in config."""
+    import config
+
+    c = _norm(_cognome())
+    corti = [c[:n] for n in range(min(5, len(c)), len(c) + 1)]  # da 5 lettere al cognome intero
+    altri = [_norm(x) for x in getattr(config, "SOPRANNOMI_UTENTE", []) if x.strip()]
+    nome = _norm(getattr(config, "NOME_UTENTE", "") or "")
+    forme = sorted(set(corti + altri), key=len, reverse=True)
+    rx = r"\b(" + "|".join(re.escape(x) for x in forme) + r")\.?(?![a-z])"
+    if nome:  # "Riccardo S." / "S. Riccardo"
+        rx += r"|\b" + re.escape(nome) + r"\s+" + re.escape(c[0]) + r"\b\.?|\b" + re.escape(c[0]) + r"\.\s*" + re.escape(nome) + r"\b"
+    return re.compile(rx, re.I)
+
+
 def _materia(testo, materia=""):
     if materia:
         return materia.strip().title()
@@ -334,8 +349,7 @@ def riguarda_me(testo):
     (o e' per tutta la classe, cioe' non c'e' nessun nome)."""
     if not RX_INTERROGAZIONE.search(testo or ""):
         return False
-    cognome = _cognome()
-    if re.search(r"\b" + re.escape(cognome) + r"\b", testo, re.I):
+    if rx_me().search(_norm(testo)):
         return True
     nomi = [n for n in re.findall(r"\b[A-ZÀ-Ý][a-zà-ÿ']{2,}\b", testo[1:]) if _norm(n) not in PAROLE_NON_NOMI
             and _norm(n) not in MATERIE]
