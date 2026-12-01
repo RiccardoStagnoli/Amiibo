@@ -1274,6 +1274,7 @@ function mostraImmagini(lista) {
     box.className = 'foto-wa';
     const img = document.createElement('img');
     img.src = f.url; img.alt = f.nome; img.loading = 'lazy';
+    if (/^Sticker/.test(f.nome)) { img.style.maxWidth = '110px'; img.style.border = '0'; }
     img.addEventListener('click', () => window.open(f.url, '_blank'));
     const cap = document.createElement('figcaption');
     cap.textContent = f.nome + (f.didascalia ? ': ' + f.didascalia : '');
@@ -1304,7 +1305,10 @@ function mostraSondaggio(s) {
   const vota = async (opzioni) => {
     c.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     let r;
-    try { r = await api('/api/sondaggi/vota', { id: s.id, opzioni }); } catch (e) { r = { testo: e.message, esito: 'errore' }; }
+    try {
+      if (s.diretto) { await api('/api/wa/vota', { messaggio: s.id, opzioni }); r = { testo: `🗳️ Votato «${opzioni.join(', ')}» su WhatsApp.`, esito: 'ok', whatsapp: 'invia' }; }
+      else r = await api('/api/sondaggi/vota', { id: s.id, opzioni });
+    } catch (e) { r = { testo: e.message, esito: 'errore' }; }
     c.hidden = true;
     mostraRisposta('', r.testo, r.esito === 'errore');
     if (r.esito !== 'errore') { umore('felice', 1500); if (r.whatsapp && typeof mostraSpeciale === 'function') mostraSpeciale('wa_invia'); }

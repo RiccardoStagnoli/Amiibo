@@ -181,6 +181,7 @@ async function salvaVocale(msg) {
 const ETICHETTE = {
   image: 'Foto', video: 'Video', document: 'Documento', sticker: 'Sticker',
   location: 'Posizione', vcard: 'Contatto', ptt: 'Vocale', audio: 'Audio',
+  ciphertext: 'Messaggio non ancora arrivato: aprilo sul telefono', revoked: 'Messaggio eliminato', gif: 'GIF',
 };
 
 function descriviTesto(msg) {

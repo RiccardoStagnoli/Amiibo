@@ -377,6 +377,8 @@ def instrada(frase, storia, catalogo):
         "Rispondi SOLO con un JSON con questi campi:\n"
         '"azione": "comando" se la richiesta corrisponde a un comando (allora metti "comando": "<comando>"); '
         '"domanda" SOLO se riguarda meccanica/motori/moto/auto (si cerca nei manuali) o notizie degli ultimi giorni; '
+        'Per LEGGERE o VEDERE messaggi, foto o chat di WhatsApp usa SEMPRE "comando" (es. "leggi i messaggi di <nome chat>"), '
+        'mai "rispondi": solo il comando mostra foto, sticker e sondaggi. '
         '"rispondi" anche per domande su cosa JV ha fatto o sa (calendario, compiti, collegamenti, notifiche): '
         'rispondi usando i DATI VERI DI JV qui sotto; '
         '"rispondi" per domande di cultura generale (storia, scienza, geografia, definizioni: rispondi tu, completo e '

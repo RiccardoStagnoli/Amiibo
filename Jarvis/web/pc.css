@@ -131,3 +131,5 @@ body { font-size: 15px; }
 #wa-vista .wa-msg { font-size: 15px; }
 #wa-vista .wa-chat b { font-size: 15px; } #wa-vista .wa-chat small { font-size: 13px; }
 #wa-vista .wa-scrivi input { font-size: 15px; padding: 10px 12px; }
+
+.m-jv .immagine-creata[alt^="Sticker"] { max-width: 160px; border: 0; }

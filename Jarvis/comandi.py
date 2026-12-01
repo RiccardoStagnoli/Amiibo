@@ -342,6 +342,8 @@ class Interprete:
     def _regole(self):
         return [
             (r"^(aiuto|cosa sai fare|comandi)$", lambda m: risposta(AIUTO)),
+            # foto/sticker di una chat WhatsApp (prima della galleria di Jarvis)
+            (r"^(mostrami|mostra|fammi vedere|vedi|apri) (le |gli )?(foto|sticker|immagini) (del|dal|nel|della|dalla|nella|di) (gruppo |chat )(?P<n>.+?)\??$", self.wa_chat),
             (r"^(che ore sono|che ora e|ora)$", self.ora),
             (r"^((che|quale) (giorno|data) (e|è|siamo)( oggi)?|oggi che giorno (e|è)|che giorno della settimana (e|è)( oggi)?|data di oggi|(che|quale) (e|è) la data( di oggi)?)\??$", self.data),
             (r"^(quanto fa|quanto vale|quanto viene|calcola|calcolami|fammi il calcolo( di)?)\s+(?P<e>[-+*/x×÷:^().,\d\s]*\d[-+*/x×÷:^().,\d\s]*|.*\d.*)\??$", self.calcolo),
@@ -376,7 +378,8 @@ class Interprete:
             (r"^(salva|metti|scrivi|esporta|trasforma) (l'?ultima risposta|la risposta|questa risposta|quello che hai detto|la tua risposta)\b(?P<r>.*)$", self.salva_risposta),
             (r"^(crea|fai|fammi|genera|prepara|preparami|scrivi|scrivimi) ?(mi )?(un |una |un' )?(nuov[oa] )?(file|documento|foglio|tabella|pdf|word|excel|pagina web|script|lista)\b.*$", self.crea_file),
             (r"^(leggi|leggimi|controlla|dimmi|ci sono) (i )?(nuovi )?(messaggi|whatsapp)( whatsapp| nuovi| su whatsapp)?$|^(chi mi ha scritto|ho messaggi|messaggi whatsapp|whatsapp)( su whatsapp)?$", self.wa_leggi),
-            (r"^((leggi|leggimi|dimmi|mostrami) (gli ultimi |i )?messaggi (di|da|con) |cosa (mi )?ha scritto |che (mi )?ha scritto |ultimi messaggi (di|da|con) |(ho|hai|ci sono) (dei |nuovi |altri )?messaggi (di|da) |mi ha scritto )(?P<n>.+?)( su whatsapp)?\??$", self.wa_chat),
+            (r"^((leggi|leggimi|dimmi|mostrami|mostra|fammi vedere|apri|vedi) (gli ultimi |i |tutti i )?(messaggi|foto|sticker|chat) (di|da|con|del|dal|della|dalla|nel|nella|in) (gruppo |chat )?|"
+             r"(leggi|leggimi|mostrami) (il gruppo|la chat( di| del| con)?) |cosa (dice|dicono|scrivono|hanno scritto) (nel|in|sul) (gruppo )?|cosa (mi )?ha scritto |che (mi )?ha scritto |ultimi messaggi (di|da|con) |(ho|hai|ci sono) (dei |nuovi |altri )?messaggi (di|da) |mi ha scritto )(?P<n>.+?)( su whatsapp)?\??$", self.wa_chat),
             (r"^(rispondi|rispondigli|rispondile|rispondi su whatsapp) a (?P<n>[^:,]+)[:,] ?(?P<t>.*)$", self.wa_scrivi),
             # "scrivi a Marco che arrivo", "di' a Marco che...", "manda un whatsapp a Marco con scritto ..."
             (r"^(scrivi|manda un messaggio|manda un whatsapp|invia un messaggio|manda|di'?|dì|dici|digli|avvisa) (a )?(?P<n>[A-Za-zÀ-ÿ][\wÀ-ÿ' ]{0,30}?) (che|con scritto|dicendo che|dicendogli che|dicendole che|di) (?P<t>.+)$", self.wa_scrivi),
@@ -775,11 +778,28 @@ class Interprete:
         c, errore = self._trova_chat(m["n"])
         if errore:
             return errore
-        msg = self.s["wa"](f"messaggi?chat={urllib.parse.quote(c['id'])}&n=6")
+        quanti = max(10, min(int(c.get("non_letti") or 0), 30))
+        msg = self.s["wa"](f"messaggi?chat={urllib.parse.quote(c['id'])}&n={quanti}&foto=1")
         if not msg:
             return risposta(f"Nessun messaggio con {c['nome']}.")
-        righe = [f"{'Tu' if x.get('da_me') else (x.get('autore') or c['nome'])}: {x.get('testo') or '[media]'}" for x in msg[-6:]]
-        return risposta(f"Ultimi messaggi con {c['nome']}:\n" + "\n".join(righe), whatsapp="leggi")
+        righe, immagini, sondaggio = [], [], None
+        for x in msg[-quanti:]:
+            chi = "Tu" if x.get("da_me") else (x.get("autore") or c["nome"])
+            righe.append(f"{chi}: {x.get('testo') or '[media]'}")
+            if x.get("tipo") in ("image", "sticker") and x.get("foto"):  # foto e sticker: te li faccio vedere
+                immagini.append({"nome": f"{'Sticker' if x['tipo'] == 'sticker' else 'Foto'} da {chi}", "url": "/api/wa_foto/" + x["foto"],
+                                 "immagine": True, "didascalia": re.sub(r"^\[(Foto|Sticker)\]\s*", "", x.get("testo") or "")})
+            if x.get("sondaggio") and not x.get("da_me"):
+                s = x["sondaggio"]
+                sondaggio = {"id": x["id"], "domanda": s.get("domanda"), "opzioni": s.get("opzioni"), "multipla": s.get("multipla"),
+                             "chat_nome": c["nome"], "diretto": True}
+        extra = {"immagini": immagini[-8:]} if immagini else {}
+        if sondaggio:
+            extra["sondaggio"] = sondaggio
+        coda = (f"\n📷 {len(immagini[-8:])} tra foto e sticker qui sotto." if immagini else "") + \
+            (f"\n🗳️ C'è un sondaggio: «{sondaggio['domanda']}» – tocca una risposta per votare." if sondaggio else "") + \
+            f"\n💬 Per scorrere più indietro: «apri la chat di {c['nome']}»."
+        return risposta(f"Ultimi messaggi con {c['nome']}:\n" + "\n".join(righe) + coda, whatsapp="leggi", **extra)
 
     RX_COMPITO = re.compile(
         r"^(conta|contare|elenca|elencare|scrivi(gli|le)?|fai|calcola|genera|crea|componi|inventa|racconta|spiega|traduci|"
