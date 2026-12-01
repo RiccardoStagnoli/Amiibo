@@ -335,6 +335,8 @@ client.on('message', async (msg) => {
 
     let vocale = null;
     if (msg.hasMedia && (msg.type === 'ptt' || msg.type === 'audio')) vocale = await salvaVocale(msg);
+    let foto = null;
+    if (msg.hasMedia && ['image', 'sticker'].includes(msg.type)) foto = await fotoDaOggetto(msg); // subito: poi JV te la mostra
 
     archivio.push({
       id: msg.id._serialized,
@@ -346,6 +348,7 @@ client.on('message', async (msg) => {
       tipo: msg.type,
       testo: descriviTesto(msg),
       vocale,
+      foto,
       sondaggio: sondaggioDi(msg),
     });
     salvaArchivio();
@@ -425,8 +428,10 @@ function corpo(req) {
   });
 }
 
-async function serializzaMessaggio(m) {
+async function serializzaMessaggio(m, conFoto = false) {
   const salvato = archivio.find((a) => a.id === m.id._serialized);
+  let foto = ['image', 'sticker'].includes(m.type) ? (salvato?.foto || fotoGiaSalvata(m.id._serialized)) : null;
+  if (!foto && conFoto && ['image', 'sticker'].includes(m.type)) foto = await fotoDaOggetto(m);
   return {
     id: m.id._serialized,
     da_me: m.fromMe,
@@ -437,20 +442,33 @@ async function serializzaMessaggio(m) {
     vocale: salvato?.vocale || null,
     sondaggio: sondaggioDi(m),
     ha_media: Boolean(m.hasMedia),
+    foto: foto || null,
   };
 }
 
 // foto dei messaggi: scaricate solo quando servono (quando chiedi i messaggi a JV) e tenute in dati/whatsapp_foto
 const CARTELLA_FOTO = path.join(CARTELLA_DATI, 'whatsapp_foto');
 const ESTENSIONI = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
-async function fotoDelMessaggio(id) {
+const nomeFoto = (id) => String(id).replace(/[^A-Za-z0-9]/g, '').slice(-40);
+function fotoGiaSalvata(id) {
   fs.mkdirSync(CARTELLA_FOTO, { recursive: true });
-  const base = String(id).replace(/[^A-Za-z0-9]/g, '').slice(-40);
-  const gia = fs.readdirSync(CARTELLA_FOTO).find((n) => n.startsWith(base + '.'));
+  const base = nomeFoto(id);
+  return fs.readdirSync(CARTELLA_FOTO).find((n) => n.startsWith(base + '.')) || null;
+}
+async function fotoDelMessaggio(id) {
+  const gia = fotoGiaSalvata(id);
   if (gia) return gia;
   const m = await client.getMessageById(id);
+  return m ? fotoDaOggetto(m) : null;
+}
+// scarica la foto partendo dal messaggio stesso (piu' affidabile che cercarlo per id)
+async function fotoDaOggetto(m) {
   if (!m || !m.hasMedia || !['image', 'sticker'].includes(m.type)) return null;
-  const media = await m.downloadMedia();
+  const gia = fotoGiaSalvata(m.id._serialized);
+  if (gia) return gia;
+  const base = nomeFoto(m.id._serialized);
+  let media = null;
+  try { media = await m.downloadMedia(); } catch (e) { log('Foto non scaricabile: ' + e.message); }
   if (!media || !media.data) return null;
   const est = ESTENSIONI[media.mimetype] || 'jpg';
   const dati = Buffer.from(media.data, 'base64');
@@ -503,8 +521,10 @@ const rotte = {
     const id = q.get('chat');
     if (eEsclusa(id)) throw new Error('Chat esclusa');
     const chat = await client.getChatById(id);
-    const lista = await chat.fetchMessages({ limit: Number(q.get('n')) || 40 });
-    return Promise.all(lista.map(serializzaMessaggio));
+    const lista = await chat.fetchMessages({ limit: Math.min(Number(q.get('n')) || 40, 300) });
+    const conFoto = q.get('foto') === '1';
+    // le foto si scaricano solo per gli ultimi 30 messaggi (le piu' vecchie: quando scorri fin li')
+    return Promise.all(lista.map((m, i) => serializzaMessaggio(m, conFoto && i >= lista.length - 30)));
   },
 
   'POST /invia': async (b) => {

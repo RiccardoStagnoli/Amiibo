@@ -102,7 +102,8 @@
   <button class="nuova" id="btn-nuova">+ Nuova conversazione</button>
   <input id="cerca-conv" class="cerca" placeholder="Cerca nelle conversazioni" aria-label="Cerca nelle conversazioni">
   <div id="lista-conv" class="lista-conv"></div>
-  <button class="nuova piede" id="btn-menu-giochi">🎮 Giochi</button>
+  <button class="nuova piede" id="btn-menu-wa">💬 WhatsApp</button>
+  <button class="nuova" id="btn-menu-giochi">🎮 Giochi</button>
   <button class="nuova" id="btn-impostazioni">⚙ Impostazioni</button>
 </aside>
 
@@ -177,6 +178,24 @@
     <p class="nota-imp" id="info-imp"></p>
   </div>
 </aside>
+
+<section id="wa-vista" hidden>
+  <div class="menu-testa">
+    <button class="tasto-icona" id="btn-wa-indietro" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong id="wa-titolo">WhatsApp</strong>
+    <button class="tasto-icona" id="btn-wa-aggiorna" aria-label="Aggiorna">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4"/></svg>
+    </button>
+  </div>
+  <div id="wa-lista" class="lista-conv"></div>
+  <div id="wa-messaggi" class="wa-messaggi" hidden></div>
+  <form id="wa-scrivi" class="wa-scrivi" autocomplete="off" hidden>
+    <input id="wa-testo" placeholder="Rispondi su WhatsApp…" aria-label="Messaggio WhatsApp">
+    <button type="submit" aria-label="Invia">↑</button>
+  </form>
+</section>
 
 <section id="storico" hidden>
   <div class="menu-testa">

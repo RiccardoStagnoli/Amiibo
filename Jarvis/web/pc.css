@@ -125,3 +125,9 @@ body { font-size: 15px; }
 
 #scelte-sondaggio { grid-area: coda; margin: 0 auto; width: min(100%, 780px); }
 #scelte-sondaggio button { font-size: 14px; padding: 8px 14px; }
+
+#wa-vista { inset: 5vh auto auto 50%; transform: translateX(-50%); width: min(680px, 94vw); height: 90vh; border-radius: 20px;
+  border: 1px solid var(--bordo); box-shadow: 0 30px 80px #000a; padding: 14px 16px; animation: none; }
+#wa-vista .wa-msg { font-size: 15px; }
+#wa-vista .wa-chat b { font-size: 15px; } #wa-vista .wa-chat small { font-size: 13px; }
+#wa-vista .wa-scrivi input { font-size: 15px; padding: 10px 12px; }

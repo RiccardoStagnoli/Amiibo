@@ -120,9 +120,9 @@ $('#btn-apri-imp').addEventListener('click', () => { $('#btn-impostazioni').clic
 const velo = el('div', { class: 'sfondo-modale', hidden: true });
 document.body.append(velo);
 function sfondo(si) { if (velo.hidden === si) velo.hidden = !si; } // solo se cambia (niente cicli con l'osservatore)
-velo.addEventListener('click', () => { ['#menu', '#impostazioni', '#storico', '#giochi'].forEach((s) => { if (s === '#giochi') { if (!$('#giochi').hidden) chiudiGiochi(); } else $(s).hidden = true; }); sfondo(false); });
+velo.addEventListener('click', () => { ['#menu', '#impostazioni', '#storico', '#giochi', '#wa-vista'].forEach((s) => { if (s === '#giochi') { if (!$('#giochi').hidden) chiudiGiochi(); } else $(s).hidden = true; }); sfondo(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') velo.click(); });
-const FINESTRE = ['#menu', '#impostazioni', '#storico', '#giochi'];
+const FINESTRE = ['#menu', '#impostazioni', '#storico', '#giochi', '#wa-vista'];
 const osservatore = new MutationObserver(() => sfondo(FINESTRE.some((x) => !$(x).hidden)));
 FINESTRE.forEach((x) => osservatore.observe($(x), { attributes: true, attributeFilter: ['hidden'] }));
 

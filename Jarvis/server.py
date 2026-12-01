@@ -410,7 +410,7 @@ def wa(percorso, dati=None):
 @app.route("/api/wa/<percorso>", methods=["GET", "POST"])
 @richiede_accesso
 def whatsapp(percorso):
-    if percorso not in ("stato", "impostazioni", "chat", "messaggi", "invia", "inoltra", "vota", "letta"):
+    if percorso not in ("stato", "impostazioni", "chat", "messaggi", "invia", "inoltra", "vota", "letta", "foto"):
         abort(404)
     url = f"{API_WHATSAPP}/{percorso}"
     if request.query_string:

@@ -689,6 +689,9 @@ async function reazioneMeme(chiave, aVoce, frase) {
 async function memeLocale(testo, aVoce) {
   const t = testo.toLowerCase().trim();
   if (/^(prova|testa|controlla) (il )?microfono$/.test(t)) { await provaMicrofono(); return true; }
+  const waApri = t.match(/^(?:apri|mostra|fammi vedere|vai su|entra in|scorri)\s+(?:i messaggi di |la chat (?:di|con) |chat (?:di|con) |whatsapp(?: di| con)? )?(.*)$/);
+  if (/^(apri |mostra |vai su |entra in )?(whatsapp|chat whatsapp|le chat|i messaggi whatsapp|la chat di whatsapp)$/.test(t)) { apriWhatsapp(); return true; }
+  if (waApri && /^(apri|mostra|fammi vedere|scorri)\s+(i messaggi di|la chat (di|con)|chat (di|con)|whatsapp (di|con))\s+/.test(t)) { apriWhatsapp(waApri[1]); return true; }
   if (/^(misure|dimensioni|misura) (dello |del )?schermo$/.test(t)) { // per adattare JV allo schermo vero del dispositivo
     const vv = window.visualViewport;
     const dvh = (() => { try { return CSS.supports('height', '100dvh'); } catch { return false; } })();
@@ -1219,7 +1222,8 @@ window.addEventListener('longPressStart', () => { sveglia(); if (!fermaAscolto) 
 window.addEventListener('longPressEnd', () => { if (fermaAscolto) fermaAscolto(); });
 function scorri(verso) {
   sveglia();
-  const aperto = !$('#storico').hidden ? $('#messaggi') : !$('#menu').hidden ? $('#lista-conv')
+  const aperto = !$('#wa-vista').hidden ? (!$('#wa-messaggi').hidden ? $('#wa-messaggi') : $('#wa-lista'))
+    : !$('#storico').hidden ? $('#messaggi') : !$('#menu').hidden ? $('#lista-conv')
     : app.classList.contains('chiamata') ? $('#lungo') : null;
   if (aperto) aperto.scrollBy({ top: verso * 60, behavior: 'smooth' });
   else didascalia.scrollBy({ top: verso * 24, behavior: 'smooth' });
@@ -1499,3 +1503,114 @@ SUONI.clic = () => nota(1200, 900, 0, 0.04, 'square', 0.03);
 avvioJV();
 
 $('#btn-menu-giochi').addEventListener('click', () => { $('#menu').hidden = true; apriGiochi(); });
+
+
+// =========================================================================
+// WHATSAPP DENTRO JV: elenco chat, messaggi da scorrere ("Sofia: Ciao"), foto, sondaggi da votare, risposta
+// =========================================================================
+const waStato = { chat: null, n: 30, chats: [] };
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function apriWhatsapp(nomeChat) {
+  $('#menu').hidden = true;
+  $('#wa-vista').hidden = false;
+  $('#wa-titolo').textContent = 'WhatsApp';
+  $('#wa-messaggi').hidden = true; $('#wa-scrivi').hidden = true; $('#wa-lista').hidden = false;
+  $('#wa-lista').innerHTML = '<p class="vuoto">Carico le chat…</p>';
+  try { waStato.chats = await api('/api/wa/chat?n=80'); } catch (e) { $('#wa-lista').innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
+  if (nomeChat) {
+    const n = nomeChat.toLowerCase();
+    const c = waStato.chats.find((x) => x.nome.toLowerCase() === n) || waStato.chats.find((x) => x.nome.toLowerCase().includes(n));
+    if (c) { apriChatWa(c); return; }
+  }
+  $('#wa-lista').innerHTML = '';
+  for (const c of waStato.chats) {
+    const b = document.createElement('button');
+    b.className = 'wa-chat'; b.type = 'button';
+    b.innerHTML = `<b>${esc(c.nome)}${c.non_letti ? `<span>${c.non_letti}</span>` : ''}</b><small>${esc(c.ultimo || '')}</small>`;
+    b.addEventListener('click', () => apriChatWa(c));
+    $('#wa-lista').append(b);
+  }
+  if (!waStato.chats.length) $('#wa-lista').innerHTML = '<p class="vuoto">Nessuna chat.</p>';
+}
+async function apriChatWa(c, n = 30, tieniPosizione = false) {
+  waStato.chat = c; waStato.n = n;
+  $('#wa-titolo').textContent = c.nome;
+  $('#wa-lista').hidden = true; $('#wa-messaggi').hidden = false; $('#wa-scrivi').hidden = false;
+  const box = $('#wa-messaggi');
+  const daFondo = box.scrollHeight - box.scrollTop;
+  if (!tieniPosizione) box.innerHTML = '<p class="vuoto">Carico i messaggi…</p>';
+  let lista;
+  try { lista = await api(`/api/wa/messaggi?chat=${encodeURIComponent(c.id)}&n=${n}&foto=1`); } catch (e) { box.innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
+  box.innerHTML = '';
+  if (lista.length >= n) {
+    const piu = document.createElement('button');
+    piu.className = 'wa-precedenti'; piu.type = 'button'; piu.textContent = '↑ Carica messaggi precedenti';
+    piu.addEventListener('click', () => apriChatWa(c, n + 40, true));
+    box.append(piu);
+  }
+  let giorno = '';
+  for (const m of lista) {
+    const d = new Date(m.ora);
+    const g = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (g !== giorno) { giorno = g; const s = document.createElement('div'); s.className = 'wa-giorno'; s.textContent = g; box.append(s); }
+    const autore = m.da_me ? 'Tu' : (c.gruppo ? (m.autore || '?') : c.nome);
+    const div = document.createElement('div');
+    div.className = 'wa-msg' + (m.da_me ? ' mio' : '');
+    const testo = String(m.testo || '').replace(/^\[(Foto|Sondaggio)\]\s*/, '');
+    div.innerHTML = `<b>${esc(autore)}:</b> ${esc(m.sondaggio ? '' : testo)}`;
+    if (m.foto) {
+      const img = document.createElement('img'); img.src = '/api/wa_foto/' + m.foto; img.alt = 'Foto'; img.loading = 'lazy';
+      img.addEventListener('click', () => window.open(img.src, '_blank'));
+      div.append(img);
+    } else if (m.tipo === 'image' || m.tipo === 'sticker') {
+      const f = document.createElement('button'); f.className = 'wa-carica-foto'; f.type = 'button'; f.textContent = '📷 Foto: tocca per vederla';
+      f.addEventListener('click', async () => {
+        f.textContent = 'Scarico…';
+        try {
+          const r = await api('/api/wa/foto?msg=' + encodeURIComponent(m.id));
+          if (r.file) { const img = document.createElement('img'); img.src = '/api/wa_foto/' + r.file; f.replaceWith(img); } else f.textContent = 'Foto non disponibile';
+        } catch (e) { f.textContent = 'Foto non disponibile'; }
+      });
+      div.append(f);
+    }
+    if (m.sondaggio) { // sondaggio: lo tocchi e scegli la risposta
+      const s = m.sondaggio;
+      const b = document.createElement('button'); b.className = 'wa-sondaggio'; b.type = 'button';
+      b.textContent = `🗳️ Sondaggio: ${s.domanda} (tocca per votare)`;
+      const opz = document.createElement('div'); opz.hidden = true;
+      (s.opzioni || []).forEach((o) => {
+        const ob = document.createElement('button'); ob.className = 'wa-opzione'; ob.type = 'button'; ob.textContent = o;
+        ob.addEventListener('click', async () => {
+          opz.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+          try {
+            await api('/api/wa/vota', { messaggio: m.id, opzioni: [o] });
+            ob.classList.add('votata'); b.textContent = `🗳️ ${s.domanda}: hai votato «${o}»`;
+            mostra(`Votato «${o}» su WhatsApp.`);
+          } catch (e) { mostra('Voto non riuscito: ' + e.message, true); opz.querySelectorAll('button').forEach((x) => { x.disabled = false; }); }
+        });
+        opz.append(ob);
+      });
+      b.addEventListener('click', () => { opz.hidden = !opz.hidden; });
+      div.append(b, opz);
+    }
+    const t = document.createElement('time'); t.textContent = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    div.append(t);
+    box.append(div);
+  }
+  if (!lista.length) box.innerHTML = '<p class="vuoto">Nessun messaggio.</p>';
+  box.scrollTop = tieniPosizione ? box.scrollHeight - daFondo : box.scrollHeight;
+}
+$('#btn-wa-indietro').addEventListener('click', () => {
+  if (!$('#wa-messaggi').hidden) apriWhatsapp(); else $('#wa-vista').hidden = true;
+});
+$('#btn-wa-aggiorna').addEventListener('click', () => { if (waStato.chat && !$('#wa-messaggi').hidden) apriChatWa(waStato.chat, waStato.n); else apriWhatsapp(); });
+$('#btn-menu-wa').addEventListener('click', () => apriWhatsapp());
+$('#wa-scrivi').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const t = $('#wa-testo').value.trim();
+  if (!t || !waStato.chat) return;
+  $('#wa-testo').value = '';
+  try { await api('/api/wa/invia', { chat: waStato.chat.id, testo: t }); mostra('Inviato a ' + waStato.chat.nome + '.'); }
+  catch (err) { mostra('Non inviato: ' + err.message, true); }
+  apriChatWa(waStato.chat, waStato.n);
+});

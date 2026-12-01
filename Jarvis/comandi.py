@@ -678,17 +678,19 @@ class Interprete:
         parti, immagini = [], []
         for c in chat[:6]:
             try:
-                msg = [x for x in self.s["wa"](f"messaggi?chat={urllib.parse.quote(c['id'])}&n={min(c['non_letti'], 5)}")
+                msg = [x for x in self.s["wa"](f"messaggi?chat={urllib.parse.quote(c['id'])}&n={min(c['non_letti'], 5)}&foto=1")
                        if not x.get("da_me")]
             except Exception:
                 msg = []
             # foto: JV le copia da WhatsApp e te le fa vedere nella chat
             for x in msg[-min(c["non_letti"], 5):]:
                 if x.get("tipo") in ("image", "sticker") and len(immagini) < 8:
-                    try:
-                        f = self.s["wa"]("foto?msg=" + urllib.parse.quote(x["id"])).get("file")
-                    except Exception:
-                        f = None
+                    f = x.get("foto")
+                    if not f:
+                        try:
+                            f = self.s["wa"]("foto?msg=" + urllib.parse.quote(x["id"])).get("file")
+                        except Exception:
+                            f = None
                     if f:
                         da = c["nome"] + (f" ({x['autore']})" if c.get("gruppo") and x.get("autore") else "")
                         immagini.append({"nome": f"Foto da {da}", "url": "/api/wa_foto/" + f, "immagine": True,
@@ -698,7 +700,8 @@ class Interprete:
             parti.append(f"{c['nome']} ({c['non_letti']}): {testi or c.get('ultimo', '')}")
         altre = f" Altre {len(chat) - 6} chat con messaggi non letti." if len(chat) > 6 else ""
         extra = {"immagini": immagini} if immagini else {}
-        foto_txt = f"\n📷 {len(immagini)} foto: te le mostro qui sotto." if immagini else ""
+        foto_txt = (f"\n📷 {len(immagini)} foto: te le mostro qui sotto." if immagini else "") + \
+            "\n💬 Per scorrere tutti i messaggi, vedere le foto e votare i sondaggi: «apri whatsapp»."
         return risposta(f"{len(chat)} chat con messaggi non letti.\n" + "\n".join(parti) + altre + foto_txt,
                         azione_pannello="rapporto", whatsapp="leggi", **extra)
 
