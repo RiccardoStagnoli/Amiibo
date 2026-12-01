@@ -43,7 +43,7 @@ def fattibile(testo, bozza=None):
     return True, ""
 
 
-def _svolgi_con_ia(bozza):
+def _svolgi_con_ia(bozza, tipo="docx"):
     import intelligenza
 
     if not intelligenza.ia_disponibile():
@@ -55,7 +55,9 @@ def _svolgi_con_ia(bozza):
             "assegnato dal professore in italiano, completo, ordinato, con titoli che iniziano con '# '. "
             "Per gli esercizi scrivi Dati, Formula, Calcoli, Risultato con le unita' di misura. "
             "Per temi, riassunti e domande scrivi il testo vero, non istruzioni. "
-            "Non inventare dati: se ti manca un'informazione indispensabile scrivi [da completare: ...].")},
+            "Non inventare dati: se ti manca un'informazione indispensabile scrivi [da completare: ...]."
+            + (" Il prof vuole un file EXCEL: scrivi SOLO una tabella, una riga per riga di tabella, colonne separate da ';', "
+               "prima riga con le intestazioni, niente altro testo." if tipo == "xlsx" else ""))},
         {"role": "user", "content": (f"Materia/titolo: {bozza.get('titolo', '')}\nProfessore: {bozza.get('da', '')}\n"
                                      f"Consegna: {bozza.get('scadenza') or 'non indicata'}\n\nTESTO DEL COMPITO:\n{bozza.get('testo', '')}"
                                      + (f"\n\nRisultati gia' calcolati (esatti, usali):\n{risolti}" if risolti else ""))},
@@ -95,11 +97,23 @@ def _svolgi(bozza):
     import compiti
 
     titolo = bozza.get("titolo") or "Compito"
+    # esercizi sul libro: se il PDF del libro e' nella cartella "libri di scuola", JV legge il testo delle pagine
+    try:
+        import libri_scuola
+
+        testo_libro = libri_scuola.testo_pagine(titolo, bozza.get("testo", ""))
+    except Exception:
+        testo_libro = ""
+    if testo_libro:
+        bozza = dict(bozza, testo=bozza.get("testo", "") + "\n\nTESTO DELLE PAGINE DEL LIBRO:\n" + testo_libro, libro=[])
     ok, motivo = fattibile(bozza.get("testo", ""), bozza)
     if not ok:
         return {"fatto": False, "file": None,
                 "messaggio": f"📚 Compito «{titolo}»: non posso farlo io, {motivo}.\nTesto: {bozza.get('testo', '')[:300]}"}
-    contenuto = _svolgi_con_ia(bozza)
+    t = bozza.get("testo", "")
+    tipo = "xlsx" if re.search(r"\b(excel|xlsx|foglio di calcolo|foglio elettronico)\b", t, re.I) else \
+        "pdf" if re.search(r"\bpdf\b", t, re.I) else "docx"
+    contenuto = _svolgi_con_ia(bozza, tipo)
     if not contenuto:
         risolti = [e for e in bozza.get("esercizi", []) if e.get("risolto")]
         if not risolti:
@@ -107,10 +121,10 @@ def _svolgi(bozza):
                     "messaggio": f"📚 Compito «{titolo}»: per svolgerlo mi serve l'IA (Ollama acceso sul PC). "
                                  f"Testo: {bozza.get('testo', '')[:300]}"}
         contenuto = compiti._testo_risposta(bozza)
-    intestazione = (f"# {titolo}\n\nAssegnato da: {bozza.get('da', '')}\n"
-                    + (f"Consegna: {bozza['scadenza'][:10]}\n" if bozza.get("scadenza") else "")
-                    + f"Preparato da JV il {datetime.now():%d/%m/%Y}: controllalo prima di consegnarlo.\n\n")
-    tipo = "pdf" if re.search(r"\bpdf\b", bozza.get("testo", ""), re.I) else "docx"
+    intestazione = "" if tipo == "xlsx" else (
+        f"# {titolo}\n\nAssegnato da: {bozza.get('da', '')}\n"
+        + (f"Consegna: {bozza['scadenza'][:10]}\n" if bozza.get("scadenza") else "")
+        + f"Preparato da JV il {datetime.now():%d/%m/%Y}: controllalo prima di consegnarlo.\n\n")
     nome = re.sub(r"[^A-Za-z0-9À-ÿ ]+", "", "Compito " + titolo)[:45] + f" {datetime.now():%d-%m}"
     f = creatore.scrivi_file(tipo, intestazione + contenuto, nome)
     return {"fatto": True, "file": f,

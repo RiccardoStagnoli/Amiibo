@@ -1736,6 +1736,12 @@ def avvia():
     print(f"Pannello Jarvis attivo su http://localhost:{config.PORTA_PANNELLO}")
     threading.Thread(target=pianificatore, daemon=True).start()
     try:
+        import libri_scuola
+
+        libri_scuola.crea_cartelle()
+    except OSError as e:
+        print("Cartella libri di scuola:", e)
+    try:
         from waitress import serve
 
         # clear_untrusted_proxy_headers=False: serve per riconoscere le richieste inoltrate da internet

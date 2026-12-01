@@ -56,6 +56,7 @@ mostraRisposta = function (domanda, testo, errore) {
   const r = ultimaRispostaServer;
   ultimaRispostaServer = null;
   aggiungiJV(testo, errore, r && r.file, domanda);
+  if (r && Array.isArray(r.altri_file)) r.altri_file.forEach((f) => aggiungiJV('📎 ' + (f.titolo || f.nome), false, f, ''));
   const breve = testo.length > 140 || /\n/.test(testo) ? (testo.split(/(?<=[.!?])\s|\n/)[0].slice(0, 120) + ' …') : testo;
   mostra(breve, errore);
 };

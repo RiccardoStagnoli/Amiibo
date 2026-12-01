@@ -951,3 +951,12 @@ Prima di ogni risposta JV passa a Ollama i suoi **dati veri**: cosa ha messo nel
 ## Calendario con i dettagli
 
 Verifiche, interrogazioni e compiti finiscono in calendario con **materia, argomenti e prof**, es. "📝 Verifica Meccanica – ingranaggi e cinghie, cap. 5-6 (prof. Rossi)". Gli argomenti li prende solo da quello che è scritto (ClasseViva, Teams, WhatsApp): se non ci sono scrive "argomenti non indicati". Quando arrivano dettagli nuovi (il prof aggiunge gli argomenti, qualcuno scrive il capitolo nel gruppo) l'evento già in calendario viene **aggiornato**, non duplicato.
+
+## Libri di scuola e /compiti
+
+All'avvio Jarvis crea la cartella **`C:\Jarvis\libri di scuola`** con una sottocartella per materia (Italiano, Storia, Inglese, Matematica, Meccanica, Tecnologia Meccanica, Disegno e Progettazione, Sistemi e Automazione, …). Mettici i PDF e le foto dei libri e il materiale scolastico; puoi rinominare o aggiungere cartelle (il nome deve contenere la materia come la scrive ClasseViva).
+- **Foto** delle pagine: chiamale col numero di pagina (`pag 40.jpg`, `40.jpg`, `pagine 40-41.jpg`).
+- **PDF** dei libri: JV trova da solo il numero stampato sulle pagine (anche se il PDF ha copertina e indice). Se sbaglia, aggiungi al nome `+N`/`-N` (es. `Matematica +2.pdf`).
+
+Scrivi **/compiti** a JV: ti manda nella chat un **PDF** con tutti i compiti futuri di ClasseViva (materia, prof, consegna) seguito dalle **pagine del libro** citate ("pag. 40 e 41"), più i compiti che ha già svolto in **Word/Excel/PDF**. Se una pagina manca nella cartella te lo dice.
+Quando un compito chiede esercizi del libro e il PDF del libro c'è, JV ne legge il testo e prova a svolgerli; se il prof chiede Excel crea un file Excel.

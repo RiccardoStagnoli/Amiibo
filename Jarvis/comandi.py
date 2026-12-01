@@ -393,6 +393,7 @@ class Interprete:
              self.spam_spostati),
             (r"^(non (e|è) spam|non era spam|ripristina|rimetti (in arrivo )?(la )?(mail|email)?)\s*(n\.?|numero)?\s*(?P<n>\d+)$", self.non_spam),
             (r"^(smista|pulisci|sistema) (la )?(posta|mail|email|gmail)( adesso| ora)?$", self.smista_posta),
+            (r"^(/\s*compiti|pdf (dei|con i) compiti|mandami (il pdf de)?i compiti|fammi il pdf dei compiti)\s*[.!]*$", self.pdf_compiti),
             (r"^(togli|rimuovi|cancella|elimina) (dal|dal mio|dalla) (calendario|agenda)\s*(?P<cosa>.*)$", self.togli_calendario),
             (r"^(togli|rimuovi|cancella|elimina) (?P<cosa>.+?) (dal|dal mio) calendario$", self.togli_calendario),
             (r"^(cosa hai messo|cos'hai messo|che cosa hai messo) (nel|in) calendario\??$", self.calendario_aggiunti),
@@ -1092,6 +1093,29 @@ class Interprete:
             if testo and not testo.startswith("Dati insufficienti"):
                 return risposta(testo + "\n\n" + elenco, ia=True)
         return risposta(elenco)
+
+    def pdf_compiti(self, m=None):
+        """/compiti: PDF con tutti i compiti di ClasseViva + le pagine del libro; in piu' i compiti gia' fatti in Word/Excel."""
+        import libri_scuola
+
+        try:
+            pdf, riepilogo, digitali, avvisi = libri_scuola.crea_pdf_compiti()
+        except Exception as e:
+            return risposta(f"Non riesco a preparare i compiti: {e}", "errore")
+        righe = []
+        if pdf:
+            n = riepilogo.count("\n\n") if riepilogo else 0
+            righe.append(f"📚 Ecco il PDF con tutti i compiti e le pagine del libro: {pdf['nome']}.")
+        else:
+            righe.append("📚 " + riepilogo)
+        if digitali:
+            righe.append("Compiti già svolti da me (Word/Excel/PDF): " + ", ".join(f["nome"] for f in digitali) + ".")
+        if avvisi:
+            righe.append("⚠️ " + "; ".join(avvisi) + ". Mettile nella cartella «libri di scuola» della materia.")
+        file_principale = pdf or (digitali[0] if digitali else None)
+        altri = digitali if pdf else digitali[1:]
+        return risposta("\n".join(righe), **({"file": file_principale} if file_principale else {}),
+                        **({"altri_file": altri} if altri else {}))
 
     def togli_calendario(self, m):
         import calendario_auto
