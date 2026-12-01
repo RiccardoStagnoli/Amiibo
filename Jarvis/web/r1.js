@@ -1,6 +1,17 @@
 /* JARVIS - versione Rabbit R1: faccina, barra in basso, conversazioni salvate. */
 'use strict';
 
+// altezza vera dello schermo (il browser del Rabbit R1 non conosce "100dvh": senza questo la pagina si schiaccia in alto)
+function misuraAltezza() {
+  const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight || document.documentElement.clientHeight;
+  if (h > 100) document.documentElement.style.setProperty('--alt', Math.round(h) + 'px');
+}
+misuraAltezza();
+window.addEventListener('resize', misuraAltezza);
+window.addEventListener('orientationchange', () => setTimeout(misuraAltezza, 300));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', misuraAltezza);
+setTimeout(misuraAltezza, 500); setTimeout(misuraAltezza, 1500);
+
 const $ = (s) => document.querySelector(s);
 const faccia = $('#faccia');
 const occhi = $('#occhi');

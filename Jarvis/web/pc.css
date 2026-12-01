@@ -5,7 +5,7 @@ html, body { overflow: hidden; }
 body { font-size: 15px; }
 
 #app {
-  display: grid; height: 100dvh; box-sizing: border-box; padding: 12px 18px 16px; gap: 8px 22px;
+  display: grid; height: 100vh; height: var(--alt, 100vh); box-sizing: border-box; padding: 12px 18px 16px; gap: 8px 22px;
   grid-template-columns: minmax(300px, 38%) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
   grid-template-areas:

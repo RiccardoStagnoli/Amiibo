@@ -23,7 +23,9 @@ body { font-family: system-ui, "Segoe UI", Roboto, sans-serif; -webkit-tap-highl
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-#app { height: 100dvh; display: flex; flex-direction: column; padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
+/* altezza: 100vh per i browser vecchi (come quello del Rabbit R1, che non conosce dvh), poi l'altezza VERA
+   dello schermo misurata da r1.js (--alt) */
+#app { height: 100vh; height: var(--alt, 100vh); display: flex; flex-direction: column; padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
 
 /* ----------------------------- testa ----------------------------- */
 .testa { display: flex; align-items: center; gap: 8px; height: 32px; flex: none; }
@@ -456,7 +458,7 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .bandiera.si { background: var(--blu); color: #fff; }
 
 /* i giochi si adattano all'ALTEZZA dello schermo (sul R1 e' quella che manca) */
-#giochi { --spazio: calc(100dvh - 104px); }
+#giochi { --spazio: calc(100vh - 104px); --spazio: calc(var(--alt, 100vh) - 104px); }
 .scacchiera { width: min(100%, var(--spazio)); }
 .forza4 { width: min(100%, calc((var(--spazio) - 8px) * 7 / 6)); }
 .memory { width: min(100%, var(--spazio)); }

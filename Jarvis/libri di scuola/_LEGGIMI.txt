@@ -1,0 +1,11 @@
+LIBRI DI SCUOLA
+
+Metti in ogni cartella i PDF e le foto dei libri di quella materia (e il materiale: dispense, schemi, appunti).
+Puoi creare altre cartelle: il nome deve contenere il nome della materia come lo scrive ClasseViva
+(es. "Tecnologia Meccanica" per "TECNOLOGIE MECCANICHE DI PROCESSO E PRODOTTO" va bene).
+
+FOTO delle pagine: chiamale con il numero di pagina, es. "pag 40.jpg" oppure "40.jpg" oppure "pagine 40-41.jpg".
+PDF dei libri: JV cerca da solo il numero stampato sulle pagine. Se sbaglia, aggiungi al nome del file
+"+N" o "-N", es. "Matematica +2.pdf" se la pagina 1 del libro e' la pagina 3 del PDF.
+
+Scrivi /compiti a JV: ti manda un PDF con tutti i compiti e le pagine del libro da fare.
