@@ -393,6 +393,8 @@ class Interprete:
              self.spam_spostati),
             (r"^(non (e|è) spam|non era spam|ripristina|rimetti (in arrivo )?(la )?(mail|email)?)\s*(n\.?|numero)?\s*(?P<n>\d+)$", self.non_spam),
             (r"^(smista|pulisci|sistema) (la )?(posta|mail|email|gmail)( adesso| ora)?$", self.smista_posta),
+            (r"^(vota|rispondi al sondaggio( con)?|al sondaggio rispondi)\s+(?P<s>.+)$", self.vota_sondaggio),
+            (r"^(sondaggi|che sondaggi ci sono|sondaggi da votare|mostra (i )?sondaggi)\??$", self.vota_sondaggio),
             (r"^(/\s*compiti|pdf (dei|con i) compiti|mandami (il pdf de)?i compiti|fammi il pdf dei compiti)\s*[.!]*$", self.pdf_compiti),
             (r"^(togli|rimuovi|cancella|elimina) (dal|dal mio|dalla) (calendario|agenda)\s*(?P<cosa>.*)$", self.togli_calendario),
             (r"^(togli|rimuovi|cancella|elimina) (?P<cosa>.+?) (dal|dal mio) calendario$", self.togli_calendario),
@@ -673,19 +675,32 @@ class Interprete:
         chat = [c for c in self.s["wa"]("chat") if c["non_letti"] > 0]
         if not chat:
             return risposta("Nessun messaggio WhatsApp non letto.", whatsapp="leggi")
-        parti = []
+        parti, immagini = [], []
         for c in chat[:6]:
             try:
                 msg = [x for x in self.s["wa"](f"messaggi?chat={urllib.parse.quote(c['id'])}&n={min(c['non_letti'], 5)}")
                        if not x.get("da_me")]
             except Exception:
                 msg = []
+            # foto: JV le copia da WhatsApp e te le fa vedere nella chat
+            for x in msg[-min(c["non_letti"], 5):]:
+                if x.get("tipo") in ("image", "sticker") and len(immagini) < 8:
+                    try:
+                        f = self.s["wa"]("foto?msg=" + urllib.parse.quote(x["id"])).get("file")
+                    except Exception:
+                        f = None
+                    if f:
+                        da = c["nome"] + (f" ({x['autore']})" if c.get("gruppo") and x.get("autore") else "")
+                        immagini.append({"nome": f"Foto da {da}", "url": "/api/wa_foto/" + f, "immagine": True,
+                                         "didascalia": (x.get("testo") or "").replace("[Foto]", "").strip()})
             testi = " / ".join((f"{x['autore']}: " if c.get("gruppo") and x.get("autore") else "") + (x.get("testo") or "[media]")
                                for x in msg[-min(c["non_letti"], 5):])
             parti.append(f"{c['nome']} ({c['non_letti']}): {testi or c.get('ultimo', '')}")
         altre = f" Altre {len(chat) - 6} chat con messaggi non letti." if len(chat) > 6 else ""
-        return risposta(f"{len(chat)} chat con messaggi non letti.\n" + "\n".join(parti) + altre, azione_pannello="rapporto",
-                        whatsapp="leggi")
+        extra = {"immagini": immagini} if immagini else {}
+        foto_txt = f"\n📷 {len(immagini)} foto: te le mostro qui sotto." if immagini else ""
+        return risposta(f"{len(chat)} chat con messaggi non letti.\n" + "\n".join(parti) + altre + foto_txt,
+                        azione_pannello="rapporto", whatsapp="leggi", **extra)
 
     # ------------------------------ file e immagini ------------------------------
     def crea_file(self, m):
@@ -1093,6 +1108,25 @@ class Interprete:
             if testo and not testo.startswith("Dati insufficienti"):
                 return risposta(testo + "\n\n" + elenco, ia=True)
         return risposta(elenco)
+
+    def vota_sondaggio(self, m=None):
+        import sondaggi
+
+        lista = sondaggi.in_attesa()
+        if not lista:
+            return risposta("Nessun sondaggio WhatsApp da votare.")
+        s = lista[-1]  # il piu' recente
+        scelta = (m.groupdict().get("s") if m else None) or ""
+        if not scelta:
+            return risposta(sondaggi.testo(s), sondaggio={k: s.get(k) for k in ("id", "domanda", "opzioni", "multipla", "chat_nome")})
+        scelte = sondaggi.trova_scelte(s, scelta)
+        if not scelte:
+            return risposta(errore_utente("Quella risposta non c'è.") + "\n" + sondaggi.testo(s), "errore_utente")
+        try:
+            sondaggi.vota(s["id"], scelte, self.s["wa"])
+        except Exception as e:
+            return risposta(f"Non sono riuscito a votare: {e}", "errore")
+        return risposta(f"🗳️ Votato «{', '.join(scelte)}» nel sondaggio «{s.get('domanda', '')}».", whatsapp="invia")
 
     def pdf_compiti(self, m=None):
         """/compiti: PDF con tutti i compiti di ClasseViva + le pagine del libro; in piu' i compiti gia' fatti in Word/Excel."""

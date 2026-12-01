@@ -874,6 +874,8 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
     mostra(r.whatsapp === 'invia' ? 'Invio…' : 'Leggo WhatsApp…');
     setTimeout(() => mostraRisposta(testo, r.testo, errore), 2700);
   } else mostraRisposta(testo, r.testo, errore);
+  if (r.sondaggio) mostraSondaggio(r.sondaggio);
+  if (Array.isArray(r.immagini) && r.immagini.length) setTimeout(() => mostraImmagini(r.immagini), r.whatsapp && eLunga(r.testo) ? 2900 : 60);
   umorePerEsito(r.esito, r.testo);
   if (r.whatsapp) mostraSpeciale(r.whatsapp === 'invia' ? 'wa_invia' : 'wa_leggi'); // JV diventa una nuvoletta di chat
   else if (r.meteo && r.meteo.tipo) mostraMeteo(r.meteo.tipo); // JV diventa il sole, la nuvola, la pioggia...
@@ -1259,6 +1261,67 @@ async function avvioJV() {
   setInterval(controllaAnnunci, 20000);
 }
 
+// foto ricevute su WhatsApp: JV le mostra sotto il testo (modalita' videochiamata, testo a tutto schermo)
+function mostraImmagini(lista) {
+  if (!app.classList.contains('chiamata')) apriChiamata('', didascalia.textContent || '', false);
+  const t = $('#lungo-testo');
+  lista.forEach((f) => {
+    const box = document.createElement('figure');
+    box.className = 'foto-wa';
+    const img = document.createElement('img');
+    img.src = f.url; img.alt = f.nome; img.loading = 'lazy';
+    img.addEventListener('click', () => window.open(f.url, '_blank'));
+    const cap = document.createElement('figcaption');
+    cap.textContent = f.nome + (f.didascalia ? ': ' + f.didascalia : '');
+    box.append(img, cap);
+    t.append(box);
+  });
+}
+
+// sondaggi WhatsApp: le risposte come pulsanti; tocchi e JV vota su WhatsApp
+function contenitoreSondaggio() {
+  let c = document.getElementById('scelte-sondaggio');
+  if (!c) {
+    c = document.createElement('div');
+    c.id = 'scelte-sondaggio';
+    const prima = document.getElementById('banner-voce') || document.getElementById('barra');
+    prima.parentNode.insertBefore(c, prima);
+  }
+  return c;
+}
+function mostraSondaggio(s) {
+  if (!s || !Array.isArray(s.opzioni) || !s.opzioni.length) return;
+  const c = contenitoreSondaggio();
+  c.innerHTML = '';
+  c.hidden = false;
+  const scelte = new Set();
+  const conferma = document.createElement('button');
+  conferma.className = 'conferma'; conferma.textContent = '✓ Vota'; conferma.hidden = true;
+  const vota = async (opzioni) => {
+    c.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    let r;
+    try { r = await api('/api/sondaggi/vota', { id: s.id, opzioni }); } catch (e) { r = { testo: e.message, esito: 'errore' }; }
+    c.hidden = true;
+    mostraRisposta('', r.testo, r.esito === 'errore');
+    if (r.esito !== 'errore') { umore('felice', 1500); if (r.whatsapp && typeof mostraSpeciale === 'function') mostraSpeciale('wa_invia'); }
+  };
+  s.opzioni.forEach((o, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = `${i + 1}. ${o}`;
+    b.addEventListener('click', () => {
+      if (!s.multipla) { vota([o]); return; }
+      if (scelte.has(o)) scelte.delete(o); else scelte.add(o);
+      b.classList.toggle('scelta', scelte.has(o));
+      conferma.hidden = !scelte.size;
+    });
+    c.append(b);
+  });
+  conferma.addEventListener('click', () => vota([...scelte]));
+  const chiudi = document.createElement('button');
+  chiudi.textContent = '✕'; chiudi.title = 'Dopo'; chiudi.addEventListener('click', () => { c.hidden = true; });
+  c.append(conferma, chiudi);
+}
+
 // avvisi che JV ti da' da solo (compiti fatti, cose messe in calendario...)
 let ultimoAnnuncioJV = null;
 async function controllaAnnunci() {
@@ -1272,6 +1335,7 @@ async function controllaAnnunci() {
 function mostraAnnuncio(a) {
   if (occupato) { setTimeout(() => mostraAnnuncio(a), 4000); return; }
   mostraRisposta('', a.testo + (a.file ? `\n(File: ${a.file.nome} – te l'ho mandato anche su WhatsApp)` : ''), false);
+  if (a.sondaggio) mostraSondaggio(a.sondaggio);
   try { nota(988, 988, 0, 0.1, 'sine', 0.05); nota(1319, 1319, 0.1, 0.16, 'sine', 0.05); } catch { /* audio */ }
 }
 

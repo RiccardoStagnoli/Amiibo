@@ -163,4 +163,10 @@ function impostaAttivazione(acceso) {
 mostraAnnuncio = function (a) {
   aggiungiJV(a.testo, false, a.file || null, '');
   mostra(a.testo.split('\n')[0].slice(0, 120));
+  if (a.sondaggio) mostraSondaggio(a.sondaggio);
+};
+
+// foto ricevute su WhatsApp: nella chat, come immagini
+mostraImmagini = function (lista) {
+  lista.forEach((f) => aggiungiJV('📷 ' + f.nome + (f.didascalia ? ': ' + f.didascalia : ''), false, { ...f, immagine: true }, ''));
 };

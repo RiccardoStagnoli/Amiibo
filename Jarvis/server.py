@@ -258,6 +258,34 @@ def annuncia(testo, **extra):
         del _annunci[:-100]
 
 
+@app.route("/api/wa_foto/<nome>")
+@richiede_accesso
+def api_wa_foto(nome):
+    """Foto ricevute su WhatsApp, scaricate quando chiedi i messaggi a JV."""
+    if not re.fullmatch(r"[A-Za-z0-9]{1,40}\.(jpg|png|webp|gif)", nome):
+        abort(404)
+    return send_from_directory(os.path.join(CARTELLA_DATI, "whatsapp_foto"), nome)
+
+
+@app.route("/api/sondaggi/vota", methods=["POST"])
+@richiede_accesso
+def api_sondaggi_vota():
+    import sondaggi
+
+    d = request.get_json(silent=True) or {}
+    s = next((x for x in sondaggi.in_attesa(7) if x["id"] == d.get("id")), None)
+    if not s:
+        return jsonify(testo="Sondaggio non trovato o già votato.", esito="errore")
+    scelte = [o for o in (d.get("opzioni") or []) if o in s.get("opzioni", [])]
+    if not scelte:
+        return jsonify(testo="Risposta non valida.", esito="errore")
+    try:
+        sondaggi.vota(s["id"], scelte, wa)
+    except Exception as e:
+        return jsonify(testo=f"Non sono riuscito a votare: {e}", esito="errore")
+    return jsonify(testo=f"🗳️ Votato «{', '.join(scelte)}» su WhatsApp.", esito="ok", whatsapp="invia")
+
+
 @app.route("/api/notifiche")
 @richiede_accesso
 def api_notifiche():
@@ -999,6 +1027,13 @@ def pianificatore():
                         threading.Thread(target=_svolgi_compiti, args=(nuove,), daemon=True).start()
                 if getattr(config, "CALENDARIO_AUTOMATICO", True):
                     threading.Thread(target=_calendario_scuola, daemon=True).start()
+            try:  # sondaggi WhatsApp (non 5AM): JV propone le risposte
+                import sondaggi
+
+                for so in sondaggi.da_annunciare():
+                    annuncia(sondaggi.testo(so), jv=True, sondaggio={k: so.get(k) for k in ("id", "domanda", "opzioni", "multipla", "chat_nome")})
+            except Exception as e:
+                print("Sondaggi:", e)
             ogni_spam = getattr(config, "GMAIL_SPAM_OGNI_MINUTI", 10) * 60
             if getattr(config, "GMAIL_SPAM_AUTOMATICO", False) and time.time() - ultimo_spam > ogni_spam:
                 ultimo_spam = time.time()

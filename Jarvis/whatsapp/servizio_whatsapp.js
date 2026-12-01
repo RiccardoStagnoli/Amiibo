@@ -292,22 +292,37 @@ function sceltaSondaggio(opzioni, regola) {
   return opzioni[opzioni.length - 1]; // altrimenti l'ultima opzione
 }
 async function votoAutomatico(msg, nomeChat) {
+  let votoFatto = false;
   const regola = (impostazioni.sondaggi_auto || []).find((r) =>
     new RegExp('(^|[^a-z0-9])' + r.gruppo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)', 'i').test(nomeChat || ''));
-  if (!regola) return;
+  if (!regola) return false;
   const opzioni = (msg.pollOptions || []).map((o) => o.name);
   const scelta = sceltaSondaggio(opzioni, regola.scelta);
-  if (!scelta) return;
+  if (!scelta) return false;
   await msg.vote([scelta]);
   log(`Sondaggio in ${nomeChat}: votato "${scelta}"`);
   try { // registro delle azioni automatiche di JV (lo legge l'IA per rispondere a "hai votato?")
     fs.appendFileSync(path.join(CARTELLA_DATI, 'azioni_jv.jsonl'), JSON.stringify({ ora: new Date().toISOString(), tipo: 'whatsapp',
       dettaglio: `votato «${scelta}» nel sondaggio «${msg.pollName || msg.body}» del gruppo ${nomeChat}` }) + '\n');
   } catch { /* facoltativo */ }
+  votoFatto = true;
   try {
     await client.sendMessage(client.info.wid._serialized,
       `🗳️ Sondaggio «${msg.pollName || msg.body}» nel gruppo ${nomeChat}: ho votato «${scelta}».`);
   } catch { /* avviso facoltativo */ }
+  return votoFatto;
+}
+
+// sondaggi da proporre a Riccardo (li legge Jarvis: dati/sondaggi_in_attesa.json)
+const FILE_SONDAGGI = path.join(CARTELLA_DATI, 'sondaggi_in_attesa.json');
+function sondaggioDaProporre(msg, nomeChat, autore, gruppo) {
+  try {
+    const lista = leggiJson(FILE_SONDAGGI, []);
+    lista.push({ id: msg.id._serialized, chat: msg.from, chat_nome: nomeChat, autore: gruppo ? autore : nomeChat,
+      domanda: msg.pollName || msg.body, opzioni: (msg.pollOptions || []).map((o) => o.name),
+      multipla: Boolean(msg.allowMultipleAnswers), ora: ora() });
+    scriviJson(FILE_SONDAGGI, lista.slice(-30));
+  } catch (e) { log('Sondaggio non salvato: ' + e.message); }
 }
 
 client.on('message', async (msg) => {
@@ -335,8 +350,13 @@ client.on('message', async (msg) => {
     });
     salvaArchivio();
 
-    if (msg.type === 'poll_creation' && gruppo) {
-      try { await votoAutomatico(msg, nomeChat); } catch (e) { log('Voto automatico non riuscito: ' + e.message); }
+    if (msg.type === 'poll_creation') {
+      let votato = false;
+      if (gruppo) {
+        try { votato = await votoAutomatico(msg, nomeChat); } catch (e) { log('Voto automatico non riuscito: ' + e.message); }
+      }
+      // gli altri sondaggi: JV ti propone le risposte e vota quella che scegli tu
+      if (!votato) sondaggioDaProporre(msg, nomeChat, autore, gruppo);
     }
 
     if (rispostaAutoAttiva(msg.from)) {
@@ -416,10 +436,33 @@ async function serializzaMessaggio(m) {
     testo: descriviTesto(m),
     vocale: salvato?.vocale || null,
     sondaggio: sondaggioDi(m),
+    ha_media: Boolean(m.hasMedia),
   };
 }
 
+// foto dei messaggi: scaricate solo quando servono (quando chiedi i messaggi a JV) e tenute in dati/whatsapp_foto
+const CARTELLA_FOTO = path.join(CARTELLA_DATI, 'whatsapp_foto');
+const ESTENSIONI = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+async function fotoDelMessaggio(id) {
+  fs.mkdirSync(CARTELLA_FOTO, { recursive: true });
+  const base = String(id).replace(/[^A-Za-z0-9]/g, '').slice(-40);
+  const gia = fs.readdirSync(CARTELLA_FOTO).find((n) => n.startsWith(base + '.'));
+  if (gia) return gia;
+  const m = await client.getMessageById(id);
+  if (!m || !m.hasMedia || !['image', 'sticker'].includes(m.type)) return null;
+  const media = await m.downloadMedia();
+  if (!media || !media.data) return null;
+  const est = ESTENSIONI[media.mimetype] || 'jpg';
+  const dati = Buffer.from(media.data, 'base64');
+  if (dati.length > 12 * 1024 * 1024) return null;
+  const nome = `${base}.${est}`;
+  fs.writeFileSync(path.join(CARTELLA_FOTO, nome), dati);
+  return nome;
+}
+
 const rotte = {
+  'GET /foto': async (_b, q) => ({ file: await fotoDelMessaggio(q.get('msg')) }),
+
   'GET /stato': async () => ({
     pronto,
     qr: qrAttuale ? await QRCode.toDataURL(qrAttuale, { width: 360, margin: 2 }) : null,
