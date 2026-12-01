@@ -258,6 +258,62 @@ def annuncia(testo, **extra):
         del _annunci[:-100]
 
 
+@app.route("/api/battuta")
+@richiede_accesso
+def api_battuta():
+    import intrattenimento
+
+    return jsonify(testo=intrattenimento.battuta())
+
+
+@app.route("/api/idee", methods=["GET", "POST"])
+@richiede_accesso
+def api_idee():
+    import idee
+
+    if request.method == "POST":
+        idee.aggiungi((request.get_json(silent=True) or {}).get("testo", ""))
+    return jsonify(idee.elenco())
+
+
+@app.route("/api/idee/modifica", methods=["POST"])
+@richiede_accesso
+def api_idee_modifica():
+    import idee
+
+    d = request.get_json(silent=True) or {}
+    return jsonify(idee.modifica(str(d.get("id", "")), d.get("fatto"), bool(d.get("elimina"))))
+
+
+@app.route("/api/foto/converti", methods=["POST"])
+@richiede_accesso
+def api_foto_converti():
+    """Foto che il browser non sa aprire (HEIC dei telefoni, TIFF...): la converte in JPEG."""
+    import base64
+    import io
+
+    dati = request.get_data(cache=False)
+    if not dati or len(dati) > 40 * 1024 * 1024:
+        return jsonify(errore="Foto vuota o troppo grande (max 40 MB)."), 400
+    try:
+        from PIL import Image, ImageOps
+
+        try:
+            import pillow_heif
+
+            pillow_heif.register_heif_opener()
+        except ImportError:
+            pass
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(dati))).convert("RGB")
+        img.thumbnail((1600, 1600))
+        out = io.BytesIO()
+        img.save(out, "JPEG", quality=85)
+    except Exception as e:
+        return jsonify(errore=f"Formato non leggibile ({e.__class__.__name__}). Se è HEIC: esegui installa.bat per "
+                              "aggiungere il supporto, oppure sul telefono imposta la fotocamera su JPEG."), 415
+    return jsonify(immagine="data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode())
+
+
 @app.route("/api/wa_foto/<nome>")
 @richiede_accesso
 def api_wa_foto(nome):
@@ -1544,7 +1600,23 @@ def api_foto_analizza():
                 ris = interprete.esegui(testo.replace("\n", " "))
                 r = {"testo": f"Ho letto: {testo}{dubbi}\n\n{ris['testo']}", "esito": ris["esito"]}
     elif azione == "descrivi":
-        r = _descrivi_foto(immagine)
+        import vista
+
+        r = vista.descrivi(immagine)
+    elif azione == "domanda":  # "rispondi alla domanda 2 usando il libro di meccanica", "cos'e' questo pezzo?"
+        import libri_scuola
+        import vista
+
+        richiesta = (d.get("testo") or "").strip()
+        materia = libri_scuola.materia_da_frase(richiesta)
+        if materia:
+            testo_foto = vista.leggi_testo(immagine)
+            r = libri_scuola.rispondi_con_libro(richiesta, materia, testo_foto)
+            if testo_foto:
+                r["testo"] = r["testo"] + f"\n\n(Testo che ho letto nella foto: {testo_foto[:300]}{'…' if len(testo_foto) > 300 else ''})"
+        else:
+            r = vista.descrivi(immagine, richiesta)
+        azione = "domanda: " + richiesta[:60]
     else:
         return jsonify(errore="Azione sconosciuta"), 400
     if "conversazione" in d:

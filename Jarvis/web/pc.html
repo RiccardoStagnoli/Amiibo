@@ -103,6 +103,7 @@
   <input id="cerca-conv" class="cerca" placeholder="Cerca nelle conversazioni" aria-label="Cerca nelle conversazioni">
   <div id="lista-conv" class="lista-conv"></div>
   <button class="nuova piede" id="btn-menu-wa">💬 WhatsApp</button>
+  <button class="nuova" id="btn-menu-idee">📝 Idee e miglioramenti</button>
   <button class="nuova" id="btn-menu-giochi">🎮 Giochi</button>
   <button class="nuova" id="btn-impostazioni">⚙ Impostazioni</button>
 </aside>
@@ -126,6 +127,7 @@
   <div class="camera-sotto azioni-foto" id="camera-azioni" hidden>
     <button type="button" data-azione="scritta">Leggi la scritta</button>
     <button type="button" data-azione="esercizio">Risolvi l'esercizio</button>
+    <button type="button" data-azione="chiedi">❓ Chiedi (es. domanda 2 col libro)</button>
     <button type="button" data-azione="descrivi">Cos'è?</button>
     <button type="button" data-azione="salva">Salva</button>
     <button type="button" data-azione="rifai">Rifai</button>
@@ -178,6 +180,21 @@
     <p class="nota-imp" id="info-imp"></p>
   </div>
 </aside>
+
+<section id="idee-vista" hidden>
+  <div class="menu-testa">
+    <button class="tasto-icona" id="btn-idee-chiudi" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong>📝 Idee e miglioramenti</strong>
+    <span></span>
+  </div>
+  <form id="idee-nuova" class="wa-scrivi" autocomplete="off">
+    <input id="idee-testo" placeholder="Nuova idea o miglioramento…" aria-label="Nuova idea">
+    <button type="submit" aria-label="Aggiungi">＋</button>
+  </form>
+  <div id="idee-lista" class="lista-conv"></div>
+</section>
 
 <section id="wa-vista" hidden>
   <div class="menu-testa">

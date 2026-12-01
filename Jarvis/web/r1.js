@@ -689,6 +689,10 @@ async function reazioneMeme(chiave, aVoce, frase) {
 async function memeLocale(testo, aVoce) {
   const t = testo.toLowerCase().trim();
   if (/^(prova|testa|controlla) (il )?microfono$/.test(t)) { await provaMicrofono(); return true; }
+  if (/^(intrattienimi|intrattenimi|fammi divertire|divertimi|fammi compagnia|fai il comico|show|raccontami (delle |qualche |un po' di )?barzellette|fammi ridere tanto)[.!]*$/.test(t)) {
+    intrattieni(aVoce); return true;
+  }
+  if (/^(idee|apri (le )?idee|miglioramenti|apri (i )?miglioramenti)$/.test(t)) { apriIdee(); return true; }
   const waApri = t.match(/^(?:apri|mostra|fammi vedere|vai su|entra in|scorri)\s+(?:i messaggi di |la chat (?:di|con) |chat (?:di|con) |whatsapp(?: di| con)? )?(.*)$/);
   if (/^(apri |mostra |vai su |entra in )?(whatsapp|chat whatsapp|le chat|i messaggi whatsapp|la chat di whatsapp)$/.test(t)) { apriWhatsapp(); return true; }
   if (waApri && /^(apri|mostra|fammi vedere|scorri)\s+(i messaggi di|la chat (di|con)|chat (di|con)|whatsapp (di|con))\s+/.test(t)) { apriWhatsapp(waApri[1]); return true; }
@@ -839,6 +843,7 @@ async function invia(testo, aVoce, foto = null) {
 }
 
 async function eseguiRichiesta(testo, aVoce, foto = null) {
+  if (typeof fermaShow === 'function') fermaShow(); // scrivi qualcosa: lo show si ferma
   mostraSuggerimenti(false);
   if (!foto) ultimaDomanda = testo;
   ultimaAttivita = Date.now();
@@ -865,7 +870,7 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
   try {
     const comando = /^(rapporto|novit[aà])$/i.test(testo) ? 'riepilogo' : testo;
     r = foto
-      ? await api('/api/foto/analizza', { immagine: foto.foto, azione: foto.azione, conversazione: idConversazione || '' })
+      ? await api('/api/foto/analizza', { immagine: foto.foto, azione: foto.azione, testo: foto.testo || '', conversazione: idConversazione || '' })
       : await api('/api/comando', { testo: comando, conversazione: idConversazione || '', umore: umorePrima, irritazione });
     if (r.conversazione) { idConversazione = r.conversazione; memoria.scrivi('jarvis_r1_conv', idConversazione); }
   } catch (e) {
@@ -902,12 +907,19 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
 
 // ----------------------------- barra -----------------------------
 let allegato = null;
+let fotoPerDomanda = null; // foto scattata/scelta con "❓ Chiedi": va insieme al prossimo messaggio
 
 $('#barra').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (allegato) { await caricaAllegato(); return; }
   const t = campo.value;
   campo.value = ''; aggiornaBarra();
+  if (fotoPerDomanda && t.trim()) {
+    const foto = fotoPerDomanda;
+    fotoPerDomanda = null; campo.placeholder = 'Scrivi a JV';
+    await invia('📷 ' + t.trim(), false, { azione: 'domanda', foto, testo: t.trim() });
+    return;
+  }
   await invia(t, false);
 });
 
@@ -1153,15 +1165,25 @@ async function apriCamera() {
 // foto scelta dalla galleria: ridimensionata (max 1280 px) e mostrata con le stesse azioni della fotocamera
 let daGalleria = false;
 async function apriFotoDaGalleria(file) {
+  const caricaImg = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; });
   const url = URL.createObjectURL(file);
+  let img = null;
+  try { img = await caricaImg(url); } catch { /* il browser non conosce il formato (es. HEIC): lo converte il PC */ }
+  finally { URL.revokeObjectURL(url); }
+  if (!img) {
+    mostra('Converto la foto…');
+    try {
+      const r = await api('/api/foto/converti', file, true);
+      img = await caricaImg(r.immagine);
+    } catch (e) { mostra('Non riesco ad aprire questa foto: ' + e.message, true); return; }
+  }
   try {
-    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
     const tela = $('#camera-tela');
     const scala = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
     tela.width = Math.round(img.naturalWidth * scala); tela.height = Math.round(img.naturalHeight * scala);
     tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
     fotoScattata = tela.toDataURL('image/jpeg', 0.85);
-  } catch { mostra('Non riesco ad aprire questa foto.', true); return; } finally { URL.revokeObjectURL(url); }
+  } catch (e) { mostra('Non riesco ad aprire questa foto: ' + e.message, true); return; }
   daGalleria = true;
   $('#camera').hidden = false;
   $('#camera-video').hidden = true;
@@ -1196,6 +1218,13 @@ $('#camera-azioni').addEventListener('click', async (e) => {
   if (azione === 'rifai') { if (daGalleria) { chiudiCamera(); $('#file').click(); } else apriCamera(); return; }
   const foto = fotoScattata;
   chiudiCamera();
+  if (azione === 'chiedi') { // la foto resta pronta: scrivi cosa vuoi (es. "rispondi alla domanda 2 usando il libro di meccanica")
+    fotoPerDomanda = foto;
+    campo.placeholder = '📷 Cosa faccio con la foto?';
+    mostra('Foto pronta. Scrivi cosa vuoi, es. «rispondi alla domanda 2 usando il libro di meccanica».');
+    campo.focus();
+    return;
+  }
   if (azione === 'salva') {
     const blob = await (await fetch(foto)).blob();
     allegato = new File([blob], `foto_${Date.now()}.jpg`, { type: 'image/jpeg' });
@@ -1641,3 +1670,69 @@ $('#wa-scrivi').addEventListener('submit', async (e) => {
   catch (err) { mostra('Non inviato: ' + err.message, true); }
   apriChatWa(waStato.chat, waStato.n);
 });
+
+
+// =========================================================================
+// IDEE E MIGLIORAMENTI (agenda delle cose da migliorare)
+// =========================================================================
+async function apriIdee() {
+  $('#menu').hidden = true;
+  $('#idee-vista').hidden = false;
+  let lista = [];
+  try { lista = await api('/api/idee'); } catch (e) { $('#idee-lista').innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
+  disegnaIdee(lista);
+}
+function disegnaIdee(lista) {
+  const box = $('#idee-lista');
+  box.innerHTML = '';
+  const ordinate = [...lista.filter((x) => !x.fatto).reverse(), ...lista.filter((x) => x.fatto).reverse()];
+  if (!ordinate.length) box.innerHTML = '<p class="vuoto">Nessuna idea. Scrivila qui sopra, oppure di\' a JV «idea: …».</p>';
+  for (const x of ordinate) {
+    const riga = document.createElement('label');
+    riga.className = 'idea' + (x.fatto ? ' fatta' : '');
+    const c = document.createElement('input'); c.type = 'checkbox'; c.checked = x.fatto;
+    c.addEventListener('change', async () => disegnaIdee(await api('/api/idee/modifica', { id: x.id, fatto: c.checked })));
+    const t = document.createElement('span'); t.innerHTML = `${esc(x.testo)}<small>${esc(x.creata || '')}</small>`;
+    const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕'; del.title = 'Elimina';
+    del.addEventListener('click', async (e) => { e.preventDefault(); disegnaIdee(await api('/api/idee/modifica', { id: x.id, elimina: true })); });
+    riga.append(c, t, del);
+    box.append(riga);
+  }
+}
+$('#btn-menu-idee').addEventListener('click', apriIdee);
+$('#btn-idee-chiudi').addEventListener('click', () => { $('#idee-vista').hidden = true; });
+$('#idee-nuova').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const t = $('#idee-testo').value.trim();
+  if (!t) return;
+  $('#idee-testo').value = '';
+  disegnaIdee(await api('/api/idee', { testo: t }));
+});
+
+// =========================================================================
+// INTRATTIENIMI: battute a raffica con i meme (tocca lo schermo o scrivi qualcosa per smettere)
+// =========================================================================
+let intrattenimento = null;
+async function intrattieni(aVoce) {
+  const id = Symbol('show');
+  intrattenimento = id;
+  const memeAllegri = ['risata', 'boom', 'huh', 'siuuu', 'gattoballa', 'sus', 'epico', 'noot', 'sideeye', 'scheletro', 'triangolo',
+    'bottiglia', 'sorriso', 'tromba', 'parkour', 'orso', 'kowalski'].filter((k) => typeof MEME !== 'undefined' && MEME[k]);
+  mostra('🎭 Show di JV! (tocca la faccia o scrivi qualcosa per fermarmi)');
+  await pausa(1500);
+  for (let i = 0; i < 8 && intrattenimento === id; i++) {
+    let t = '';
+    try { t = (await api('/api/battuta')).testo; } catch { t = 'Il mio repertorio è in manutenzione. Come la mia autostima.'; }
+    if (intrattenimento !== id) break;
+    const k = memeAllegri[Math.floor(Math.random() * memeAllegri.length)];
+    if (k) mostraMeme(k, 4200, 'felice');
+    mostra(t);
+    if (typeof aggiungiJV === 'function') aggiungiJV('🎭 ' + t); // su PC anche nella chat
+    if (aVoce || prefServer.voce_sempre) await parla(t);
+    await pausa(Math.max(4500, t.length * 70));
+  }
+  if (intrattenimento === id) { nascondiMeme(); mostra('Fine dello show. Applausi, grazie.'); umore('felice', 2000); }
+  intrattenimento = null;
+}
+const fermaShow = () => { if (intrattenimento) { intrattenimento = null; nascondiMeme(); } };
+faccia.addEventListener('pointerdown', fermaShow);

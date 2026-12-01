@@ -313,3 +313,109 @@ def testo_pagine(materia, testo, massimo=6000):
         if t:
             parti.append(f"[Pagina {numero}]\n{t}")
     return "\n\n".join(parti)[:massimo]
+
+
+# ------------------------------------------------------------------ cercare dentro i libri (per rispondere alle domande)
+CARTELLA_TESTI = os.path.join(CARTELLA, "dati", "libri_testo")
+
+
+def _pagine_testo(percorso):
+    """Testo di ogni pagina del PDF (letto una volta, poi salvato). [(pagina_stampata, testo)]."""
+    import hashlib
+    from pypdf import PdfReader
+
+    os.makedirs(CARTELLA_TESTI, exist_ok=True)
+    chiave = hashlib.sha1(f"{percorso}|{os.path.getmtime(percorso)}".encode()).hexdigest()[:16]
+    cache = os.path.join(CARTELLA_TESTI, chiave + ".json")
+    if os.path.exists(cache):
+        with open(cache, encoding="utf-8") as f:
+            return json.load(f)
+    try:
+        scost, _ = _scostamento_pdf(percorso)
+    except Exception:
+        scost = -1
+    pagine = []
+    for i, p in enumerate(PdfReader(percorso).pages):
+        try:
+            t = (p.extract_text() or "").strip()
+        except Exception:
+            t = ""
+        if t:
+            pagine.append([i - scost, t])
+    with open(cache, "w", encoding="utf-8") as f:
+        json.dump(pagine, f, ensure_ascii=False)
+    return pagine
+
+
+def materia_da_frase(frase):
+    """'usando il libro di meccanica' -> 'meccanica' (None se non c'e' un libro nella frase)."""
+    m = re.search(r"\b(?:libro|libri|manuale|testo)\s+(?:di|del|della|dello|dei|delle)\s+([a-zà-ù' ]{3,40}?)(?=[,.;:!?]|\s+(?:e|per|a|alla|al|sulla|sul)\s|$)",
+                  frase or "", re.I)
+    return m.group(1).strip() if m else None
+
+
+def cerca(materia, domanda, quanti=4):
+    """Le pagine dei libri di quella materia piu' pertinenti alla domanda: [{'file','pagina','testo','punti'}]."""
+    from meccanica import _parole
+    import math
+
+    cartella = cartella_materia(materia)
+    if not cartella:
+        return []
+    pagine = []
+    for radice, _, files in os.walk(cartella):
+        for n in files:
+            if n.lower().endswith(".pdf"):
+                try:
+                    pagine += [{"file": n, "pagina": num, "testo": t} for num, t in _pagine_testo(os.path.join(radice, n))]
+                except Exception:
+                    continue
+    if not pagine:
+        return []
+    documenti = [Counter(_parole(p["testo"])) for p in pagine]
+    df = Counter()
+    for d in documenti:
+        df.update(d.keys())
+    n = len(documenti)
+    media = sum(sum(d.values()) for d in documenti) / n or 1
+    termini = set(_parole(domanda, con_sinonimi=True))
+    punti = []
+    for i, d in enumerate(documenti):
+        lung = sum(d.values()) or 1
+        s = sum(math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5)) * d[t] * 2.5 / (d[t] + 1.5 * (0.25 + 0.75 * lung / media))
+                for t in termini if d.get(t))
+        if s > 0:
+            punti.append((s, i))
+    punti.sort(reverse=True)
+    return [dict(pagine[i], punti=round(s, 2)) for s, i in punti[:quanti]]
+
+
+def rispondi_con_libro(domanda, materia, testo_foto=""):
+    """Risponde alla domanda usando SOLO le pagine del libro (con l'IA). Restituisce {'testo','esito','fonti'}."""
+    import intelligenza
+
+    cartella = cartella_materia(materia)
+    nome_cartella = os.path.basename(cartella) if cartella else materia
+    ricerca = domanda + " " + (testo_foto or "")
+    trovate = cerca(materia, ricerca, quanti=4)
+    if not trovate:
+        return {"testo": f"Nel libro di {materia} non trovo niente (cartella «libri di scuola\\{nome_cartella}»: "
+                         "servono PDF con testo, non scansioni).", "esito": "incerto", "fonti": []}
+    estratti = "\n\n".join(f"[{p['file']} – pag. {p['pagina']}]\n{p['testo'][:2200]}" for p in trovate)
+    fonti = [{"manuale": f"{p['file']}", "sezione": f"pag. {p['pagina']}"} for p in trovate]
+    if not intelligenza.ia_disponibile():
+        p = trovate[0]
+        return {"testo": f"(IA spenta: ti mostro la pagina più pertinente) {p['file']}, pag. {p['pagina']}:\n{p['testo'][:900]}",
+                "esito": "incerto", "fonti": fonti[:1]}
+    r = intelligenza.chiedi_ia([
+        {"role": "system", "content": (
+            "Sei JV, aiuti uno studente di quinta superiore (meccanica). Rispondi in italiano, chiaro e completo, usando "
+            "SOLO gli ESTRATTI DEL LIBRO. Cita tra parentesi quadre il file e la pagina usati, es. [Meccanica.pdf – pag. 40]. "
+            "Se nella foto ci sono piu' domande, rispondi solo a quella richiesta (es. 'domanda 2'). "
+            "Se gli estratti non bastano scrivi 'Nel libro non ho trovato abbastanza per rispondere a questo.'")},
+        {"role": "user", "content": (f"RICHIESTA: {domanda}\n\n" + (f"TESTO LETTO NELLA FOTO:\n{testo_foto[:2500]}\n\n" if testo_foto else "")
+                                     + f"ESTRATTI DEL LIBRO DI {materia.upper()}:\n{estratti}")},
+    ])
+    if not r:
+        return {"testo": "L'IA non ha risposto in tempo: riprova tra poco.", "esito": "errore", "fonti": fonti}
+    return {"testo": r, "esito": "ok", "fonti": fonti}

@@ -960,3 +960,12 @@ All'avvio Jarvis crea la cartella **`C:\Jarvis\libri di scuola`** con una sottoc
 
 Scrivi **/compiti** a JV: ti manda nella chat un **PDF** con tutti i compiti futuri di ClasseViva (materia, prof, consegna) seguito dalle **pagine del libro** citate ("pag. 40 e 41"), più i compiti che ha già svolto in **Word/Excel/PDF**. Se una pagina manca nella cartella te lo dice.
 Quando un compito chiede esercizi del libro e il PDF del libro c'è, JV ne legge il testo e prova a svolgerli; se il prof chiede Excel crea un file Excel.
+
+## Novità: libri, foto, idee, show, aiuto tecnico, Alexa di famiglia
+- **Domande col libro**: "spiegami la frizione usando il libro di meccanica" → JV cerca nelle pagine dei PDF in `libri di scuola\Meccanica` e risponde citando file e pagina. Con una **foto** (fotocamera o galleria) premi **❓ Chiedi** e scrivi es. "rispondi alla domanda 2 usando il libro di meccanica": JV legge il testo della foto e risponde col libro.
+- **Foto della galleria**: le foto HEIC (telefoni Samsung/iPhone) vengono convertite dal PC (serve rieseguire `installa.bat` una volta per il supporto HEIC).
+- **Foto descritte con Ollama**: usa il modello che vede che hai scaricato (moondream, llava, llama3.2-vision, qwen2.5vl…) e fa scrivere la risposta in italiano a qwen. Senza modello che vede ti dice comunque cosa riesce (dimensioni, colori, testo).
+- **📝 Idee e miglioramenti** (menu ☰): la tua lista delle cose da migliorare, con spunta "fatto". Anche a voce: "idea: …", "idee".
+- **intrattienimi**: show di battute a raffica con i meme (tocca la faccia o scrivi qualcosa per fermarlo). "battuta" per una sola.
+- **Aiuto tecnico**: "come collego…", "non funziona…", "come installo…": JV cerca nella guida di Jarvis e risponde a passaggi; per cose fuori da Jarvis usa l'IA e lo segnala come non verificato.
+- **Alexa in famiglia**: JV manda i comandi dall'Echo di Riccardo (preferisce l'Echo Pop), come se parlassi tu ad Alexa. Per sceglierne uno preciso: `ALEXA_ECHO = "Echo Pop di Riccardo"` in `config.py` (il nome esatto lo vedi con "dispositivi").

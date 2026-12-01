@@ -134,6 +134,14 @@ class Interprete:
         if not t:
             return risposta(errore_utente("Non hai detto niente."), "errore_utente")
 
+        # "spiegami la frizione usando il libro di meccanica": risposta presa dal libro (cartella libri di scuola)
+        import libri_scuola
+
+        materia_libro = libri_scuola.materia_da_frase(orig) if _profondita == 0 else None
+        if materia_libro and re.search(r"\b(usando|usa|con|dal|secondo|sul|nel|in base al|guardando|prendendo da)\s+(il |lo |un )?(libro|manuale|testo)\b", orig, re.I):
+            g = libri_scuola.rispondi_con_libro(orig, materia_libro)
+            return risposta(g["testo"], g["esito"], fonti=g["fonti"])
+
         # cartella "info": solo se chiesta esplicitamente ("usando la cartella info dimmi ...")
         import info
 
@@ -238,6 +246,12 @@ class Interprete:
                 c_chat = None
             if c_chat:
                 return self.wa_chat(m_chat)
+
+        # problemi tecnici / "come collego X a Y": guida di Jarvis + IA
+        if _profondita == 0 and self.RX_AIUTO_TECNICO.search(orig) and not intelligenza.e_meccanica(t):
+            r_aiuto = self.aiuto_tecnico(orig)
+            if r_aiuto:
+                return r_aiuto
 
         # 2) con un'IA (Ollama sul PC o Gemini): capisce richieste qualunque
         if _profondita == 0 and not diretta_manuali and intelligenza.ia_disponibile():
@@ -406,6 +420,9 @@ class Interprete:
              self.spam_spostati),
             (r"^(non (e|è) spam|non era spam|ripristina|rimetti (in arrivo )?(la )?(mail|email)?)\s*(n\.?|numero)?\s*(?P<n>\d+)$", self.non_spam),
             (r"^(smista|pulisci|sistema) (la )?(posta|mail|email|gmail)( adesso| ora)?$", self.smista_posta),
+            (r"^(idea|miglioramento|da migliorare|aggiungi (un |una )?(idea|miglioramento)( per jv| a jv| alla lista)?|segna (un |una )?(idea|miglioramento))\s*[:,-]?\s+(?P<t>.+)$", self.idea_nuova),
+            (r"^(idee|miglioramenti|lista (delle )?idee|lista (dei )?miglioramenti|le mie idee|cosa c'?e da migliorare)\??$", self.idee_elenco),
+            (r"^(battuta|fammi una battuta|dimmi una battuta|raccontami una barzelletta|una barzelletta)[.!]*$", self.battuta),
             (r"^(vota|rispondi al sondaggio( con)?|al sondaggio rispondi)\s+(?P<s>.+)$", self.vota_sondaggio),
             (r"^(sondaggi|che sondaggi ci sono|sondaggi da votare|mostra (i )?sondaggi)\??$", self.vota_sondaggio),
             (r"^(/\s*compiti|pdf (dei|con i) compiti|mandami (il pdf de)?i compiti|fammi il pdf dei compiti)\s*[.!]*$", self.pdf_compiti),
@@ -1145,6 +1162,95 @@ class Interprete:
                 return risposta(testo + "\n\n" + elenco, ia=True)
         return risposta(elenco)
 
+    def idea_nuova(self, m):
+        import idee
+
+        v = idee.aggiungi(m["t"])
+        n = len([x for x in idee.elenco() if not x["fatto"]])
+        return risposta(f"📝 Segnato tra le idee e i miglioramenti: «{v['testo']}». Ne hai {n} da fare (menu ☰ → 📝 Idee).")
+
+    def idee_elenco(self, m=None):
+        import idee
+
+        lista = idee.elenco()
+        if not lista:
+            return risposta("Nessuna idea segnata. Scrivi «idea: ...» per aggiungerne una.")
+        da_fare = [x for x in lista if not x["fatto"]]
+        fatte = [x for x in lista if x["fatto"]]
+        righe = [f"☐ {x['testo']}" for x in da_fare] + [f"☑ {x['testo']}" for x in fatte[-5:]]
+        return risposta(f"📝 Idee e miglioramenti ({len(da_fare)} da fare):\n" + "\n".join(righe))
+
+    def battuta(self, m=None):
+        import intrattenimento
+
+        return risposta(intrattenimento.battuta(), meme=__import__("random").choice(["risata", "boom", "huh", "siuuu", "gattoballa", "sus"]))
+
+    # domande su problemi/configurazione: cerco nella guida di Jarvis, poi l'IA
+    RX_AIUTO_TECNICO = re.compile(
+        r"\b(come (collego|si collega|faccio|si fa|installo|si installa|configuro|attivo|apro|imposto|aggiorno|risolvo|sistemo|"
+        r"tolgo|metto|uso|connetto|abilito|disattivo|cambio)|non (funziona|va|parte|si apre|si collega|si vede|trovo|riesco|risponde|sento)|"
+        r"errore|problema|bloccat\w*|si blocca|crash|installazione|configurazione|impostazioni)\b", re.I)
+
+    def aiuto_tecnico(self, frase):
+        """Problemi e domande tipo 'come collego X a Y': sezioni della guida di Jarvis + IA (anche conoscenze generali)."""
+        import math
+        import os as _os
+        from collections import Counter
+
+        import intelligenza
+        from meccanica import _parole
+
+        cartella = _os.path.dirname(_os.path.abspath(__file__))
+        sezioni = []
+        for nome in ("INIZIA_QUI.md", "GUIDA.md", "DA_FARE.md"):
+            try:
+                testo = open(_os.path.join(cartella, nome), encoding="utf-8").read()
+            except OSError:
+                continue
+            for pezzo in re.split(r"\n(?=#{2,3} )", testo):
+                if len(pezzo.strip()) > 40:
+                    sezioni.append((nome, pezzo.strip()[:3000]))
+        docs = [Counter(_parole(s)) for _, s in sezioni]
+        titoli = [set(_parole(s.split("\n", 1)[0])) for _, s in sezioni]
+        df = Counter()
+        for d in docs:
+            df.update(d.keys())
+        n = len(docs) or 1
+        media = sum(sum(d.values()) for d in docs) / n or 1
+        termini = set(_parole(frase, con_sinonimi=True))
+
+        def punteggio(i):
+            d, lung = docs[i], sum(docs[i].values()) or 1
+            s = 0.0
+            for t in termini:
+                if not d.get(t):
+                    continue
+                idf = math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5))
+                s += idf * d[t] * 2.2 / (d[t] + 1.2 * (0.25 + 0.75 * lung / media))
+                if t in titoli[i]:
+                    s += idf * 2.5  # la parola e' nel titolo della sezione: e' proprio quell'argomento
+            return s
+
+        punti = sorted(((punteggio(i), i) for i in range(len(docs))), reverse=True)[:3]
+        scelte = [sezioni[i] for p, i in punti if p > 2]
+        guida = "\n\n".join(f"[{f}]\n{s}" for f, s in scelte)
+        if not intelligenza.ia_disponibile():
+            if scelte:
+                return risposta("Dalla guida di Jarvis:\n" + scelte[0][1][:1200], "incerto")
+            return None
+        r = intelligenza.chiedi_ia([
+            {"role": "system", "content": (
+                intelligenza.personalita_jv() + " Riccardo ti chiede aiuto per un problema tecnico o per collegare/configurare "
+                "qualcosa. Rispondi in italiano con PASSAGGI NUMERATI chiari. Se le SEZIONI DELLA GUIDA DI JARVIS riguardano la "
+                "domanda, usale (sono la fonte giusta per Jarvis, JV, Rabbit R1, WhatsApp, Ollama, Teams, ClasseViva, Alexa). "
+                "Se la domanda riguarda altro, rispondi con le tue conoscenze e scrivi alla fine 'Non verificato: controlla sul sito "
+                "ufficiale.' Non inventare menu o pulsanti di cui non sei sicuro.")},
+            {"role": "user", "content": f"DOMANDA: {frase}\n\nSEZIONI DELLA GUIDA DI JARVIS:\n{guida or '(nessuna pertinente)'}"}])
+        if not r:
+            return None
+        return risposta(r, "ok" if scelte else "incerto", ia=True,
+                        fonti=[{"manuale": f, "sezione": s.split(chr(10))[0][:60]} for f, s in scelte])
+
     def vota_sondaggio(self, m=None):
         import sondaggi
 
@@ -1524,14 +1630,14 @@ class Interprete:
         if not testo:
             return risposta(errore_utente("Cosa devo dire ad Alexa?"), "errore_utente")
         try:
-            r = self.s["alexa"]("comando", {"testo": testo})
+            r = self.s["alexa"]("comando", {"testo": testo, "dispositivo": getattr(config, "ALEXA_ECHO", "")})
         except RuntimeError as e:
             return risposta(str(e), "errore")
         return risposta(f"Detto ad Alexa ({r.get('echo')}): \"{testo}\".")
 
     def alexa_parla(self, testo):
         try:
-            r = self.s["alexa"]("parla", {"testo": testo})
+            r = self.s["alexa"]("parla", {"testo": testo, "dispositivo": getattr(config, "ALEXA_ECHO", "")})
         except RuntimeError as e:
             return risposta(str(e), "errore")
         return risposta(f"Annunciato su {r.get('echo')}.")
@@ -1542,6 +1648,9 @@ class Interprete:
         except RuntimeError as e:
             return risposta(str(e), "errore")
         testo = "Echo: " + (", ".join(d["nome"] for d in r["echo"]) or "nessuno") + "."
+        usato = getattr(config, "ALEXA_ECHO", "") or r.get("scelto")
+        if usato:
+            testo += f" Uso «{usato}»: i comandi partono da lì, come se parlassi tu ad Alexa."
         if r.get("casa"):
             testo += " Dispositivi di casa: " + ", ".join(r["casa"][:30]) + "."
         return risposta(testo)

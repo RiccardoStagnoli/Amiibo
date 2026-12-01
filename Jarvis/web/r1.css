@@ -575,3 +575,15 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .wa-scrivi input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--bordo); background: var(--barra);
   color: var(--testo); font-size: 13px; }
 .wa-scrivi button { width: 36px; border-radius: 12px; border: 0; background: #25d366; color: #0b1f14; font-weight: 700; }
+
+/* idee e miglioramenti */
+#idee-vista { position: fixed; inset: 0; z-index: 10; background: var(--menu); display: flex; flex-direction: column;
+  padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); animation: entra .2s ease-out; }
+#idee-vista[hidden] { display: none; }
+#idee-nuova { margin: 4px 0 8px; }
+.idea { display: flex; align-items: flex-start; gap: 6px; padding: 6px 4px; border-bottom: 1px solid var(--bordo); font-size: 13px; }
+.idea input { margin-top: 2px; accent-color: #25d366; }
+.idea span { flex: 1; overflow-wrap: anywhere; }
+.idea.fatta span { text-decoration: line-through; color: var(--tenue); }
+.idea small { display: block; color: var(--tenue); font-size: 10px; }
+.idea button { border: 0; background: none; color: var(--tenue); font-size: 13px; }

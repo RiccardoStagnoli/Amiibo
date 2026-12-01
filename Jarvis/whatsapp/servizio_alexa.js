@@ -66,7 +66,16 @@ function echo(nome) {
   const lista = Object.values(alexa.serialNumbers || {}).filter((d) => d.capabilities && d.capabilities.includes('TTS'));
   if (!lista.length) throw new Error('Nessun dispositivo Echo trovato sull\'account.');
   const cercato = (nome || DISPOSITIVO_PREDEFINITO || '').toLowerCase();
-  if (!cercato) return lista[0];
+  if (!cercato) {
+    // gruppo familiare: piu' persone, piu' Echo. Scelgo l'Echo di Riccardo (meglio se e' l'Echo Pop), cosi' i comandi
+    // vengono eseguiti come se parlassi tu ad Alexa, con i TUOI dispositivi e le tue impostazioni
+    const utente = (process.env.ALEXA_UTENTE || 'riccardo').toLowerCase();
+    const punti = (d) => {
+      const n = (d.accountName || '').toLowerCase();
+      return (n.includes(utente) ? 4 : 0) + (/\bpop\b/.test(n) || /pop/i.test(d.deviceType || '') ? 3 : 0) + (d.online ? 1 : 0);
+    };
+    return [...lista].sort((a, b) => punti(b) - punti(a))[0];
+  }
   const d = lista.find((x) => (x.accountName || '').toLowerCase() === cercato)
     || lista.find((x) => (x.accountName || '').toLowerCase().includes(cercato));
   if (!d) throw new Error(`Echo "${nome}" non trovato. Disponibili: ${lista.map((x) => x.accountName).join(', ')}`);
@@ -78,13 +87,16 @@ const promessa = (f) => new Promise((ok, ko) => f((e, r) => (e ? ko(e) : ok(r)))
 const rotte = {
   'GET /stato': async () => ({ pronto, errore, accesso: pronto ? null : `http://127.0.0.1:${PORTA_ACCESSO}` }),
   'GET /dispositivi': async () => {
-    const eco = Object.values(alexa.serialNumbers || {}).map((d) => ({ nome: d.accountName, tipo: d.deviceFamily, online: d.online }));
+    const eco = Object.values(alexa.serialNumbers || {}).map((d) => ({ nome: d.accountName, tipo: d.deviceFamily, online: d.online,
+      proprietario: d.deviceOwnerCustomerId || null }));
+    let scelto = null;
+    try { scelto = echo('').accountName; } catch { /* nessun Echo */ }
     let casa = [];
     try {
       const r = await promessa((cb) => alexa.getSmarthomeDevicesV2(cb));
       casa = (Array.isArray(r) ? r : Object.values(r || {})).map((x) => x.friendlyName || x.displayName || x.name).filter(Boolean);
     } catch { /* elenco dispositivi casa non disponibile */ }
-    return { echo: eco, casa };
+    return { echo: eco, casa, scelto };
   },
   'POST /comando': async (b) => {
     if (!b.testo) throw new Error('Testo del comando mancante');

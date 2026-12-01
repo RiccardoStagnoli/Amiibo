@@ -133,3 +133,7 @@ body { font-size: 15px; }
 #wa-vista .wa-scrivi input { font-size: 15px; padding: 10px 12px; }
 
 .m-jv .immagine-creata[alt^="Sticker"] { max-width: 160px; border: 0; }
+
+#idee-vista { inset: 5vh auto auto 50%; transform: translateX(-50%); width: min(620px, 94vw); height: 90vh; border-radius: 20px;
+  border: 1px solid var(--bordo); box-shadow: 0 30px 80px #000a; padding: 14px 16px; animation: none; }
+#idee-vista .idea { font-size: 15px; }

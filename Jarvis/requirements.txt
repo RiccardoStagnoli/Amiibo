@@ -14,3 +14,4 @@ sounddevice>=0.4
 sympy>=1.12
 vosk>=0.3.45
 waitress>=3.0
+pillow-heif>=0.16

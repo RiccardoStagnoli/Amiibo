@@ -170,6 +170,10 @@ SUGGERIMENTI_ABITUDINI = True
 # Per guide migliori serve un modello piu' grande, es. "qwen2.5:7b" (circa 5 GB, serve PC con 16 GB di RAM).
 MODELLO_GUIDE = ""
 
+# Alexa nel gruppo familiare: Echo da cui partono i comandi (vuoto = sceglie da solo l'Echo di Riccardo, meglio l'Echo Pop).
+# Il nome esatto lo vedi scrivendo "dispositivi" a JV, es. "Echo Pop di Riccardo".
+ALEXA_ECHO = ""
+
 # ------------------------- ATTIVAZIONE VOCALE "COME ALEXA" (GUIDA, Fase 31) -------------------------
 # True = dopo "Jarvis attivazione" Jarvis risponde a voce dalle casse del PC server (come Alexa).
 RISPOSTA_VOCALE_SERVER = True
