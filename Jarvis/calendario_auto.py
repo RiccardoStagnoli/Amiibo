@@ -152,19 +152,26 @@ def _calendario():
     return gmail_reader._servizio("calendar", "v3")
 
 
-def aggiungi(titolo, giorno, ora=None, durata_min=60, descrizione="", origine=None, tutto_il_giorno=None):
+# colori di Google Calendar (colorId): 10 = verde "Basilico", 9 = blu "Mirtillo"
+COLORE_COMPITI = "10"
+COLORE_VERIFICHE = "9"
+
+
+def aggiungi(titolo, giorno, ora=None, durata_min=60, descrizione="", origine=None, tutto_il_giorno=None, colore=None):
     """Crea l'evento. Con 'origine' (id di ClasseViva/Teams) non crea mai doppioni. Restituisce il dict salvato o None."""
     with _blocco:
         s = _stato()
     if origine and origine in s.get("origini", {}):
         if s.get("titoli", {}).get(origine) != titolo:  # stesso impegno, dettagli nuovi: aggiorno l'evento
-            aggiorna_evento(s["origini"][origine], titolo, descrizione, origine)
+            aggiorna_evento(s["origini"][origine], titolo, descrizione, origine, colore)
         return None
     cal = _calendario()
     if not cal:
         return None
     corpo = {"summary": titolo, "description": (descrizione + "\n\n(Aggiunto da JV)").strip(),
              "reminders": {"useDefault": True}}
+    if colore:
+        corpo["colorId"] = colore
     if ora and not tutto_il_giorno:
         inizio = datetime.combine(giorno, datetime.strptime(ora, "%H:%M").time()).astimezone()
         corpo["start"] = {"dateTime": inizio.isoformat()}
@@ -185,14 +192,16 @@ def aggiungi(titolo, giorno, ora=None, durata_min=60, descrizione="", origine=No
     return voce
 
 
-def aggiorna_evento(id_evento, titolo, descrizione="", origine=None):
+def aggiorna_evento(id_evento, titolo, descrizione="", origine=None, colore=None):
     """Cambia titolo e descrizione di un evento gia' messo (es. arrivano gli argomenti della verifica)."""
     cal = _calendario()
     if not cal:
         return False
     try:
-        cal.events().patch(calendarId="primary", eventId=id_evento, body={
-            "summary": titolo, "description": (descrizione + "\n\n(Aggiunto da JV)").strip()}).execute()
+        corpo = {"summary": titolo, "description": (descrizione + "\n\n(Aggiunto da JV)").strip()}
+        if colore:
+            corpo["colorId"] = colore
+        cal.events().patch(calendarId="primary", eventId=id_evento, body=corpo).execute()
     except Exception as e:
         print("Calendario, aggiornamento non riuscito:", e)
         return False
@@ -389,7 +398,9 @@ def sincronizza_scuola():
         import classeviva
 
         if classeviva.configurato():
-            for e in classeviva.agenda(giorni=30):
+            adesso = datetime.now()
+            compiti_per_giorno = {}
+            for e in classeviva.agenda(giorni=45):
                 if e["tipo"] not in ("compito", "verifica"):
                     continue
                 if RX_INTERROGAZIONE.search(e.get("testo") or ""):
@@ -399,16 +410,21 @@ def sincronizza_scuola():
                 except ValueError:
                     continue
                 inizio = inizio.replace(tzinfo=None)  # ClasseViva usa gia' l'ora italiana
+                ha_ora = (inizio.hour, inizio.minute) != (0, 0)
+                if inizio.date() < adesso.date() or (ha_ora and inizio < adesso):
+                    continue  # solo cose future: quello che e' gia' successo non va in agenda
                 testo = re.sub(r"\s+", " ", e.get("testo") or "")
                 det = dettagli(testo, e.get("materia") or "", e.get("docente") or "")
-                if e["tipo"] == "verifica":
-                    titolo = titolo_scuola("📝", "Verifica", det)
-                    ora = inizio.strftime("%H:%M") if (inizio.hour, inizio.minute) != (0, 0) else None
-                else:  # compiti: l'argomento e' la consegna stessa
-                    titolo = f"📚 Compiti {det['materia']}: {testo[:50]}".strip(": ") + (f" (prof. {det['prof']})" if det["prof"] else "")
-                    ora = None
-                v = aggiungi(titolo, inizio.date(), ora, descrizione=descrizione_scuola(det, testo, "ClasseViva"),
-                             origine=e["id"], tutto_il_giorno=ora is None)
+                if e["tipo"] == "verifica":  # una voce BLU per ogni verifica
+                    v = aggiungi(titolo_scuola("📝", "Verifica", det), inizio.date(), inizio.strftime("%H:%M") if ha_ora else None,
+                                 descrizione=descrizione_scuola(det, testo, "ClasseViva"), origine=e["id"],
+                                 tutto_il_giorno=not ha_ora, colore=COLORE_VERIFICHE)
+                    if v:
+                        nuove.append(v)
+                else:  # compiti: raccolti in UN appunto VERDE per giorno di consegna
+                    compiti_per_giorno.setdefault(inizio.date(), []).append((det, testo, e["id"]))
+            for giorno, lista in sorted(compiti_per_giorno.items()):
+                v = _appunto_compiti(giorno, lista)
                 if v:
                     nuove.append(v)
     except Exception as ex:
@@ -434,6 +450,56 @@ def sincronizza_scuola():
         _segna_esito("teams", str(ex))
     _segna_esito("scuola", None, len(nuove))
     return nuove
+
+
+def _appunto_compiti(giorno, lista):
+    """Un solo evento verde per giorno con TUTTI i compiti da consegnare quel giorno; si aggiorna se ne arrivano altri."""
+    lista = sorted(lista, key=lambda x: (x[0].get("materia") or "", x[1]))
+    materie = []
+    for det, _, _ in lista:
+        if det.get("materia") and det["materia"] not in materie:
+            materie.append(det["materia"])
+    titolo = "📚 Compiti" + (": " + ", ".join(materie) if materie else "")
+    righe = [f"• {det.get('materia') or 'Materia non indicata'}"
+             + (f" (prof. {det['prof']})" if det.get("prof") else "") + f": {testo}" for det, testo, _ in lista]
+    descrizione = "Compiti da consegnare:\n" + "\n".join(righe) + "\n\nDa ClasseViva"
+    origine = "compiti-" + giorno.isoformat()
+    # versione precedente di JV: un evento per ogni compito -> li tolgo, ora c'e' l'appunto unico
+    with _blocco:
+        s = _stato()
+    vecchi = [(o, s["origini"][o]) for _, _, o in lista if o in s.get("origini", {})]
+    if vecchi:
+        cal = _calendario()
+        for o, id_ev in vecchi:
+            try:
+                cal and cal.events().delete(calendarId="primary", eventId=id_ev).execute()
+            except Exception:
+                pass
+        with _blocco:
+            s = _stato()
+            for o, id_ev in vecchi:
+                s.get("origini", {}).pop(o, None)
+                s["aggiunti"] = [v for v in s.get("aggiunti", []) if v["id"] != id_ev]
+            _salva(s)
+    # il titolo cambia quando cambia l'elenco: cosi' aggiungi() aggiorna l'appunto esistente
+    import hashlib
+
+    firma = hashlib.sha1(descrizione.encode("utf-8")).hexdigest()[:6]
+    with _blocco:
+        s = _stato()
+    if origine in s.get("origini", {}) and s.get("firme", {}).get(origine) == firma:
+        return None
+    nuovo = origine not in s.get("origini", {})
+    if nuovo:
+        v = aggiungi(titolo, giorno, None, descrizione=descrizione, origine=origine, tutto_il_giorno=True, colore=COLORE_COMPITI)
+    else:
+        aggiorna_evento(s["origini"][origine], titolo, descrizione, origine, COLORE_COMPITI)
+        v = None
+    with _blocco:
+        s = _stato()
+        s.setdefault("firme", {})[origine] = firma
+        _salva(s)
+    return v
 
 
 def _segna_esito(cosa, errore=None, quanti=None):
@@ -529,7 +595,7 @@ def segna_interrogazione(testo, giorno, ora=None, materia="", fonte="", origine=
         vecchio = prima.get("titolo", "")
         if titolo != vecchio and ("non indicati" in vecchio or "prof." not in vecchio or not vecchio) \
                 and not ("non indicati" in titolo and "non indicati" not in vecchio):
-            if aggiorna_evento(prima["id"], titolo, descrizione):
+            if aggiorna_evento(prima["id"], titolo, descrizione, colore=COLORE_VERIFICHE):
                 with _blocco:
                     s = _stato()
                     s["interrogazioni"][chiave]["titolo"] = titolo
@@ -547,7 +613,8 @@ def segna_interrogazione(testo, giorno, ora=None, materia="", fonte="", origine=
             cal and cal.events().delete(calendarId="primary", eventId=prima["id"]).execute()
         except Exception:
             pass
-    voce = aggiungi(titolo, giorno, ora, descrizione=descrizione, origine=origine, tutto_il_giorno=ora is None)
+    voce = aggiungi(titolo, giorno, ora, descrizione=descrizione, origine=origine, tutto_il_giorno=ora is None,
+                    colore=COLORE_VERIFICHE)
     if voce:
         voce["spostata"] = spostata
         with _blocco:
@@ -597,6 +664,8 @@ def interrogazioni():
                     inizio = datetime.fromisoformat((e["inizio"] or "").replace("Z", "+00:00")).replace(tzinfo=None)
                 except ValueError:
                     continue
+                if inizio.date() < date.today():
+                    continue  # gia' passata
                 ora = inizio.strftime("%H:%M") if (inizio.hour, inizio.minute) != (0, 0) else None
                 v = segna_interrogazione(testo, inizio.date(), ora, materia=e.get("materia") or "", fonte="ClasseViva",
                                          origine="interr-" + e["id"], docente=e.get("docente") or "")

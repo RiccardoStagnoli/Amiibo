@@ -103,6 +103,18 @@ def _token():
     return _sessione["token"], _sessione["studente"]
 
 
+# parole che vogliono dire "verifica" anche se il prof non scrive proprio "verifica"
+RX_VERIFICA = re.compile(
+    r"\b(verific\w*|test|quiz|compit[oi] in classe|compit[oi] scritt[oi]|prova (scritta|orale|pratica|grafica|di verifica|comune|"
+    r"strutturata|semistrutturata|d'ingresso|di ingresso)|prove (scritte|orali|pratiche|comuni)|esam[ei]|simulazion\w*|"
+    r"interrogaz\w*|interrogat\w*|valutazion\w*|scritto di|orale di|elaborato in classe|tema in classe|esercitazione valutata|"
+    r"recupero (della|del) (verifica|insufficienza|debito)|accertament\w*|assessment)\b", re.I)
+
+
+def e_verifica(testo):
+    return bool(RX_VERIFICA.search(testo or ""))
+
+
 def agenda(giorni=14, da=None):
     """Eventi dell'agenda da oggi (o 'da') per 'giorni' giorni."""
     token, studente = _token()
@@ -112,7 +124,11 @@ def agenda(giorni=14, da=None):
     eventi = []
     for e in r.get("agenda", []):
         codice = e.get("evtCode", "")
-        tipo = "compito" if codice == "AGHW" else ("verifica" if re.search(r"verific|compito in classe|interrogaz", e.get("notes", ""), re.I) else "annotazione")
+        note = e.get("notes") or ""
+        if codice == "AGHW":  # compiti a casa, a meno che la nota sia proprio una verifica ("Test di inglese cap. 3")
+            tipo = "verifica" if re.match(r"\s*(verific|test\b|quiz|prova|compito in classe|interrogaz|simulazion)", note, re.I) else "compito"
+        else:
+            tipo = "verifica" if e_verifica(note) else "annotazione"
         eventi.append({
             "id": f"cv-{e.get('evtId')}", "tipo": tipo, "inizio": e.get("evtDatetimeBegin"),
             "materia": e.get("subjectDesc") or "", "docente": e.get("authorName") or "",
