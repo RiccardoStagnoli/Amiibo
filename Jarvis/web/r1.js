@@ -689,6 +689,18 @@ async function reazioneMeme(chiave, aVoce, frase) {
 async function memeLocale(testo, aVoce) {
   const t = testo.toLowerCase().trim();
   if (/^(prova|testa|controlla) (il )?microfono$/.test(t)) { await provaMicrofono(); return true; }
+  if (/^(misure|dimensioni|misura) (dello |del )?schermo$/.test(t)) { // per adattare JV allo schermo vero del dispositivo
+    const vv = window.visualViewport;
+    const dvh = (() => { try { return CSS.supports('height', '100dvh'); } catch { return false; } })();
+    mostraRisposta('misure schermo', '📏 Misure dello schermo\n'
+      + `Finestra: ${window.innerWidth} × ${window.innerHeight}\n`
+      + `Pagina: ${document.documentElement.clientWidth} × ${document.documentElement.clientHeight}\n`
+      + (vv ? `Area visibile: ${Math.round(vv.width)} × ${Math.round(vv.height)}\n` : 'Area visibile: non disponibile\n')
+      + `Schermo: ${screen.width} × ${screen.height}\nPixel per punto: ${window.devicePixelRatio}\n`
+      + `Altezza usata da JV: ${getComputedStyle(document.documentElement).getPropertyValue('--alt') || 'non calcolata'}\n`
+      + `Supporta dvh: ${dvh ? 'sì' : 'no'}\nBrowser: ${navigator.userAgent.slice(0, 120)}`, false);
+    return true;
+  }
   if (/^(mostra|fammi vedere|fai vedere)?\s*(tutti )?i meme$/.test(t)) {
     for (const k of Object.keys(MEME)) {
       mostraMeme(k, 2300); mostra(`${MEME[k].nome}: ${fraseMeme(k)}`);
