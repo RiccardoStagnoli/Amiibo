@@ -46,9 +46,14 @@ Copia i tuoi **PDF** (o Word, .txt) in **`C:\Jarvis\manuali`**. JV li legge da s
 In JV: **⚙ → 🟢 Collega WhatsApp (QR code)** → sul telefono WhatsApp → ⋮ → Dispositivi collegati → Collega un dispositivo → inquadra.
 
 ## 9. Usare JV
-- Scrivi e premi Invio, oppure **🎤 microfono**: detti la frase (anche con pause), si ferma da solo dopo ~2 secondi di silenzio e la manda.
+- Scrivi e premi Invio, oppure **🎤 microfono**: detti la frase (le parole compaiono nella barra mentre parli), poi controlli e premi ↑. Se non va: scrivi `prova microfono`.
 - **Tasto arancio con le onde**: conversazione a voce continua. Quando è accesa la barra diventa **rossa** con la scritta "Ti ascolto…"; parli e JV risponde a voce; di' **"basta"** o tocca di nuovo il tasto per chiudere.
 - **⇄** sposta JV a destra/sinistra, **⚙** impostazioni, **☰** conversazioni e giochi (`/gioco`).
+
+## 9b. Scuola
+- **ClasseViva**: localhost:8080/pannello → Compiti → codice e password → Collega ClasseViva.
+- **Libri**: metti PDF e foto dei libri in `C:\Jarvis\libri di scuola\<materia>` (la cartella si crea al primo avvio). Scrivi `/compiti` per il PDF con compiti e pagine del libro.
+- **Info personali**: file in `C:\Jarvis\info`, usati solo quando dici "prendi da info ...".
 
 ## 10. Rabbit R1 (quando vuoi)
 1. Installa **Tailscale** sul PC → nel Prompt dei comandi: `tailscale funnel --bg 8080` → copia l'indirizzo `https://....ts.net`.
