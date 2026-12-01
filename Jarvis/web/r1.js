@@ -878,6 +878,7 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
     setTimeout(() => mostraRisposta(testo, r.testo, errore), 2700);
   } else mostraRisposta(testo, r.testo, errore);
   if (r.sondaggio) mostraSondaggio(r.sondaggio);
+  if (Array.isArray(r.azioni) && r.azioni.length) mostraAzioni(r.azioni, !!r.sondaggio);
   if (Array.isArray(r.immagini) && r.immagini.length) setTimeout(() => mostraImmagini(r.immagini), r.whatsapp && eLunga(r.testo) ? 2900 : 60);
   umorePerEsito(r.esito, r.testo);
   if (r.whatsapp) mostraSpeciale(r.whatsapp === 'invia' ? 'wa_invia' : 'wa_leggi'); // JV diventa una nuvoletta di chat
@@ -1283,6 +1284,27 @@ function mostraImmagini(lista) {
   });
 }
 
+// pulsanti sotto la risposta (es. "💬 Leggi tutta la chat SIMONI")
+function mostraAzioni(lista, aggiungi) {
+  const c = contenitoreSondaggio();
+  if (!aggiungi) c.innerHTML = '';
+  c.hidden = false;
+  lista.forEach((a) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'azione'; b.textContent = a.testo;
+    b.addEventListener('click', () => {
+      c.hidden = true;
+      if (a.apri_chat) { $('#menu').hidden = true; $('#wa-vista').hidden = false; apriChatWa(a.apri_chat); }
+    });
+    c.append(b);
+  });
+  if (!aggiungi) {
+    const chiudi = document.createElement('button');
+    chiudi.textContent = '✕'; chiudi.title = 'Chiudi'; chiudi.addEventListener('click', () => { c.hidden = true; });
+    c.append(chiudi);
+  }
+}
+
 // sondaggi WhatsApp: le risposte come pulsanti; tocchi e JV vota su WhatsApp
 function contenitoreSondaggio() {
   let c = document.getElementById('scelte-sondaggio');
@@ -1564,6 +1586,7 @@ async function apriChatWa(c, n = 30, tieniPosizione = false) {
     div.innerHTML = `<b>${esc(autore)}:</b> ${esc(m.sondaggio ? '' : testo)}`;
     if (m.foto) {
       const img = document.createElement('img'); img.src = '/api/wa_foto/' + m.foto; img.alt = 'Foto'; img.loading = 'lazy';
+      if (m.tipo === 'sticker') img.style.maxWidth = '110px';
       img.addEventListener('click', () => window.open(img.src, '_blank'));
       div.append(img);
     } else if (m.tipo === 'image' || m.tipo === 'sticker') {

@@ -229,6 +229,16 @@ class Interprete:
         d = None
         # domanda di meccanica: va dritta ai manuali (divisi per argomento), senza far prima "pensare" l'IA
         diretta_manuali = bool(domanda) and intelligenza.e_meccanica(t) and not self._fonte(t)
+        # "leggi simoni", "apri sofia": se e' il nome di una chat WhatsApp, leggo quella chat
+        m_chat = re.match(r"^(leggi|leggimi|apri|mostra|mostrami)\s+(la chat\s+|il gruppo\s+|chat\s+|gruppo\s+)?(?P<n>[^?]{2,40})\??$", orig, re.I)
+        if _profondita == 0 and m_chat and not re.search(r"\b(posta|mail|email|libro|manuale|file|pdf|info|calendario|agenda|compiti)\b", t):
+            try:
+                c_chat, err_chat = self._trova_chat(m_chat["n"])
+            except Exception:
+                c_chat = None
+            if c_chat:
+                return self.wa_chat(m_chat)
+
         # 2) con un'IA (Ollama sul PC o Gemini): capisce richieste qualunque
         if _profondita == 0 and not diretta_manuali and intelligenza.ia_disponibile():
             catalogo = AIUTO + " Altri: " + ", ".join(f"'{c}'" for c in intelligenza.INTENTI)
@@ -703,8 +713,10 @@ class Interprete:
             parti.append(f"{c['nome']} ({c['non_letti']}): {testi or c.get('ultimo', '')}")
         altre = f" Altre {len(chat) - 6} chat con messaggi non letti." if len(chat) > 6 else ""
         extra = {"immagini": immagini} if immagini else {}
+        extra["azioni"] = [{"testo": f"💬 Leggi tutta la chat {c['nome']}", "apri_chat": {k: c.get(k) for k in ("id", "nome", "gruppo")}}
+                           for c in chat[:4]]
         foto_txt = (f"\n📷 {len(immagini)} foto: te le mostro qui sotto." if immagini else "") + \
-            "\n💬 Per scorrere tutti i messaggi, vedere le foto e votare i sondaggi: «apri whatsapp»."
+            "\n💬 Tocca «Leggi tutta la chat» per scorrere i messaggi, vedere foto e sticker e votare i sondaggi."
         return risposta(f"{len(chat)} chat con messaggi non letti.\n" + "\n".join(parti) + altre + foto_txt,
                         azione_pannello="rapporto", whatsapp="leggi", **extra)
 
@@ -798,7 +810,8 @@ class Interprete:
             extra["sondaggio"] = sondaggio
         coda = (f"\n📷 {len(immagini[-8:])} tra foto e sticker qui sotto." if immagini else "") + \
             (f"\n🗳️ C'è un sondaggio: «{sondaggio['domanda']}» – tocca una risposta per votare." if sondaggio else "") + \
-            f"\n💬 Per scorrere più indietro: «apri la chat di {c['nome']}»."
+            "\n💬 Tocca «Leggi tutta la chat» per scorrere tutti i messaggi."
+        extra["azioni"] = [{"testo": f"💬 Leggi tutta la chat {c['nome']}", "apri_chat": {k: c.get(k) for k in ("id", "nome", "gruppo")}}]
         return risposta(f"Ultimi messaggi con {c['nome']}:\n" + "\n".join(righe) + coda, whatsapp="leggi", **extra)
 
     RX_COMPITO = re.compile(
