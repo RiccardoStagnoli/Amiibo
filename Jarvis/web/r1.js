@@ -129,10 +129,16 @@ let angoloPip = (() => { try { return localStorage.getItem('jv_angolo_pip') || '
 function posizionaPip(angolo, animato) {
   const margine = 6;
   const r = { width: faccia.offsetWidth, height: faccia.offsetHeight }; // senza l'animazione di ingresso
+  // area VISIBILE (sul Rabbit R1 innerHeight puo' essere sbagliato: uso anche l'altezza misurata)
+  const altezzaVista = Math.min(window.innerHeight || 9999, document.documentElement.clientHeight || 9999,
+    parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--alt')) || 9999);
+  const larghezzaVista = Math.min(window.innerWidth || 9999, document.documentElement.clientWidth || 9999);
   const alto = $('.testa').getBoundingClientRect().bottom + 4;
-  const basso = $('#barra').getBoundingClientRect().top - r.height - 6;
-  const x = angolo.endsWith('sinistra') ? margine : window.innerWidth - r.width - margine;
-  const y = angolo.startsWith('alto') ? alto : basso;
+  const barraTop = Math.min($('#barra').getBoundingClientRect().top, altezzaVista);
+  const basso = Math.max(alto, barraTop - r.height - 6);
+  const x = angolo.endsWith('sinistra') ? margine : Math.max(margine, larghezzaVista - r.width - margine);
+  let y = angolo.startsWith('alto') ? alto : basso;
+  y = Math.max(0, Math.min(y, altezzaVista - r.height - margine)); // mai fuori dallo schermo
   faccia.classList.toggle('aggancia', !!animato);
   faccia.style.right = 'auto'; faccia.style.bottom = 'auto';
   faccia.style.left = x + 'px'; faccia.style.top = y + 'px';
@@ -154,8 +160,10 @@ faccia.addEventListener('pointermove', (e) => {
   if (Math.hypot(e.clientX - trascina.x0, e.clientY - trascina.y0) > 5) trascina.mosso = true;
   if (!trascina.mosso) return;
   const r = faccia.getBoundingClientRect();
-  const x = Math.min(window.innerWidth - r.width, Math.max(0, e.clientX - trascina.dx));
-  const y = Math.min(window.innerHeight - r.height, Math.max(0, e.clientY - trascina.dy));
+  const H = Math.min(window.innerHeight || 9999, document.documentElement.clientHeight || 9999);
+  const W = Math.min(window.innerWidth || 9999, document.documentElement.clientWidth || 9999);
+  const x = Math.min(W - r.width, Math.max(0, e.clientX - trascina.dx));
+  const y = Math.min(H - r.height, Math.max(0, e.clientY - trascina.dy));
   faccia.style.right = 'auto'; faccia.style.bottom = 'auto';
   faccia.style.left = x + 'px'; faccia.style.top = y + 'px';
 });
@@ -167,7 +175,9 @@ function finisciTrascina(e) {
   if (!mosso) { chiudiChiamata(); return; } // semplice tocco: faccia grande
   const r = faccia.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  angoloPip = (cy < window.innerHeight / 2 ? 'alto' : 'basso') + '-' + (cx < window.innerWidth / 2 ? 'sinistra' : 'destra');
+  const H = Math.min(window.innerHeight || 9999, document.documentElement.clientHeight || 9999);
+  const W = Math.min(window.innerWidth || 9999, document.documentElement.clientWidth || 9999);
+  angoloPip = (cy < H / 2 ? 'alto' : 'basso') + '-' + (cx < W / 2 ? 'sinistra' : 'destra');
   try { localStorage.setItem('jv_angolo_pip', angoloPip); } catch { /* */ }
   posizionaPip(angoloPip, true);
 }
