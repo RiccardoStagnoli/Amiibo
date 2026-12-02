@@ -988,3 +988,4 @@ Dal menu ☰ di JV (PC, telefono e Rabbit):
 - Se Ollama non ce la fa, JV scrive la richiesta completa per **Claude** (`richieste_claude\<id>\richiesta.md`, segnalata in `PER_CLAUDE.md`). Con Claude collegato a `C:\Jarvis` scrivi «fai le richieste in PER_CLAUDE.md»: appena Claude salva il file, Jarvis te lo manda nella chat di JV e su WhatsApp (entro 20 secondi).
 - **«fammi i compiti»**: JV svolge subito i compiti nuovi senza aspettare il controllo automatico.
 - Per accorgersi prima dei compiti nuovi: in `config.py` metti `COMPITI_OGNI_MINUTI = 2`.
+- **/compiti istantaneo**: a ogni controllo (ogni `COMPITI_OGNI_MINUTI` minuti e all'avvio) JV svolge in anticipo **tutti** i compiti non ancora fatti e prepara il PDF di /compiti. Quando scrivi /compiti arriva subito l'ultimo preparato (con l'ora), e se c'è qualcosa di nuovo lo riaggiorna in sottofondo; se un compito è ancora in lavorazione te lo dice.

@@ -83,7 +83,11 @@ def _registra(bozza, risultato):
 
 
 def svolgi(bozza):
-    r = _svolgi(bozza)
+    _in_lavorazione[bozza.get("id")] = bozza.get("titolo", "compito")
+    try:
+        r = _svolgi(bozza)
+    finally:
+        _in_lavorazione.pop(bozza.get("id"), None)
     try:
         _registra(bozza, r)
     except OSError:
@@ -151,3 +155,10 @@ def gia_fatti():
             return {c.get("id") for c in json.load(f) if c.get("id") and (c.get("fatto") or "Claude" in c.get("motivo", ""))}
     except (OSError, ValueError):
         return set()
+
+
+_in_lavorazione = {}
+
+
+def in_lavorazione():
+    return list(_in_lavorazione.values())

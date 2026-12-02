@@ -1304,12 +1304,26 @@ class Interprete:
 
     def pdf_compiti(self, m=None):
         """/compiti: PDF con tutti i compiti di ClasseViva + le pagine del libro; in piu' i compiti gia' fatti in Word/Excel."""
+        import threading
+
         import libri_scuola
 
+        p = libri_scuola.pronto()
+        if p:  # preparato in anticipo: arriva subito; intanto controllo se c'e' qualcosa di nuovo
+            threading.Thread(target=lambda: libri_scuola.prepara_in_anticipo(), daemon=True).start()
+            pdf, riepilogo, digitali, avvisi = p["pdf"], p["riepilogo"], p["digitali"], p["avvisi"]
+        else:
+            try:
+                p = libri_scuola.prepara_in_anticipo()
+                pdf, riepilogo, digitali, avvisi = p["pdf"], p["riepilogo"], p["digitali"], p["avvisi"]
+            except Exception as e:
+                return risposta(f"Non riesco a preparare i compiti: {e}", "errore")
         try:
-            pdf, riepilogo, digitali, avvisi = libri_scuola.crea_pdf_compiti()
-        except Exception as e:
-            return risposta(f"Non riesco a preparare i compiti: {e}", "errore")
+            import compiti_auto
+
+            in_corso = compiti_auto.in_lavorazione()
+        except Exception:
+            in_corso = []
         righe = []
         if pdf:
             n = riepilogo.count("\n\n") if riepilogo else 0
@@ -1320,6 +1334,10 @@ class Interprete:
             righe.append("Compiti già svolti da me (Word/Excel/PDF): " + ", ".join(f["nome"] for f in digitali) + ".")
         if avvisi:
             righe.append("⚠️ " + "; ".join(avvisi) + ". Mettile nella cartella «libri di scuola» della materia.")
+        if in_corso:
+            righe.append("⏳ Sto ancora preparando: " + ", ".join(in_corso) + ". Ti arrivano qui appena pronti.")
+        if p and p.get("ora"):
+            righe.append(f"(Preparato alle {p['ora'][11:16]})")
         file_principale = pdf or (digitali[0] if digitali else None)
         altri = digitali if pdf else digitali[1:]
         return risposta("\n".join(righe), **({"file": file_principale} if file_principale else {}),

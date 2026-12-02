@@ -1169,6 +1169,34 @@ def _svolgi_compiti(bozze):
                 pass
 
 
+_preparazione = threading.Lock()
+
+
+def _prepara_compiti_in_anticipo():
+    """Cosi' /compiti e' istantaneo: svolge i compiti non ancora fatti (anche quelli vecchi) e rifa' il PDF."""
+    if not _preparazione.acquire(blocking=False):
+        return  # sta gia' lavorando
+    try:
+        import compiti
+        import compiti_auto
+        import libri_scuola
+
+        if getattr(config, "COMPITI_SVOLGI_DA_SOLO", True):
+            fatti = compiti_auto.gia_fatti()
+            da_fare = [b for b in compiti.bozze() if b.get("fonte") in ("teams_chat", "teams_compito", "classeviva", "posta_scuola")
+                       and b["id"] not in fatti and b["id"] not in compiti_auto._in_lavorazione]
+            if da_fare:
+                _svolgi_compiti(da_fare)
+        try:
+            libri_scuola.prepara_in_anticipo()
+        except RuntimeError:
+            pass  # ClasseViva non collegato
+    except Exception as e:
+        print("Preparazione compiti:", e)
+    finally:
+        _preparazione.release()
+
+
 def _calendario_scuola():
     import calendario_auto
 
@@ -1238,10 +1266,9 @@ def pianificatore():
                                  "Bozza pronta nella sezione Compiti.")
                         annuncia(testo, azione_pannello="compiti")
                         _a_me("📚 " + testo)
-                    if nuove and getattr(config, "COMPITI_SVOLGI_DA_SOLO", True):
-                        threading.Thread(target=_svolgi_compiti, args=(nuove,), daemon=True).start()
                 if getattr(config, "CALENDARIO_AUTOMATICO", True):
                     threading.Thread(target=_calendario_scuola, daemon=True).start()
+                threading.Thread(target=_prepara_compiti_in_anticipo, daemon=True).start()
             try:  # file creati da Claude su richiesta di JV (compiti che Ollama non ha fatto in tempo)
                 import richieste_claude
 

@@ -419,3 +419,58 @@ def rispondi_con_libro(domanda, materia, testo_foto=""):
     if not r:
         return {"testo": "L'IA non ha risposto in tempo: riprova tra poco.", "esito": "errore", "fonti": fonti}
     return {"testo": r, "esito": "ok", "fonti": fonti}
+
+
+# ------------------------------------------------------------------ /compiti istantaneo: PDF preparato in anticipo
+FILE_PRONTO = os.path.join(CARTELLA, "dati", "compiti_pronti.json")
+
+
+def _firma_cartelle():
+    tot = 0
+    for radice, _, files in os.walk(CARTELLA_LIBRI):
+        for n in files:
+            try:
+                tot += int(os.path.getmtime(os.path.join(radice, n)))
+            except OSError:
+                pass
+    return tot
+
+
+def prepara_in_anticipo():
+    """Rifà il PDF di /compiti solo se qualcosa e' cambiato (compiti, libri, file svolti). Chiamata dal pianificatore."""
+    import hashlib
+
+    compiti = _compiti_futuri()
+    digitali = file_digitali()
+    firma = hashlib.sha1(json.dumps([[c.get("id"), c.get("testo"), c.get("inizio")] for c in compiti] +
+                                    [f["nome"] for f in digitali] + [_firma_cartelle()]).encode()).hexdigest()[:16]
+    try:
+        with open(FILE_PRONTO, encoding="utf-8") as f:
+            pronto = json.load(f)
+        import creatore
+
+        if pronto.get("firma") == firma and (not pronto.get("pdf") or os.path.exists(os.path.join(creatore.CARTELLA, pronto["pdf"]["nome"]))):
+            return pronto  # gia' pronto e aggiornato
+    except (OSError, ValueError):
+        pass
+    pdf, riepilogo, digitali, avvisi = crea_pdf_compiti(compiti)
+    pronto = {"firma": firma, "pdf": pdf, "riepilogo": riepilogo, "digitali": digitali, "avvisi": avvisi,
+              "ora": datetime.now().isoformat(timespec="minutes"), "quanti": len(compiti)}
+    os.makedirs(os.path.dirname(FILE_PRONTO), exist_ok=True)
+    with open(FILE_PRONTO, "w", encoding="utf-8") as f:
+        json.dump(pronto, f, ensure_ascii=False)
+    return pronto
+
+
+def pronto():
+    """L'ultimo PDF preparato (None se non c'e' ancora)."""
+    try:
+        with open(FILE_PRONTO, encoding="utf-8") as f:
+            d = json.load(f)
+        import creatore
+
+        if d.get("pdf") and not os.path.exists(os.path.join(creatore.CARTELLA, d["pdf"]["nome"])):
+            return None
+        return d
+    except (OSError, ValueError):
+        return None
