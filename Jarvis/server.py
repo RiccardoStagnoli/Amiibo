@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 from functools import wraps
 
-from flask import Flask, abort, jsonify, redirect, request, send_from_directory, session
+from flask import Flask, Response, abort, jsonify, redirect, request, send_from_directory, session
 
 import config
 import extra
@@ -1576,7 +1576,20 @@ def _sp(f):
 @app.route("/api/spotify/playlist")
 @richiede_accesso
 def api_sp_playlist():
-    return _sp(lambda sp: {"playlist": sp.mie_playlist(), "rifare_accesso": sp.manca_permesso_streaming()})
+    import spotify_jarvis
+    import spotify_pc
+
+    motivo = ""
+    if request.args.get("modo") != "pc":
+        try:
+            return jsonify(playlist=spotify_jarvis.mie_playlist(), modo="api",
+                           rifare_accesso=spotify_jarvis.manca_permesso_streaming())
+        except spotify_jarvis.ErroreSpotify as e:
+            motivo = str(e)
+        except Exception as e:  # noqa: BLE001
+            motivo = f"Spotify non risponde ({e})"
+    # senza Premium (o Spotify non collegato): playlist dai link in config.SPOTIFY_PLAYLIST, musica dall'app sul PC
+    return jsonify(playlist=spotify_pc.mie_playlist(), modo="pc", motivo=motivo)
 
 
 @app.route("/api/spotify/playlist/<id_p>")
@@ -1584,7 +1597,64 @@ def api_sp_playlist():
 def api_sp_brani(id_p):
     if not re.fullmatch(r"[A-Za-z0-9]{1,64}", id_p):
         abort(404)
+    if request.args.get("modo") == "pc":
+        import spotify_pc
+
+        try:
+            return jsonify(spotify_pc.brani(id_p))
+        except Exception as e:  # noqa: BLE001
+            return jsonify(errore=f"Non riesco a leggere la playlist: {e}"), 400
     return _sp(lambda sp: sp.brani(id_p, int(request.args.get("offset", 0) or 0)))
+
+
+# ---- Spotify dal PC: l'app Spotify suona sul PC e JV trasmette l'audio a R1/telefono/browser (senza Premium)
+def _sp_pc(f):
+    import spotify_pc
+
+    try:
+        return jsonify(f(spotify_pc))
+    except spotify_pc.ErroreDiretta as e:
+        return jsonify(errore=str(e)), 400
+
+
+@app.route("/api/spotify/diretta")
+@richiede_accesso
+def api_sp_diretta():
+    import spotify_pc
+
+    try:
+        tipo, flusso = spotify_pc.ascolta()
+    except spotify_pc.ErroreDiretta as e:
+        return jsonify(errore=str(e)), 503
+    return Response(flusso, mimetype=tipo, headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@app.route("/api/spotify/pc/verifica")
+@richiede_accesso
+def api_sp_pc_verifica():
+    return _sp_pc(lambda s: (s.verifica(), {"ok": True})[1])
+
+
+@app.route("/api/spotify/pc/stato")
+@richiede_accesso
+def api_sp_pc_stato():
+    return _sp_pc(lambda s: s.stato())
+
+
+@app.route("/api/spotify/pc/suona", methods=["POST"])
+@richiede_accesso
+def api_sp_pc_suona():
+    d = request.get_json(silent=True) or {}
+    return _sp_pc(lambda s: s.suona(d.get("uri", ""), d.get("titolo", "")))
+
+
+@app.route("/api/spotify/pc/comando", methods=["POST"])
+@richiede_accesso
+def api_sp_pc_comando():
+    azione = (request.get_json(silent=True) or {}).get("azione")
+    if azione not in ("play", "pausa", "avanti", "indietro"):
+        abort(400)
+    return _sp_pc(lambda s: (s.tasto(azione), {"ok": True})[1])
 
 
 @app.route("/api/spotify/token")

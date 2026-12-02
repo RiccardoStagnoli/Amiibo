@@ -1006,5 +1006,17 @@ Quando leggi i messaggi («leggi whatsapp», «leggi SIMONI») i vocali compaion
 Scrivi **/spotify** (o «musica», «le mie playlist», oppure ☰ → 🎵 Spotify): si aprono tutte le tue playlist più «❤️ Brani che ti piacciono». Tocca una playlist per vedere tutti i brani («Carica altri brani» per le playlist lunghe), tocca un brano e suona **dentro JV** (sul PC o sull'R1), senza aprire l'app Spotify. Sotto c'è il player: ⏮ ⏯ ⏭ e **📜 Testo**, che mostra il testo della canzone (se disponibile sincronizzato, con la riga che si illumina mentre la canzone va). I testi arrivano da LRCLIB, archivio gratuito.
 Mentre la musica suona JV mette le **cuffie 🎧**, in alto a sinistra gira un **CD** e intorno a lui escono **note musicali** che svaniscono; con la musica non si addormenta.
 - **Una volta sola**: rifai l'accesso a Spotify dal PC aprendo <http://127.0.0.1:8080/spotify/accedi> (servono i nuovi permessi per suonare dentro JV). Se manca, JV te lo scrive in alto nella schermata Spotify.
-- **Serve Spotify Premium**: senza, vedi playlist e testi ma Spotify non permette di suonare le canzoni dentro altre app.
-- Il player di Spotify funziona nei browser con protezione dei contenuti (Chrome, Edge). Sull'R1 dipende dal suo browser: se non ci riesce JV ti mostra l'errore.
+- **Con Premium** la musica suona direttamente nel dispositivo (🎧 Qui). Il player di Spotify funziona in Chrome/Edge; sull'R1 dipende dal suo browser: se non ci riesce JV passa da solo alla modalità dal PC.
+- **Senza Premium** JV usa la **modalità dal PC** (📻 Dal PC), vedi sotto. Da marzo 2026 Spotify chiede il Premium anche solo per leggere le playlist con le sue API.
+
+### Spotify dal PC (senza Premium): il PC suona, gli altri dispositivi sono le "cuffiette"
+L'app Spotify sul PC suona la musica (va bene anche l'account gratuito, con la pubblicità); JV registra quell'audio e lo trasmette in diretta a ogni pagina di JV aperta (R1, telefono, browser). Tutti sentono la stessa canzone, con 2-5 secondi di ritardo.
+Da fare una volta sul PC:
+1. Installa **VB-Cable** (gratis): <https://vb-audio.com/Cable/> → scarica, estrai, tasto destro su `VBCABLE_Setup_x64.exe` → *Esegui come amministratore* → *Install Driver* → riavvia il PC.
+2. Apri Spotify e fai partire una canzone. Poi *Impostazioni di Windows → Sistema → Audio → Mixer volume*: alla riga **Spotify** metti come uscita **CABLE Input**. Così la musica non esce più dalle casse del PC ma va a JV (per risentirla sulle casse rimetti "Predefinito").
+3. Nel prompt dei comandi, nella cartella di Jarvis: `pip install lameenc` (comprime la musica in MP3 per la diretta).
+4. In `config.py` aggiungi i link delle tue playlist (devono essere **pubbliche**: in Spotify ⋯ → *Condividi* → *Copia link*):
+   `SPOTIFY_PLAYLIST = ["https://open.spotify.com/playlist/....", "https://open.spotify.com/playlist/...."]`
+   e, se serve, `SPOTIFY_INGRESSO_AUDIO = "CABLE Output"`.
+Uso: /spotify → tocca un brano: JV lo apre nell'app Spotify del PC e la musica arriva sul dispositivo dove sei. «📻 Ascolta quello che suona sul PC» ti collega alla musica che sta già andando. ⏮ ⏯ ⏭ funzionano con i tasti multimediali di Windows. Il testo si sincronizza in modo stimato (JV vede quando cambia canzone dal titolo della finestra di Spotify).
+Limiti: «Brani che ti piacciono» non si può leggere senza API; se il brano si apre in Spotify ma non parte da solo, JV te lo dice e premi ▶; i termini di Spotify vietano di trasferire i contenuti, per uso personale il rischio è basso ma non zero.

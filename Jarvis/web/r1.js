@@ -2024,7 +2024,7 @@ $('#btn-archivio-nuova').addEventListener('click', async () => {
 // =========================================================================
 // SPOTIFY: /spotify apre playlist e brani; la musica suona dentro JV (player web di Spotify, serve Premium)
 // =========================================================================
-const sp = { device: null, player: null, sdk: null, playlist: [], aperta: null, brani: [], altri: false,
+const sp = { fonte: 'api', uscita: memoria.leggi('sp-uscita') || 'diretto', audio: null, giro: null, device: null, player: null, sdk: null, playlist: [], aperta: null, brani: [], altri: false,
   brano: null, pausa: true, pos: 0, durata: 0, quando: 0, testo: null, note: null };
 function spAvviso(t) { const a = $('#sp-avviso'); a.hidden = !t; a.innerHTML = t || ''; }
 async function apriSpotify() {
@@ -2039,15 +2039,24 @@ async function spCaricaPlaylist() {
   $('#sp-titolo').textContent = '🎵 Le tue playlist';
   const box = $('#sp-lista');
   box.innerHTML = '<p class="vuoto">Carico le playlist…</p>';
-  try {
-    const d = await api('/api/spotify/playlist');
-    sp.playlist = d.playlist || [];
-    spAvviso(d.rifare_accesso ? '🔑 Per far suonare le canzoni dentro JV rifai una volta l\'accesso a Spotify dal PC: apri <b>http://127.0.0.1:8080/spotify/accedi</b>' : '');
-  } catch (e) {
-    box.innerHTML = `<p class="vuoto">${esc(e.message)}<br>Collega Spotify dal PC: http://127.0.0.1:8080/spotify/accedi</p>`;
-    return;
+  let d;
+  try { d = await api('/api/spotify/playlist'); } catch (e) { box.innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
+  sp.playlist = d.playlist || [];
+  sp.fonte = d.modo || 'api';
+  if (sp.fonte === 'pc') spCambiaUscita('pc', true);
+  spScriviUscita();
+  if (sp.fonte === 'pc') {
+    spAvviso('📻 Modalità dal PC: la musica la suona l\'app Spotify sul PC e JV te la trasmette qui.'
+      + (d.motivo === 'PREMIUM' || /premium|403/i.test(d.motivo || '') ? ' (Le API di Spotify vogliono il Premium.)' : d.motivo ? ` (${esc(d.motivo)})` : '')
+      + (sp.playlist.length ? '' : '<br>Per vedere qui le playlist metti i loro link in <b>config.py → SPOTIFY_PLAYLIST</b>.'));
+  } else {
+    spAvviso(d.rifare_accesso && sp.uscita === 'diretto' ? '🔑 Per far suonare le canzoni dentro JV rifai una volta l\'accesso a Spotify dal PC: apri <b>http://127.0.0.1:8080/spotify/accedi</b>' : '');
   }
   box.innerHTML = '';
+  const pc = document.createElement('button'); pc.type = 'button'; pc.className = 'sp-riga';
+  pc.innerHTML = '<i class="sp-vuota">📻</i><span><b>Ascolta quello che suona sul PC</b><small>Musica dall\'app Spotify del PC, trasmessa qui</small></span>';
+  pc.addEventListener('click', () => { spCambiaUscita('pc'); spDiretta(); spStatoPC(); });
+  box.append(pc);
   for (const p of sp.playlist) {
     const r = document.createElement('button'); r.type = 'button'; r.className = 'sp-riga';
     r.innerHTML = (p.immagine ? `<img src="${esc(p.immagine)}" alt="" loading="lazy">` : '<i class="sp-vuota">🎵</i>')
@@ -2060,7 +2069,7 @@ async function spApriPlaylist(p, aggiungi) {
   const box = $('#sp-lista');
   if (!aggiungi) { sp.aperta = p; sp.brani = []; box.innerHTML = '<p class="vuoto">Carico i brani…</p>'; $('#sp-titolo').textContent = p.nome; }
   let d;
-  try { d = await api(`/api/spotify/playlist/${encodeURIComponent(p.id)}?offset=${sp.brani.length}`); } catch (e) { box.innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
+  try { d = await api(`/api/spotify/playlist/${encodeURIComponent(p.id)}?offset=${sp.brani.length}${sp.fonte === 'pc' ? '&modo=pc' : ''}`); } catch (e) { box.innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
   if (!aggiungi) box.innerHTML = '';
   box.querySelector('.sp-altri')?.remove();
   const inizio = sp.brani.length;
@@ -2115,6 +2124,7 @@ async function spPlayer() {
 async function spSuona(i) {
   const b = sp.brani[i];
   if (!b) return;
+  if (sp.uscita === 'pc') { spSuonaPC(b); return; }
   spAvviso('⏳ Avvio «' + esc(b.titolo) + '»…');
   try {
     try { sp.player?.activateElement?.(); } catch { /* */ }
@@ -2125,7 +2135,73 @@ async function spSuona(i) {
       : { device_id: device, uris: sp.brani.slice(i, i + 100).map((x) => x.uri) });
     spAvviso('');
     sp.brano = b; spDisegna();
+  } catch (e) {
+    if (/premium|non riesce a suonare|non si è avviato|non si collega|scaricare il player/i.test(e.message)) {
+      spAvviso('⚠️ ' + esc(e.message) + '<br>📻 Passo alla modalità dal PC: suona l\'app Spotify del PC e JV te la trasmette qui.');
+      spCambiaUscita('pc'); spSuonaPC(b);
+      return;
+    }
+    spAvviso('⚠️ ' + esc(e.message));
+  }
+}
+
+// ---- modalità dal PC: l'app Spotify suona sul PC, JV trasmette l'audio qui (come delle cuffiette)
+function spScriviUscita() {
+  $('#sp-uscita').textContent = sp.uscita === 'pc' ? '📻 Dal PC' : '🎧 Qui';
+}
+function spCambiaUscita(u, silenzioso) {
+  if (sp.fonte === 'pc') u = 'pc';
+  sp.uscita = u;
+  if (!silenzioso) memoria.scrivi('sp-uscita', u);
+  if (u === 'pc') {
+    try { sp.player?.pause?.(); } catch { /* */ }
+    if (!sp.giro) sp.giro = setInterval(spStatoPC, 2000);
+  } else {
+    if (sp.giro) { clearInterval(sp.giro); sp.giro = null; }
+    if (sp.audio) { sp.audio.pause(); sp.audio.removeAttribute('src'); sp.audio.load(); }
+    spMusica(false);
+  }
+  spScriviUscita();
+}
+function spDiretta() {
+  if (!sp.audio) {
+    sp.audio = new Audio();
+    sp.audio.preload = 'none';
+    sp.audio.addEventListener('playing', () => spMusica(!sp.pausa));
+    sp.audio.addEventListener('pause', () => spMusica(false));
+    sp.audio.addEventListener('error', async () => {
+      if (!sp.audio.getAttribute('src')) return;
+      let msg = 'La diretta dal PC si è interrotta: premi ▶ per ricollegarti.';
+      try { await api('/api/spotify/pc/verifica'); } catch (e) { msg = e.message; }
+      spAvviso('⚠️ ' + esc(msg)); spMusica(false);
+    });
+  }
+  if (sp.audio.paused || sp.audio.ended || !sp.audio.getAttribute('src')) {
+    sp.audio.src = '/api/spotify/diretta?t=' + Date.now(); // sempre in diretta: niente ritardo accumulato
+    sp.audio.play().catch(() => spAvviso('Tocca ▶ per sentire la musica qui.'));
+  }
+}
+async function spSuonaPC(b) {
+  spDiretta(); // subito, dentro il tocco: il browser lascia partire l'audio
+  spAvviso('⏳ Apro «' + esc(b.titolo) + '» nell\'app Spotify del PC…');
+  try {
+    const r = await api('/api/spotify/pc/suona', { uri: b.uri, titolo: b.titolo });
+    spAvviso(r.ok ? '' : '⚠️ ' + esc(r.avviso));
   } catch (e) { spAvviso('⚠️ ' + esc(e.message)); }
+  spStatoPC();
+}
+async function spStatoPC() {
+  if (sp.uscita !== 'pc') return;
+  let s;
+  try { s = await api('/api/spotify/pc/stato'); } catch { return; }
+  if (!s.aperto) { sp.pausa = true; spMusica(false); if (!$('#spotify-vista').hidden && !sp.brano) spAvviso('Apri l\'app Spotify sul PC (o tocca un brano: la apro io).'); return; }
+  if (!s.titolo) return;
+  const chiave = 'pc:' + s.artisti + ' - ' + s.titolo;
+  const trovato = sp.brani.find((x) => x.titolo === s.titolo);
+  sp.brano = { uri: trovato ? trovato.uri : chiave, titolo: s.titolo, artisti: s.artisti, immagine: trovato && trovato.immagine, durata: trovato ? trovato.durata : 0 };
+  sp.pausa = !s.in_riproduzione; sp.pos = (s.posizione || 0) * 1000; sp.durata = (sp.brano.durata || 0) * 1000; sp.quando = Date.now();
+  spMusica(s.in_riproduzione && sp.audio && !sp.audio.paused);
+  spDisegna();
 }
 function spStato(s) {
   if (!s || !s.track_window || !s.track_window.current_track) { spMusica(false); return; }
@@ -2149,8 +2225,8 @@ function spDisegna() {
 }
 function spPosizione() { return sp.pausa ? sp.pos : sp.pos + (Date.now() - sp.quando); }
 setInterval(() => {
-  if (!sp.brano || !sp.durata) return;
-  $('#sp-avanzamento').style.width = Math.min(100, spPosizione() / sp.durata * 100) + '%';
+  if (!sp.brano) return;
+  $('#sp-avanzamento').style.width = sp.durata ? Math.min(100, spPosizione() / sp.durata * 100) + '%' : '0';
   if (sp.testo && sp.testo.righe && !$('#sp-testo').hidden) {
     const ms = spPosizione();
     let k = -1;
@@ -2213,6 +2289,12 @@ async function spCaricaTesto() {
 }
 async function spComando(azione) {
   try {
+    if (sp.uscita === 'pc') {
+      if (azione === 'play') spDiretta();
+      await api('/api/spotify/pc/comando', { azione: azione === 'play' ? (sp.pausa ? 'play' : 'pausa') : azione });
+      setTimeout(spStatoPC, 900);
+      return;
+    }
     if (sp.player && sp.device) {
       if (azione === 'play') await sp.player.togglePlay();
       else if (azione === 'avanti') await sp.player.nextTrack();
@@ -2221,6 +2303,13 @@ async function spComando(azione) {
   } catch (e) { spAvviso('⚠️ ' + esc(e.message)); }
 }
 $('#btn-menu-spotify').addEventListener('click', apriSpotify);
+$('#sp-uscita').addEventListener('click', () => {
+  if (sp.fonte === 'pc') { spAvviso('📻 Senza Premium la musica arriva solo dal PC.'); return; }
+  spCambiaUscita(sp.uscita === 'pc' ? 'diretto' : 'pc');
+  spAvviso(sp.uscita === 'pc' ? '📻 Ora la musica la suona l\'app Spotify del PC e JV te la trasmette qui.' : '🎧 Ora la musica suona direttamente qui (serve Premium).');
+});
+spScriviUscita();
+if (sp.uscita === 'pc') sp.giro = setInterval(spStatoPC, 2000);
 $('#btn-sp-indietro').addEventListener('click', () => {
   if (!$('#sp-testo').hidden) { spMostraTesto(false); return; }
   if (sp.aperta) { spCaricaPlaylist(); return; }

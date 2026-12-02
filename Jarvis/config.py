@@ -159,6 +159,11 @@ CLASSEVIVA_APIKEY = "Tg1NWEwNGIgIC0K"
 
 # ------------------------- SPOTIFY (GUIDA, Fase 27) -------------------------
 SPOTIFY_CLIENT_ID = ""
+# Spotify senza Premium ("dal PC"): l'app Spotify suona sul PC e JV trasmette l'audio a R1/telefono/browser.
+# Link delle tue playlist (devono essere pubbliche), es. "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
+SPOTIFY_PLAYLIST = []
+# Ingresso audio da cui JV prende la musica (VB-Cable: l'audio di Spotify va su "CABLE Input", JV lo prende da "CABLE Output")
+SPOTIFY_INGRESSO_AUDIO = "CABLE Output"
 
 # ------------------------- DISCORD (GUIDA, Fase 28) -------------------------
 DISCORD_BOT_TOKEN = ""
