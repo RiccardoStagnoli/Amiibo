@@ -994,3 +994,6 @@ Dal menu ☰ di JV (PC, telefono e Rabbit):
 - Ogni file creato da JV (compiti in Word/Excel/PDF, /compiti, «crea un file …», file fatti da Claude) compare **nella chat di JV** con il pulsante per **scaricarlo** (sul PC la scheda del file, sul Rabbit il pulsante ⬇️).
 - Lo stesso file arriva su **WhatsApp nel gruppo "Jarvis"**. Se il gruppo non c'è, arriva nella chat "Tu". Nel gruppo arrivano anche gli avvisi di Jarvis (promemoria, compiti, calendario, sondaggi votati…).
 - Il nome del gruppo si cambia in `dati/impostazioni_whatsapp.json` → `"gruppo_jarvis"`. Per non mandare i file su WhatsApp: `FILE_SU_WHATSAPP = False` in `config.py`.
+
+## Smistamento spam aggiornato (ogni ora)
+Ogni ora (`GMAIL_SPAM_OGNI_MINUTI = 60`) vanno nello spam tutte le email di organizzazioni che non riguardano la banca o i pacchi. Restano: persone vere, **banche** (anche **Revolut** e **Trade Republic**), **pacchi e ordini** da qualsiasi negozio (ordine spedito, in consegna, tracking, reso, rimborso) e dai **corrieri** (Poste, SDA, BRT, GLS, DHL, UPS, FedEx, InPost…), codici di sicurezza, email con la stella e mittenti protetti. Le pubblicità dei negozi ("ordina ora", "spedizione gratuita") vanno nello spam.

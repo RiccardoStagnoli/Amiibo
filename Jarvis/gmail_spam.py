@@ -30,12 +30,23 @@ _blocco = threading.Lock()
 BANCHE = [
     "intesasanpaolo.com", "intesasanpaolo.it", "isybank.com", "unicredit.it", "unicredit.eu", "bper.it", "bancobpm.it",
     "fineco.it", "finecobank.com", "bancamediolanum.it", "credem.it", "poste.it", "posteitaliane.it", "postepay.it",
-    "bancoposta.it", "n26.com", "revolut.com", "hype.it", "widiba.it", "credit-agricole.it", "mps.it", "ing.it",
+    "bancoposta.it", "n26.com", "revolut.com", "revolut.me", "traderepublic.com", "trade-republic.com", "traderepublic.de", "hype.it", "widiba.it", "credit-agricole.it", "mps.it", "ing.it",
     "chebanca.it", "mediobanca.com", "bancasella.it", "sella.it", "bancaifis.it", "illimity.com", "bnl.it",
     "deutsche-bank.it", "db.com", "bancadiasti.it", "bancadesio.it", "popso.it", "carige.it", "cassacentrale.it",
     "bcc.it", "creval.it", "volksbank.it", "sparkasse.it", "bancaetica.it", "satispay.com", "nexi.it", "buddybank.com",
 ]
 AMAZON = re.compile(r"(^|\.)amazon\.(it|com|de|fr|es|co\.uk|eu)$")
+# corrieri e spedizioni: le loro mail sui pacchi restano sempre
+CORRIERI = ["poste.it", "posteitaliane.it", "sda.it", "brt.it", "gls-italy.com", "gls-group.eu", "dhl.com", "dhl.it", "dhl.de",
+            "ups.com", "fedex.com", "tnt.com", "inpost.it", "inpost.eu", "nexive.it", "fermopoint.it", "milkman.it",
+            "amazon.it", "packlink.it", "spedire.com", "paccofacile.it", "17track.net", "parcelsapp.com", "aftership.com"]
+# oggetti che parlano di UN TUO pacco (da qualsiasi negozio): restano; "ordina ora" o "spedizione gratuita" invece no
+PACCO = re.compile(
+    r"(il tuo ordine|tuo ordine|ordine n\.?\s?\w|n\.?\s?ordine|ordine #|order #|conferma (d[ei]ll?'?\s?)?ordine|order confirm|"
+    r"(è stato|e' stato|e stato) spedit|spedizione (n\.?|numero|del tuo)|il tuo pacco|tuo pacco|pacco (in arrivo|consegnato|in consegna|n\.)|"
+    r"in consegna oggi|consegnat[oa] (oggi|al|presso)|consegna prevista|tracking|tracciamento|traccia (il|la) (tua )?(spedizione|pacco)|"
+    r"ritiro (del pacco|presso)|locker|punto di ritiro|has shipped|was delivered|out for delivery|your (order|package)|"
+    r"ricevuta (del tuo )?(ordine|acquisto)|reso (n\.?|accettato|ricevuto)|rimborso (emesso|effettuato))", re.I)
 ORDINE_AMAZON = re.compile(
     r"\b(ordin\w*|spedi\w*|spedizion\w*|consegn\w*|in arrivo|arriva|pacco|reso|resi|rimbors\w*|pagament\w*|fattur\w*|"
     r"addebit\w*|order\w*|shipp\w*|deliver\w*|dispatch\w*|refund\w*|return\w*|package|invoice|payment)\b", re.I)
@@ -95,6 +106,10 @@ def classifica(h, etichette, scritto_a_mittente=False, salvi=()):
         return False, "imita una banca o Amazon (possibile truffa)"
     if AMAZON.search(dominio):
         return (True, "ordine Amazon") if ORDINE_AMAZON.search(oggetto) else (False, "Amazon, non riguarda un ordine")
+    if _dominio_in(dominio, CORRIERI) and not re.search(r"\b(offert|scont|promo|newsletter|novit)", oggetto, re.I):
+        return True, "corriere: pacco"
+    if PACCO.search(oggetto):
+        return True, "riguarda un tuo pacco/ordine"
     if SICUREZZA.search(oggetto):
         return True, "codice o avviso di sicurezza"
     if scritto_a_mittente:

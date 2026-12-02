@@ -71,7 +71,7 @@ MITTENTI_PROTETTI = []
 # Smistamento automatico: nello SPAM tutto quello che non arriva da persone vere (pubblicita', Temu, newsletter...).
 # Restano: persone, banca, ordini Amazon, codici/avvisi di sicurezza, MITTENTI_PROTETTI. False = spento.
 GMAIL_SPAM_AUTOMATICO = True
-GMAIL_SPAM_OGNI_MINUTI = 10
+GMAIL_SPAM_OGNI_MINUTI = 60
 # Compiti nuovi di Teams/ClasseViva: JV li svolge in Word/PDF e te li manda (o ti dice perche' non puo').
 COMPITI_SVOLGI_DA_SOLO = True
 # I file creati da JV vanno anche su WhatsApp, nel gruppo "Jarvis" (o nella chat "Tu" se il gruppo non c'e')
