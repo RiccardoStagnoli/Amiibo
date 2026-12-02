@@ -12,7 +12,7 @@ Prima di tutto installa l'aggiornamento:
    SPOTIFY_INGRESSO_AUDIO = "CABLE Output"
    ```
    Se `GMAIL_SPAM_OGNI_MINUTI` c'è già, cambia solo il numero in 60.
-5. Riapri Jarvis con `avvia_jarvis.bat`.
+5. Riapri Jarvis con **`avvia_server_jarvis.bat`** (apre 4 finestre ridotte a icona: WhatsApp, Pannello, Ascolto, Alexa; non chiuderle). `avvia_jarvis.bat` è solo il vecchio menu testuale.
 
 ---
 

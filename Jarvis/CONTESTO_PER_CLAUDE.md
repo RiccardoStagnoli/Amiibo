@@ -23,8 +23,9 @@
 
 ## Come è fatto Jarvis
 - **Server**: `server.py`, Flask servito da waitress sulla porta **8080** (`config.PORTA_PANNELLO`), 24 thread.
-  Avvio: `avvia_jarvis.bat` (avvia tutto) o `avvia_server_jarvis.bat`; `servizio_loop.bat` riavvia un servizio che si
-  chiude. Installazione dipendenze: `installa.bat` (usa `py -m pip install -r requirements.txt`; `pip` da solo
+  Avvio: **`avvia_server_jarvis.bat`** (apre WhatsApp, Pannello, Ascolto e Alexa, ognuno con `servizio_loop.bat` che
+  lo riavvia se si chiude). `avvia_jarvis.bat` apre solo il vecchio menu testuale (`jarvis.py`), serve per il primo
+  accesso a Gmail. Installazione dipendenze: `installa.bat` (usa `py -m pip install -r requirements.txt`; `pip` da solo
   sul PC di Riccardo non è nel PATH).
 - **Pagine**: `/` = pagina PC (`web/pc.html` + `web/pc.js` + `web/pc.css`), `/r1` = pagina Rabbit R1 e telefono
   (`web/r1.html` + `web/r1.css`). `web/r1.js` è condiviso da tutte e due; `pc.js` sovrascrive alcune funzioni

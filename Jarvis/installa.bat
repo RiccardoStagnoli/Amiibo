@@ -12,6 +12,6 @@ if errorlevel 1 (
   echo ERRORE: installazione non riuscita. Controlla di aver installato Python ^(GUIDA, Fase 1^).
 ) else (
   echo.
-  echo Installazione completata. Ora fai doppio clic su avvia_jarvis.bat
+  echo Installazione completata. Ora fai doppio clic su avvia_server_jarvis.bat
 )
 pause
