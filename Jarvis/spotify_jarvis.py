@@ -25,7 +25,8 @@ FILE_TOKEN = os.path.join(CARTELLA, "dati", "spotify_token.json")
 API = "https://api.spotify.com/v1"
 CONTI = "https://accounts.spotify.com"
 PERMESSI = ("user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private "
-            "user-top-read user-read-recently-played")
+            "playlist-read-collaborative user-library-read user-top-read user-read-recently-played "
+            "streaming user-read-email user-read-private")  # streaming: per suonare dentro JV (player web, serve Premium)
 _attesa = {}  # state -> code_verifier
 
 
@@ -174,3 +175,96 @@ def generi_preferiti(quanti=20):
     from collections import Counter
 
     return [g for g, _ in Counter(g for a in r.get("items", []) for g in a.get("genres", [])).most_common(8)]
+
+
+# ------------------------------------------------------------------ /spotify in JV: playlist, brani, player, testi
+def manca_permesso_streaming():
+    t = _leggi() or {}
+    return "streaming" not in (t.get("scope") or "")
+
+
+def token_per_player():
+    """Token per il player web di Spotify dentro JV (resta sul tuo dispositivo)."""
+    return _token()
+
+
+def _brano(t):
+    if not t or not t.get("uri") or t.get("is_local"):
+        return None
+    album = t.get("album") or {}
+    immagini = album.get("images") or []
+    return {"uri": t["uri"], "titolo": t.get("name", ""), "artisti": ", ".join(a.get("name", "") for a in t.get("artists", [])),
+            "album": album.get("name", ""), "immagine": (immagini[-1] if immagini else {}).get("url"),
+            "durata": round((t.get("duration_ms") or 0) / 1000)}
+
+
+def mie_playlist():
+    """Tutte le playlist dell'account + 'Brani che ti piacciono'."""
+    out = [{"id": "preferiti", "nome": "❤️ Brani che ti piacciono", "brani": None, "immagine": None, "uri": None}]
+    url = "/me/playlists?limit=50"
+    while url and len(out) < 300:
+        r = _api("GET", url)
+        for p in r.get("items", []) or []:
+            if not p:
+                continue
+            img = (p.get("images") or [{}])
+            out.append({"id": p["id"], "nome": p.get("name", ""), "brani": (p.get("tracks") or {}).get("total"),
+                        "immagine": (img[-1] if img else {}).get("url"), "uri": p.get("uri")})
+        nxt = r.get("next")
+        url = nxt.replace(API, "") if nxt else None
+    return out
+
+
+def brani(id_playlist, offset=0):
+    """100 brani della playlist (o dei preferiti) a partire da offset. {'brani': [...], 'altri': bool}"""
+    if id_playlist == "preferiti":
+        r = _api("GET", f"/me/tracks?limit=50&offset={int(offset)}")
+    else:
+        r = _api("GET", f"/playlists/{urllib.parse.quote(id_playlist)}/tracks?limit=100&offset={int(offset)}"
+                        "&fields=items(track(uri,name,duration_ms,is_local,artists(name),album(name,images))),next")
+    lista = [b for b in (_brano(x.get("track")) for x in r.get("items", []) or []) if b]
+    return {"brani": lista, "altri": bool(r.get("next"))}
+
+
+def dispositivi():
+    return [{"id": d["id"], "nome": d.get("name"), "tipo": d.get("type"), "attivo": d.get("is_active")}
+            for d in _api("GET", "/me/player/devices").get("devices", [])]
+
+
+def suona(device_id, uri=None, contesto=None, uris=None):
+    """Fa partire un brano su un dispositivo (il player di JV o un altro). contesto = playlist: continua con le altre."""
+    corpo = {}
+    if uris:
+        corpo = {"uris": [u for u in uris if isinstance(u, str) and u.startswith("spotify:")][:100]}
+    elif contesto and uri:
+        corpo = {"context_uri": contesto, "offset": {"uri": uri}}
+    elif uri:
+        corpo = {"uris": [uri]}
+    q = "?device_id=" + urllib.parse.quote(device_id) if device_id else ""
+    _api("PUT", "/me/player/play" + q, corpo or None)
+
+
+def testo_canzone(titolo, artista, durata=0):
+    """Testo da LRCLIB (archivio gratuito di testi, anche sincronizzati). {'testo','sincronizzato'} o None."""
+    import re as _re
+
+    artista1 = (artista or "").split(",")[0].strip()
+    titolo_pulito = _re.sub(r"\s*[-(\[].*?(remaster|version|live|feat|edit|mix)[^)\]]*[)\]]?", "", titolo or "", flags=_re.I).strip() or titolo
+    def chiedi(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "Jarvis-JV/1.0 (assistente personale)"})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            return json.loads(r.read().decode())
+    try:
+        q = {"artist_name": artista1, "track_name": titolo_pulito}
+        if durata:
+            q["duration"] = int(durata)
+        d = chiedi("https://lrclib.net/api/get?" + urllib.parse.urlencode(q))
+    except Exception:
+        try:
+            ris = chiedi("https://lrclib.net/api/search?" + urllib.parse.urlencode({"q": f"{artista1} {titolo_pulito}"}))
+            d = ris[0] if ris else None
+        except Exception:
+            d = None
+    if not d or not (d.get("plainLyrics") or d.get("syncedLyrics")):
+        return None
+    return {"testo": d.get("plainLyrics") or "", "sincronizzato": d.get("syncedLyrics") or ""}

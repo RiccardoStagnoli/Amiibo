@@ -1001,3 +1001,10 @@ Ogni ora (`GMAIL_SPAM_OGNI_MINUTI = 60`) vanno nello spam tutte le email di orga
 ## Vocali di WhatsApp su JV
 Quando leggi i messaggi («leggi whatsapp», «leggi SIMONI») i vocali compaiono con il lettore ▶ sotto il testo; nella schermata WhatsApp (☰ → 💬 WhatsApp o «Leggi tutta la chat») ogni vocale ha il suo lettore, e quelli vecchi si scaricano toccando «🎤 Vocale: tocca per ascoltarlo». Quando premi ▶, JV smette di parlare.
 - Aprendo una chat nella schermata WhatsApp di JV si parte, come su WhatsApp, dall'**ultimo messaggio già visto**: sotto c'è la riga verde «N messaggi non letti» e i nuovi da scorrere. Aprendola i messaggi diventano letti (anche sul telefono).
+
+## Spotify dentro JV (/spotify)
+Scrivi **/spotify** (o «musica», «le mie playlist», oppure ☰ → 🎵 Spotify): si aprono tutte le tue playlist più «❤️ Brani che ti piacciono». Tocca una playlist per vedere tutti i brani («Carica altri brani» per le playlist lunghe), tocca un brano e suona **dentro JV** (sul PC o sull'R1), senza aprire l'app Spotify. Sotto c'è il player: ⏮ ⏯ ⏭ e **📜 Testo**, che mostra il testo della canzone (se disponibile sincronizzato, con la riga che si illumina mentre la canzone va). I testi arrivano da LRCLIB, archivio gratuito.
+Mentre la musica suona JV mette le **cuffie 🎧**, in alto a sinistra gira un **CD** e intorno a lui escono **note musicali** che svaniscono; con la musica non si addormenta.
+- **Una volta sola**: rifai l'accesso a Spotify dal PC aprendo <http://127.0.0.1:8080/spotify/accedi> (servono i nuovi permessi per suonare dentro JV). Se manca, JV te lo scrive in alto nella schermata Spotify.
+- **Serve Spotify Premium**: senza, vedi playlist e testi ma Spotify non permette di suonare le canzoni dentro altre app.
+- Il player di Spotify funziona nei browser con protezione dei contenuti (Chrome, Edge). Sull'R1 dipende dal suo browser: se non ci riesce JV ti mostra l'errore.

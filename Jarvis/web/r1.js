@@ -695,6 +695,7 @@ async function memeLocale(testo, aVoce) {
     intrattieni(aVoce); return true;
   }
   if (/^(idee|apri (le )?idee|miglioramenti|apri (i )?miglioramenti)$/.test(t)) { apriIdee(); return true; }
+  if (/^\/?(spotify|apri spotify|le mie playlist|playlist|apri le (mie )?playlist|musica|metti (la |un po' di )?musica)[.!]*$/.test(t)) { apriSpotify(); return true; }
   const waApri = t.match(/^(?:apri|mostra|fammi vedere|vai su|entra in|scorri)\s+(?:i messaggi di |la chat (?:di|con) |chat (?:di|con) |whatsapp(?: di| con)? )?(.*)$/);
   if (/^(apri |mostra |vai su |entra in )?(whatsapp|chat whatsapp|le chat|i messaggi whatsapp|la chat di whatsapp)$/.test(t)) { apriWhatsapp(); return true; }
   if (waApri && /^(apri|mostra|fammi vedere|scorri)\s+(i messaggi di|la chat (di|con)|chat (di|con)|whatsapp (di|con))\s+/.test(t)) { apriWhatsapp(waApri[1]); return true; }
@@ -2017,4 +2018,218 @@ $('#btn-archivio-nuova').addEventListener('click', async () => {
   campoNome.parentNode.remove();
   if (!nome) return;
   try { disegnaArchivio(await api(`/api/archivio/${archivio.sezione}/nuova_cartella`, { nome }), nome); } catch (e) { mostra(e.message, true); }
+});
+
+
+// =========================================================================
+// SPOTIFY: /spotify apre playlist e brani; la musica suona dentro JV (player web di Spotify, serve Premium)
+// =========================================================================
+const sp = { device: null, player: null, sdk: null, playlist: [], aperta: null, brani: [], altri: false,
+  brano: null, pausa: true, pos: 0, durata: 0, quando: 0, testo: null, note: null };
+function spAvviso(t) { const a = $('#sp-avviso'); a.hidden = !t; a.innerHTML = t || ''; }
+async function apriSpotify() {
+  $('#menu').hidden = true;
+  $('#spotify-vista').hidden = false;
+  spMostraTesto(false);
+  if (sp.aperta) return;
+  await spCaricaPlaylist();
+}
+async function spCaricaPlaylist() {
+  sp.aperta = null;
+  $('#sp-titolo').textContent = '🎵 Le tue playlist';
+  const box = $('#sp-lista');
+  box.innerHTML = '<p class="vuoto">Carico le playlist…</p>';
+  try {
+    const d = await api('/api/spotify/playlist');
+    sp.playlist = d.playlist || [];
+    spAvviso(d.rifare_accesso ? '🔑 Per far suonare le canzoni dentro JV rifai una volta l\'accesso a Spotify dal PC: apri <b>http://127.0.0.1:8080/spotify/accedi</b>' : '');
+  } catch (e) {
+    box.innerHTML = `<p class="vuoto">${esc(e.message)}<br>Collega Spotify dal PC: http://127.0.0.1:8080/spotify/accedi</p>`;
+    return;
+  }
+  box.innerHTML = '';
+  for (const p of sp.playlist) {
+    const r = document.createElement('button'); r.type = 'button'; r.className = 'sp-riga';
+    r.innerHTML = (p.immagine ? `<img src="${esc(p.immagine)}" alt="" loading="lazy">` : '<i class="sp-vuota">🎵</i>')
+      + `<span><b>${esc(p.nome)}</b><small>${p.brani != null ? p.brani + ' brani' : 'Playlist'}</small></span>`;
+    r.addEventListener('click', () => spApriPlaylist(p));
+    box.append(r);
+  }
+}
+async function spApriPlaylist(p, aggiungi) {
+  const box = $('#sp-lista');
+  if (!aggiungi) { sp.aperta = p; sp.brani = []; box.innerHTML = '<p class="vuoto">Carico i brani…</p>'; $('#sp-titolo').textContent = p.nome; }
+  let d;
+  try { d = await api(`/api/spotify/playlist/${encodeURIComponent(p.id)}?offset=${sp.brani.length}`); } catch (e) { box.innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
+  if (!aggiungi) box.innerHTML = '';
+  box.querySelector('.sp-altri')?.remove();
+  const inizio = sp.brani.length;
+  sp.brani.push(...d.brani);
+  d.brani.forEach((b, i) => {
+    const r = document.createElement('button'); r.type = 'button'; r.className = 'sp-riga'; r.dataset.uri = b.uri;
+    if (sp.brano && sp.brano.uri === b.uri) r.classList.add('attiva');
+    r.innerHTML = (b.immagine ? `<img src="${esc(b.immagine)}" alt="" loading="lazy">` : '<i class="sp-vuota">♪</i>')
+      + `<span><b>${esc(b.titolo)}</b><small>${esc(b.artisti)}</small></span>`;
+    r.addEventListener('click', () => spSuona(inizio + i));
+    box.append(r);
+  });
+  if (!sp.brani.length) box.innerHTML = '<p class="vuoto">Playlist vuota.</p>';
+  if (d.altri) {
+    const altri = document.createElement('button'); altri.type = 'button'; altri.className = 'nuova sp-altri'; altri.textContent = 'Carica altri brani';
+    altri.addEventListener('click', () => spApriPlaylist(p, true));
+    box.append(altri);
+  }
+}
+function spCaricaSdk() {
+  if (window.Spotify) return Promise.resolve();
+  if (!sp.sdk) {
+    sp.sdk = new Promise((ok, ko) => {
+      window.onSpotifyWebPlaybackSDKReady = ok;
+      const s = document.createElement('script'); s.src = 'https://sdk.scdn.co/spotify-player.js';
+      s.onerror = () => { sp.sdk = null; ko(new Error('Non riesco a scaricare il player di Spotify (sei connesso a internet?)')); };
+      document.head.append(s);
+      setTimeout(() => ko(new Error('Il player di Spotify non risponde')), 20000);
+    });
+  }
+  return sp.sdk;
+}
+async function spPlayer() {
+  if (sp.device) return sp.device;
+  await spCaricaSdk();
+  if (!sp.player) {
+    sp.player = new window.Spotify.Player({ name: 'JV', volume: 0.8,
+      getOAuthToken: (cb) => { api('/api/spotify/token').then((d) => cb(d.token)).catch((e) => spAvviso('⚠️ ' + esc(e.message))); } });
+    sp.player.addListener('player_state_changed', spStato);
+    sp.player.addListener('not_ready', () => { sp.device = null; });
+  }
+  const pronto = new Promise((ok, ko) => {
+    sp.player.addListener('ready', ({ device_id: id }) => { sp.device = id; ok(id); });
+    sp.player.addListener('initialization_error', ({ message }) => ko(new Error('Questo dispositivo non riesce a suonare Spotify (' + message + ')')));
+    sp.player.addListener('authentication_error', () => ko(new Error('Rifai l\'accesso a Spotify dal PC: http://127.0.0.1:8080/spotify/accedi')));
+    sp.player.addListener('account_error', () => ko(new Error('Per suonare le canzoni dentro JV Spotify vuole l\'account Premium.')));
+    setTimeout(() => ko(new Error('Il player di Spotify non si è avviato')), 20000);
+  });
+  if (!await sp.player.connect()) throw new Error('Il player di Spotify non si collega');
+  return pronto;
+}
+async function spSuona(i) {
+  const b = sp.brani[i];
+  if (!b) return;
+  spAvviso('⏳ Avvio «' + esc(b.titolo) + '»…');
+  try {
+    try { sp.player?.activateElement?.(); } catch { /* */ }
+    const device = await spPlayer();
+    try { sp.player.activateElement?.(); } catch { /* */ }
+    const p = sp.aperta;
+    await api('/api/spotify/suona', p && p.uri ? { device_id: device, uri: b.uri, contesto: p.uri }
+      : { device_id: device, uris: sp.brani.slice(i, i + 100).map((x) => x.uri) });
+    spAvviso('');
+    sp.brano = b; spDisegna();
+  } catch (e) { spAvviso('⚠️ ' + esc(e.message)); }
+}
+function spStato(s) {
+  if (!s || !s.track_window || !s.track_window.current_track) { spMusica(false); return; }
+  const t = s.track_window.current_track;
+  const img = (t.album && t.album.images) || [];
+  sp.brano = { uri: t.uri, titolo: t.name, artisti: t.artists.map((a) => a.name).join(', '),
+    immagine: (img[img.length - 1] || {}).url, durata: Math.round(s.duration / 1000) };
+  sp.pausa = s.paused; sp.pos = s.position; sp.durata = s.duration; sp.quando = Date.now();
+  spMusica(!s.paused);
+  spDisegna();
+}
+function spDisegna() {
+  const b = sp.brano;
+  $('#sp-player').hidden = !b;
+  if (!b) return;
+  $('#sp-brano').textContent = b.titolo; $('#sp-artista').textContent = b.artisti;
+  if (b.immagine) $('#sp-copertina').src = b.immagine;
+  $('#sp-play').textContent = sp.pausa ? '▶' : '⏸';
+  document.querySelectorAll('#sp-lista .sp-riga[data-uri]').forEach((r) => r.classList.toggle('attiva', r.dataset.uri === b.uri));
+  if (sp.testo && sp.testo.uri !== b.uri && !$('#sp-testo').hidden) spCaricaTesto();
+}
+function spPosizione() { return sp.pausa ? sp.pos : sp.pos + (Date.now() - sp.quando); }
+setInterval(() => {
+  if (!sp.brano || !sp.durata) return;
+  $('#sp-avanzamento').style.width = Math.min(100, spPosizione() / sp.durata * 100) + '%';
+  if (sp.testo && sp.testo.righe && !$('#sp-testo').hidden) {
+    const ms = spPosizione();
+    let k = -1;
+    sp.testo.righe.forEach((r, i) => { if (r.t <= ms) k = i; });
+    if (k !== sp.testo.ora) {
+      sp.testo.ora = k;
+      $('#sp-testo').querySelectorAll('p').forEach((p, i) => p.classList.toggle('ora', i === k));
+      $('#sp-testo').querySelectorAll('p')[k]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }
+}, 500);
+function spMusica(acceso) {
+  faccia.classList.toggle('musica', acceso);
+  if (acceso) {
+    ultimaAttivita = Date.now();
+    if (faccia.classList.contains('umore-sonno')) umore(umoreBase);
+    if (!sp.note) sp.note = setInterval(spNota, 700);
+  } else if (sp.note) { clearInterval(sp.note); sp.note = null; }
+}
+function spNota() {
+  if (document.hidden) return;
+  ultimaAttivita = Date.now(); // con la musica JV non si addormenta
+  const n = document.createElement('span');
+  n.className = 'nota'; n.textContent = ['♪', '♫', '♩', '♬'][Math.floor(Math.random() * 4)];
+  const o = $('#occhi').getBoundingClientRect(), f = faccia.getBoundingClientRect();
+  const lato = Math.random() < 0.5 ? -1 : 1;
+  const x = o.left - f.left + o.width / 2 + lato * (o.width * 0.55 + Math.random() * o.width * 0.3);
+  n.style.left = Math.max(4, Math.min(f.width - 40, x)) + 'px';
+  n.style.top = (o.top - f.top + o.height * (0.2 + Math.random() * 0.7)) + 'px';
+  n.style.setProperty('--dx', (lato * (8 + Math.random() * 26)) + 'px');
+  faccia.append(n);
+  setTimeout(() => n.remove(), 2500);
+}
+function spMostraTesto(si) {
+  $('#sp-testo').hidden = !si; $('#sp-lista').hidden = si;
+  $('#sp-btn-testo').style.opacity = si ? 1 : 0.7;
+}
+async function spCaricaTesto() {
+  const b = sp.brano;
+  const box = $('#sp-testo');
+  if (!b) { box.textContent = 'Fai partire una canzone.'; return; }
+  sp.testo = { uri: b.uri };
+  box.textContent = 'Cerco il testo…';
+  let d;
+  try { d = await api(`/api/spotify/testo?titolo=${encodeURIComponent(b.titolo)}&artista=${encodeURIComponent(b.artisti)}&durata=${b.durata || 0}`); } catch (e) { box.textContent = e.message; return; }
+  if (sp.testo.uri !== b.uri) return;
+  if (d.errore) { box.textContent = d.errore; return; }
+  box.innerHTML = '';
+  if (d.sincronizzato) {
+    const righe = [];
+    for (const r of d.sincronizzato.split('\n')) {
+      const m = r.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s?(.*)$/);
+      if (m) righe.push({ t: (Number(m[1]) * 60 + Number(m[2])) * 1000, testo: m[3] });
+    }
+    sp.testo.righe = righe; sp.testo.ora = -2;
+    for (const r of righe) { const p = document.createElement('p'); p.textContent = r.testo || '♪'; box.append(p); }
+  } else {
+    box.textContent = d.testo;
+  }
+}
+async function spComando(azione) {
+  try {
+    if (sp.player && sp.device) {
+      if (azione === 'play') await sp.player.togglePlay();
+      else if (azione === 'avanti') await sp.player.nextTrack();
+      else await sp.player.previousTrack();
+    } else await api('/api/spotify/comando', { azione: azione === 'play' ? (sp.pausa ? 'play' : 'pausa') : azione });
+  } catch (e) { spAvviso('⚠️ ' + esc(e.message)); }
+}
+$('#btn-menu-spotify').addEventListener('click', apriSpotify);
+$('#btn-sp-indietro').addEventListener('click', () => {
+  if (!$('#sp-testo').hidden) { spMostraTesto(false); return; }
+  if (sp.aperta) { spCaricaPlaylist(); return; }
+  $('#spotify-vista').hidden = true;
+});
+$('#sp-play').addEventListener('click', () => spComando('play'));
+$('#sp-avanti').addEventListener('click', () => spComando('avanti'));
+$('#sp-indietro').addEventListener('click', () => spComando('indietro'));
+$('#sp-btn-testo').addEventListener('click', () => {
+  if (!$('#sp-testo').hidden) { spMostraTesto(false); return; }
+  spMostraTesto(true); spCaricaTesto();
 });

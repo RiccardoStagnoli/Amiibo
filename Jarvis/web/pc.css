@@ -149,3 +149,12 @@ body { font-size: 15px; }
 #archivio-vista { inset: 5vh auto auto 50%; transform: translateX(-50%); width: min(640px, 94vw); height: 90vh; border-radius: 20px;
   border: 1px solid var(--bordo); box-shadow: 0 30px 80px #000a; padding: 14px 16px; animation: none; }
 #archivio-vista .file-archivio { font-size: 14px; }
+
+#spotify-vista { inset: 5vh auto auto 50%; transform: translateX(-50%); width: min(620px, 94vw); height: 90vh; border-radius: 20px;
+  border: 1px solid var(--bordo); box-shadow: 0 30px 80px #000a; padding: 14px 16px; animation: none; }
+#spotify-vista .sp-riga { font-size: 15px; }
+#spotify-vista #sp-testo { font-size: 17px; }
+#cd { width: 46px; height: 46px; top: 16px; left: 16px; }
+.nota { font-size: clamp(20px, 2.2vw, 40px); }
+#sp-copertina { width: 52px; height: 52px; }
+.sp-tasti button { width: 40px; height: 40px; font-size: 19px; }

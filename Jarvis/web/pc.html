@@ -32,8 +32,13 @@
     <div class="occhi" id="occhi">
       <div class="occhio sx"></div>
       <div class="occhio dx"></div>
+      <svg class="cuffie" viewBox="0 0 200 130" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M19 80 C19 6 181 6 181 80" fill="none" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <rect x="8" y="68" width="22" height="48" rx="9"/><rect x="170" y="68" width="22" height="48" rx="9"/>
+      </svg>
     </div>
     <div class="zzz" aria-hidden="true"><span>z</span><span>z</span><span>Z</span></div>
+    <div id="cd" aria-hidden="true"></div>
     <div id="meme" hidden></div>
     <p id="didascalia">Ciao Riccardo.</p>
   </main>
@@ -107,6 +112,7 @@
   <button class="nuova" id="btn-menu-scuola">📚 Materiale scolastico</button>
   <button class="nuova" id="btn-menu-info">ℹ️ Info</button>
   <button class="nuova" id="btn-menu-idee">📝 Idee e miglioramenti</button>
+  <button class="nuova" id="btn-menu-spotify">🎵 Spotify</button>
   <button class="nuova" id="btn-menu-giochi">🎮 Giochi</button>
   <button class="nuova" id="btn-impostazioni">⚙ Impostazioni</button>
 </aside>
@@ -232,6 +238,30 @@
     <button class="tasto-icona" id="btn-galleria-dispositivo" aria-label="Foto dal dispositivo" title="Dal dispositivo">📁</button>
   </div>
   <div id="galleria-griglia" class="galleria-griglia"></div>
+</section>
+
+<section id="spotify-vista" hidden>
+  <div class="menu-testa">
+    <button class="tasto-icona" id="btn-sp-indietro" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong id="sp-titolo">🎵 Spotify</strong>
+    <span></span>
+  </div>
+  <p id="sp-avviso" hidden></p>
+  <div id="sp-lista" class="lista-conv"></div>
+  <div id="sp-testo" hidden></div>
+  <div id="sp-player" hidden>
+    <img id="sp-copertina" alt="">
+    <div class="sp-info"><b id="sp-brano"></b><small id="sp-artista"></small>
+      <div class="sp-barra"><i id="sp-avanzamento"></i></div></div>
+    <div class="sp-tasti">
+      <button type="button" id="sp-indietro" aria-label="Precedente">⏮</button>
+      <button type="button" id="sp-play" aria-label="Play/pausa">⏸</button>
+      <button type="button" id="sp-avanti" aria-label="Successiva">⏭</button>
+      <button type="button" id="sp-btn-testo" aria-label="Testo">📜</button>
+    </div>
+  </div>
 </section>
 
 <section id="idee-vista" hidden>

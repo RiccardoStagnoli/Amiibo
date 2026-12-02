@@ -122,7 +122,7 @@ document.body.append(velo);
 function sfondo(si) { if (velo.hidden === si) velo.hidden = !si; } // solo se cambia (niente cicli con l'osservatore)
 velo.addEventListener('click', () => { ['#menu', '#impostazioni', '#storico', '#giochi', '#wa-vista', '#idee-vista', '#galleria-vista', '#proposte-vista', '#archivio-vista'].forEach((s) => { if (s === '#giochi') { if (!$('#giochi').hidden) chiudiGiochi(); } else $(s).hidden = true; }); sfondo(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') velo.click(); });
-const FINESTRE = ['#menu', '#impostazioni', '#storico', '#giochi', '#wa-vista', '#idee-vista', '#galleria-vista', '#proposte-vista', '#archivio-vista'];
+const FINESTRE = ['#menu', '#impostazioni', '#storico', '#giochi', '#wa-vista', '#idee-vista', '#galleria-vista', '#proposte-vista', '#archivio-vista', '#spotify-vista'];
 const osservatore = new MutationObserver(() => sfondo(FINESTRE.some((x) => !$(x).hidden)));
 FINESTRE.forEach((x) => osservatore.observe($(x), { attributes: true, attributeFilter: ['hidden'] }));
 

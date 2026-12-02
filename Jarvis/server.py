@@ -1561,6 +1561,72 @@ def spotify_callback():
     return redirect("/?spotify=ok")
 
 
+def _sp(f):
+    import spotify_jarvis
+
+    try:
+        return jsonify(f(spotify_jarvis))
+    except spotify_jarvis.ErroreSpotify as e:
+        testo = str(e)
+        if testo == "PREMIUM":
+            testo = "Per suonare le canzoni da JV Spotify richiede l'account Premium."
+        return jsonify(errore=testo), 400
+
+
+@app.route("/api/spotify/playlist")
+@richiede_accesso
+def api_sp_playlist():
+    return _sp(lambda sp: {"playlist": sp.mie_playlist(), "rifare_accesso": sp.manca_permesso_streaming()})
+
+
+@app.route("/api/spotify/playlist/<id_p>")
+@richiede_accesso
+def api_sp_brani(id_p):
+    if not re.fullmatch(r"[A-Za-z0-9]{1,64}", id_p):
+        abort(404)
+    return _sp(lambda sp: sp.brani(id_p, int(request.args.get("offset", 0) or 0)))
+
+
+@app.route("/api/spotify/token")
+@richiede_accesso
+def api_sp_token():
+    return _sp(lambda sp: {"token": sp.token_per_player()})
+
+
+@app.route("/api/spotify/dispositivi")
+@richiede_accesso
+def api_sp_dispositivi():
+    return _sp(lambda sp: {"dispositivi": sp.dispositivi()})
+
+
+@app.route("/api/spotify/suona", methods=["POST"])
+@richiede_accesso
+def api_sp_suona():
+    d = request.get_json(silent=True) or {}
+    return _sp(lambda sp: (sp.suona(d.get("device_id"), d.get("uri"), d.get("contesto"), d.get("uris")), {"ok": True})[1])
+
+
+@app.route("/api/spotify/comando", methods=["POST"])
+@richiede_accesso
+def api_sp_comando():
+    azione = (request.get_json(silent=True) or {}).get("azione")
+    percorsi = {"pausa": ("PUT", "/me/player/pause"), "play": ("PUT", "/me/player/play"),
+                "avanti": ("POST", "/me/player/next"), "indietro": ("POST", "/me/player/previous")}
+    if azione not in percorsi:
+        abort(400)
+    return _sp(lambda sp: (sp._api(*percorsi[azione]), {"ok": True})[1])
+
+
+@app.route("/api/spotify/testo")
+@richiede_accesso
+def api_sp_testo():
+    import spotify_jarvis
+
+    t = spotify_jarvis.testo_canzone(request.args.get("titolo", ""), request.args.get("artista", ""),
+                                     int(float(request.args.get("durata", 0) or 0)))
+    return jsonify(t or {"errore": "Testo non trovato per questa canzone."})
+
+
 @app.route("/api/spotify/stato")
 @richiede_accesso
 def api_spotify_stato():
