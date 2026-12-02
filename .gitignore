@@ -17,3 +17,4 @@ Jarvis/da_importare/
 # Cartella info: file personali dell'utente (resta solo il file di istruzioni)
 Jarvis/info/*
 !Jarvis/info/_LEGGIMI.md
+Jarvis/PER_CLAUDE.md

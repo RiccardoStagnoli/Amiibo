@@ -587,3 +587,37 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .idea.fatta span { text-decoration: line-through; color: var(--tenue); }
 .idea small { display: block; color: var(--tenue); font-size: 10px; }
 .idea button { border: 0; background: none; color: var(--tenue); font-size: 13px; }
+
+/* ---------- occhi luminosi e sfumati: meno contrasto, alone di luce morbido ---------- */
+.occhio {
+  background: radial-gradient(ellipse 75% 70% at 50% 45%,
+      color-mix(in srgb, var(--colore) 92%, #ffffff) 0%, color-mix(in srgb, var(--colore) 85%, #5a5a5a) 70%,
+      color-mix(in srgb, var(--colore) 55%, transparent) 100%);
+  box-shadow: inset 0 0 calc(var(--u) * 3) color-mix(in srgb, var(--colore) 40%, transparent);
+}
+.occhi { filter: drop-shadow(0 0 calc(var(--u) * 2) color-mix(in srgb, var(--colore) 70%, transparent))
+                 drop-shadow(0 0 calc(var(--u) * 6) color-mix(in srgb, var(--colore) 45%, transparent))
+                 drop-shadow(0 0 calc(var(--u) * 12) color-mix(in srgb, var(--colore) 25%, transparent)); }
+
+/* ---------- sonno: occhi chiusi e "zzz" che salgono; si riaprono appena parla ---------- */
+.umore-sonno .occhio { transform: scaleY(.06); }
+.zzz { position: absolute; top: 14%; right: 18%; pointer-events: none; display: none; font: 700 calc(var(--u) * 7)/1 system-ui, sans-serif;
+  color: color-mix(in srgb, var(--colore) 80%, transparent); }
+.umore-sonno .zzz { display: block; }
+.zzz span { position: absolute; opacity: 0; animation: zzz 3.6s ease-in infinite; }
+.zzz span:nth-child(2) { animation-delay: 1.2s; font-size: 1.3em; }
+.zzz span:nth-child(3) { animation-delay: 2.4s; font-size: 1.7em; }
+@keyframes zzz { 0% { transform: translate(0, 0) rotate(-10deg); opacity: 0; } 15% { opacity: .9; }
+  100% { transform: translate(calc(var(--u) * 8), calc(var(--u) * -16)) rotate(12deg); opacity: 0; } }
+#app.chiamata .zzz { font-size: 9px; top: -4px; right: -2px; }
+:root.ridotte .zzz span { animation: none; opacity: .8; position: static; }
+
+/* galleria di JV */
+#galleria-vista { position: fixed; inset: 0; z-index: 10; background: var(--menu); display: flex; flex-direction: column;
+  padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); animation: entra .2s ease-out; }
+#galleria-vista[hidden] { display: none; }
+.galleria-griglia { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid;
+  grid-template-columns: repeat(3, 1fr); gap: 4px; align-content: start; padding-top: 4px; }
+.galleria-griglia button { position: relative; padding: 0; border: 0; border-radius: 6px; overflow: hidden; aspect-ratio: 1; background: var(--barra); }
+.galleria-griglia img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.galleria-griglia small { position: absolute; left: 2px; bottom: 2px; font-size: 8px; background: #000a; color: #fff; padding: 0 3px; border-radius: 3px; }

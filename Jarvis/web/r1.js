@@ -240,7 +240,7 @@ function suono(nome) { try { SUONI[nome] && SUONI[nome](); } catch { /* audio no
 setInterval(() => {
   if (occupato) return;
   const fermo = Date.now() - ultimaAttivita;
-  if (fermo > 180000) {
+  if (fermo > 120000) {
     if (!faccia.classList.contains('umore-sonno')) {
       occhi.classList.add('sbadiglio'); suono('sonno'); mostra('Ahhh… vado in pausa.');
       setTimeout(() => { occhi.classList.remove('sbadiglio'); umore('sonno'); scriviStato('In pausa'); }, 1600);
@@ -401,6 +401,8 @@ function aggiornaStop() { // come su Claude: mentre risponde il tasto diventa "s
 async function parlaSubito(testo, rabbia = 0) {
   const t = perLaVoce(testo);
   if (!t) return;
+  ultimaAttivita = Date.now();
+  if (faccia.classList.contains('umore-sonno')) { umore(umoreBase); scriviStato('Pronto'); } // apre gli occhi e parla
   parlando = true; aggiornaStop();
   faccia.classList.add('parla');
   faccia.dataset.interferenza = rabbia || '';
@@ -1037,7 +1039,7 @@ $('#btn-voce').addEventListener('click', async () => {
 
 // tasto +: fotocamera oppure foto/video dal dispositivo
 $('#btn-allega').addEventListener('click', () => { $('#menu-allega').hidden = !$('#menu-allega').hidden; });
-$('#btn-galleria').addEventListener('click', () => { $('#menu-allega').hidden = true; $('#file').click(); });
+$('#btn-galleria').addEventListener('click', () => { $('#menu-allega').hidden = true; apriGalleriaJV(); });
 $('#btn-fotocamera').addEventListener('click', () => { $('#menu-allega').hidden = true; apriCamera(); });
 document.addEventListener('pointerdown', (e) => {
   if (!$('#menu-allega').hidden && !e.target.closest('#menu-allega, #btn-allega')) $('#menu-allega').hidden = true;
@@ -1203,6 +1205,7 @@ function scatta() {
   tela.width = lato; tela.height = Math.round(v.videoHeight * lato / v.videoWidth);
   tela.getContext('2d').drawImage(v, 0, 0, tela.width, tela.height);
   fotoScattata = tela.toDataURL('image/jpeg', 0.85);
+  api('/api/foto_jv', { immagine: fotoScattata }).catch(() => {}); // resta nella galleria di JV
   nota(1800, 1200, 0, 0.05, 'square', 0.05); // "clic"
   $('#camera-foto').src = fotoScattata; $('#camera-foto').hidden = false; $('#camera-video').hidden = true;
   $('#camera-scatto').hidden = true; $('#camera-azioni').hidden = false;
@@ -1393,6 +1396,8 @@ async function controllaAnnunci() {
 }
 function mostraAnnuncio(a) {
   if (occupato) { setTimeout(() => mostraAnnuncio(a), 4000); return; }
+  if (faccia.classList.contains('umore-sonno')) { umore(umoreBase); scriviStato('Pronto'); } // si sveglia per dirtelo
+  ultimaAttivita = Date.now();
   mostraRisposta('', a.testo + (a.file ? `\n(File: ${a.file.nome} – te l'ho mandato anche su WhatsApp)` : ''), false);
   if (a.sondaggio) mostraSondaggio(a.sondaggio);
   try { nota(988, 988, 0, 0.1, 'sine', 0.05); nota(1319, 1319, 0.1, 0.16, 'sine', 0.05); } catch { /* audio */ }
@@ -1692,7 +1697,8 @@ function disegnaIdee(lista) {
     riga.className = 'idea' + (x.fatto ? ' fatta' : '');
     const c = document.createElement('input'); c.type = 'checkbox'; c.checked = x.fatto;
     c.addEventListener('change', async () => disegnaIdee(await api('/api/idee/modifica', { id: x.id, fatto: c.checked })));
-    const t = document.createElement('span'); t.innerHTML = `${esc(x.testo)}<small>${esc(x.creata || '')}</small>`;
+    const t = document.createElement('span');
+    t.innerHTML = `${esc(x.testo)}<small>${esc(x.creata || '')}${x.inviata && !x.fatto ? ' · 🤖 mandata a Claude' : ''}</small>`;
     const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕'; del.title = 'Elimina';
     del.addEventListener('click', async (e) => { e.preventDefault(); disegnaIdee(await api('/api/idee/modifica', { id: x.id, elimina: true })); });
     riga.append(c, t, del);
@@ -1736,3 +1742,42 @@ async function intrattieni(aVoce) {
 }
 const fermaShow = () => { if (intrattenimento) { intrattenimento = null; nascondiMeme(); } };
 faccia.addEventListener('pointerdown', fermaShow);
+
+
+// =========================================================================
+// GALLERIA DI JV: le foto scattate con JV e quelle ricevute su WhatsApp (sul Rabbit la galleria del telefono non c'e')
+// =========================================================================
+async function apriGalleriaJV() {
+  $('#galleria-vista').hidden = false;
+  const g = $('#galleria-griglia');
+  g.innerHTML = '<p class="vuoto">Carico le foto…</p>';
+  let foto = [];
+  try { foto = await api('/api/foto_jv'); } catch (e) { g.innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
+  g.innerHTML = '';
+  if (!foto.length) { g.innerHTML = '<p class="vuoto">Nessuna foto. Scattane una con 📷 Fotocamera (restano qui), oppure 📁 in alto per quelle del dispositivo.</p>'; return; }
+  for (const f of foto) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = `<img src="${f.url}" alt="Foto" loading="lazy"><small>${f.fonte}</small>`;
+    b.addEventListener('click', async () => {
+      try {
+        const blob = await (await fetch(f.url)).blob();
+        $('#galleria-vista').hidden = true;
+        await apriFotoDaGalleria(new File([blob], 'foto.jpg', { type: blob.type || 'image/jpeg' }));
+      } catch (e) { mostra('Non riesco ad aprire questa foto: ' + e.message, true); }
+    });
+    g.append(b);
+  }
+}
+$('#btn-galleria-chiudi').addEventListener('click', () => { $('#galleria-vista').hidden = true; });
+$('#btn-galleria-dispositivo').addEventListener('click', () => { $('#galleria-vista').hidden = true; $('#file').click(); });
+
+$('#btn-idee-claude').addEventListener('click', async () => {
+  let r;
+  try { r = await api('/api/idee/claude', {}); } catch (e) { mostra('Non riuscito: ' + e.message, true); return; }
+  disegnaIdee(r.elenco);
+  if (!r.quante) { mostra('Nessuna idea nuova da mandare: sono già tutte mandate o fatte.'); return; }
+  try { await navigator.clipboard.writeText(r.testo); } catch { /* sul Rabbit gli appunti non ci sono: c'e' il file */ }
+  $('#idee-vista').hidden = true;
+  mostraRisposta('', `🤖 ${r.quante} idee pronte per Claude, salvate nel file C:\\Jarvis\\PER_CLAUDE.md.\n`
+    + 'Ora, dal PC, apri Claude (sessione collegata alla cartella C:\\Jarvis) e scrivi: «fai le richieste in PER_CLAUDE.md».', false);
+});

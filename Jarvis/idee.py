@@ -50,3 +50,31 @@ def modifica(id_voce, fatto=None, elimina=False):
                     x["fatto"] = bool(fatto)
         _salva(lista)
     return lista
+
+
+FILE_CLAUDE = os.path.join(CARTELLA, "PER_CLAUDE.md")
+
+
+def manda_a_claude():
+    """Mette le idee da fare (non ancora mandate) nel file C:\\Jarvis\\PER_CLAUDE.md, che Claude legge quando
+    lavora sul tuo PC (Claude Code / Remote Control). Restituisce (quante, testo)."""
+    with _blocco:
+        lista = elenco()
+        nuove = [x for x in lista if not x["fatto"] and not x.get("inviata")]
+        if not nuove:
+            return 0, ""
+        adesso = time.strftime("%Y-%m-%d %H:%M")
+        for x in nuove:
+            x["inviata"] = adesso
+        _salva(lista)
+    righe = [f"- [ ] {x['testo']}  (id {x['id']}, scritta il {x.get('creata', '')})" for x in nuove]
+    blocco = (f"\n## Richieste di Riccardo del {adesso}\n\n" + "\n".join(righe) + "\n")
+    intestazione = ("# Richieste per Claude (da JV)\n\nMiglioramenti che Riccardo ha scritto nella sezione "
+                    "«Idee e miglioramenti» di JV. Claude: realizzali nel codice di Jarvis (questa cartella), "
+                    "spiega cosa hai fatto e poi segna [x] quelli finiti.\n")
+    nuovo_file = not os.path.exists(FILE_CLAUDE)
+    with open(FILE_CLAUDE, "a", encoding="utf-8") as f:
+        if nuovo_file:
+            f.write(intestazione)
+        f.write(blocco)
+    return len(nuove), blocco.strip()

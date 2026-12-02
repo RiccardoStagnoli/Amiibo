@@ -26,6 +26,7 @@
       <div class="occhio sx"></div>
       <div class="occhio dx"></div>
     </div>
+    <div class="zzz" aria-hidden="true"><span>z</span><span>z</span><span>Z</span></div>
     <div id="meme" hidden></div>
     <p id="didascalia">Ciao Riccardo.</p>
   </main>
@@ -167,6 +168,17 @@
   </div>
 </aside>
 
+<section id="galleria-vista" hidden>
+  <div class="menu-testa">
+    <button class="tasto-icona" id="btn-galleria-chiudi" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong>🖼 Galleria di JV</strong>
+    <button class="tasto-icona" id="btn-galleria-dispositivo" aria-label="Foto dal dispositivo" title="Dal dispositivo">📁</button>
+  </div>
+  <div id="galleria-griglia" class="galleria-griglia"></div>
+</section>
+
 <section id="idee-vista" hidden>
   <div class="menu-testa">
     <button class="tasto-icona" id="btn-idee-chiudi" aria-label="Indietro">
@@ -180,6 +192,7 @@
     <button type="submit" aria-label="Aggiungi">＋</button>
   </form>
   <div id="idee-lista" class="lista-conv"></div>
+  <button class="nuova" id="btn-idee-claude" type="button">🤖 Manda a Claude le idee nuove</button>
 </section>
 
 <section id="wa-vista" hidden>

@@ -258,6 +258,50 @@ def annuncia(testo, **extra):
         del _annunci[:-100]
 
 
+# galleria di JV: foto scattate con la fotocamera di JV (+ foto ricevute su WhatsApp)
+CARTELLA_FOTO_JV = os.path.join(CARTELLA_DATI, "foto_jv")
+
+
+@app.route("/api/foto_jv", methods=["GET", "POST"])
+@richiede_accesso
+def api_foto_jv():
+    import base64
+
+    if request.method == "POST":
+        immagine = (request.get_json(silent=True) or {}).get("immagine", "")
+        dati = immagine.split(",", 1)[1] if immagine.startswith("data:") else immagine
+        try:
+            grezzi = base64.b64decode(dati)
+        except Exception:
+            return jsonify(errore="Foto non valida."), 400
+        if not grezzi or len(grezzi) > 15 * 1024 * 1024:
+            return jsonify(errore="Foto vuota o troppo grande."), 400
+        os.makedirs(CARTELLA_FOTO_JV, exist_ok=True)
+        nome = time.strftime("%Y%m%d_%H%M%S") + f"_{secrets.token_hex(2)}.jpg"
+        with open(os.path.join(CARTELLA_FOTO_JV, nome), "wb") as f:
+            f.write(grezzi)
+        return jsonify(nome=nome)
+    foto = []
+    for cartella, prefisso, fonte in ((CARTELLA_FOTO_JV, "/api/foto_jv/", "JV"),
+                                       (os.path.join(CARTELLA_DATI, "whatsapp_foto"), "/api/wa_foto/", "WhatsApp")):
+        try:
+            for n in os.listdir(cartella):
+                if re.fullmatch(r"[A-Za-z0-9_]{1,60}\.(jpg|png|webp|gif)", n):
+                    foto.append({"url": prefisso + n, "fonte": fonte, "ora": os.path.getmtime(os.path.join(cartella, n))})
+        except OSError:
+            pass
+    foto.sort(key=lambda x: -x["ora"])
+    return jsonify(foto[:120])
+
+
+@app.route("/api/foto_jv/<nome>")
+@richiede_accesso
+def api_foto_jv_file(nome):
+    if not re.fullmatch(r"[A-Za-z0-9_]{1,60}\.jpg", nome):
+        abort(404)
+    return send_from_directory(CARTELLA_FOTO_JV, nome)
+
+
 @app.route("/api/battuta")
 @richiede_accesso
 def api_battuta():
@@ -274,6 +318,15 @@ def api_idee():
     if request.method == "POST":
         idee.aggiungi((request.get_json(silent=True) or {}).get("testo", ""))
     return jsonify(idee.elenco())
+
+
+@app.route("/api/idee/claude", methods=["POST"])
+@richiede_accesso
+def api_idee_claude():
+    import idee
+
+    n, testo = idee.manda_a_claude()
+    return jsonify(quante=n, testo=testo, elenco=idee.elenco())
 
 
 @app.route("/api/idee/modifica", methods=["POST"])
@@ -1585,10 +1638,20 @@ def api_foto_analizza():
     import scrittura
 
     if azione in ("scritta", "esercizio"):
+        import vista
+
+        # prima il modello di Ollama che vede (legge molto meglio), poi il riconoscitore di Jarvis
+        testo_ia = vista.leggi_testo_ia(immagine)
         try:
-            letto = scrittura.riconosci(immagine)
+            letto = {"testo": testo_ia, "dubbi": 0} if testo_ia else scrittura.riconosci(immagine)
         except ValueError as e:
-            r = {"testo": str(e), "esito": "incerto"}
+            letto = {"testo": "", "dubbi": 0, "errore": str(e)}
+        if not (letto.get("testo") or "").strip():
+            consiglio = ("" if vista.modello_visione() and "qwen2.5vl" in (vista.modello_visione() or "") else
+                         " Per leggere meglio scarica il modello che legge il testo: nel Prompt dei comandi "
+                         "«ollama pull qwen2.5vl:3b» (circa 3 GB).")
+            r = {"testo": "Non riesco a leggere niente in questa foto: avvicinati, metti più luce e inquadra solo il testo."
+                          + consiglio, "esito": "incerto"}
         else:
             testo = letto["testo"].strip()
             dubbi = f" ({letto['dubbi']} parole incerte: correggile nella sezione Scrittura del pannello)" if letto["dubbi"] else ""

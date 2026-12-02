@@ -52,6 +52,14 @@ def chiedi_visione(immagine, domanda, timeout=240):
         return None
 
 
+def leggi_testo_ia(immagine):
+    """Solo il modello che vede (None/"" se non c'e' o non trova testo)."""
+    t = chiedi_visione(immagine, "Transcribe exactly all the text in this image (handwritten or printed), line by line, "
+                                 "keeping numbers, formulas and the numbering of exercises. Keep the original language. "
+                                 "If there is no text answer exactly: NO TEXT.")
+    return "" if not t or "NO TEXT" in t.upper() else t
+
+
 def leggi_testo(immagine):
     """Testo scritto nella foto: prima il modello che vede, poi il riconoscimento della scrittura di Jarvis."""
     t = chiedi_visione(immagine, "Transcribe exactly all the text in this image, keeping the numbering of questions and "
