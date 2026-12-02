@@ -1020,3 +1020,12 @@ Da fare una volta sul PC:
    e, se serve, `SPOTIFY_INGRESSO_AUDIO = "CABLE Output"`.
 Uso: /spotify → tocca un brano: JV lo apre nell'app Spotify del PC e la musica arriva sul dispositivo dove sei. «📻 Ascolta quello che suona sul PC» ti collega alla musica che sta già andando. ⏮ ⏯ ⏭ funzionano con i tasti multimediali di Windows. Il testo si sincronizza in modo stimato (JV vede quando cambia canzone dal titolo della finestra di Spotify).
 Limiti: «Brani che ti piacciono» non si può leggere senza API; se il brano si apre in Spotify ma non parte da solo, JV te lo dice e premi ▶; i termini di Spotify vietano di trasferire i contenuti, per uso personale il rischio è basso ma non zero.
+
+## Claude parte da solo (senza scrivergli in chat)
+Quando premi **🤖 Manda a Claude le idee nuove** su JV, o quando JV passa a Claude un compito che Ollama non riesce a fare, Jarvis avvia da solo **Claude Code** sul PC, nella cartella `C:\Jarvis`. Claude lavora in sottofondo e, quando ha finito, JV ti avvisa su PC, Rabbit e telefono. Le proposte le approvi come sempre su JV.
+Claude in questa modalità può solo leggere i file e scrivere in `proposte\`, `richieste_claude\` e `PER_CLAUDE.md`, più il controllo del codice. Tutto il resto Claude Code lo nega da solo. Il riepilogo di ogni giro è in `dati\claude_auto.log`.
+Da fare una volta sul PC:
+1. Installa Claude Code: apri **PowerShell** e scrivi `irm https://claude.ai/install.ps1 | iex` (non serve essere amministratore).
+2. Chiudi e riapri PowerShell, scrivi `claude`, accedi con il tuo account Claude (Pro) dal browser, poi scrivi `/exit`.
+3. In `config.py` aggiungi `CLAUDE_AUTOMATICO = True` e riavvia `avvia_server_jarvis.bat`.
+Usa i limiti di utilizzo del tuo abbonamento Claude. Per spegnerlo: `CLAUDE_AUTOMATICO = False`.

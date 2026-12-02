@@ -260,6 +260,14 @@ def annuncia(testo, **extra):
         del _annunci[:-100]
 
 
+try:  # Claude avviato da solo sul PC: i suoi avvisi arrivano a JV
+    import claude_auto as _claude_auto
+
+    _claude_auto.annuncia = annuncia
+except Exception:  # noqa: BLE001
+    pass
+
+
 # galleria di JV: foto scattate con la fotocamera di JV (+ foto ricevute su WhatsApp)
 CARTELLA_FOTO_JV = os.path.join(CARTELLA_DATI, "foto_jv")
 
@@ -433,7 +441,20 @@ def api_idee_claude():
     import idee
 
     n, testo = idee.manda_a_claude()
-    return jsonify(quante=n, testo=testo, elenco=idee.elenco())
+    avvio = ""
+    if n:
+        import claude_auto
+
+        avvio = claude_auto.avvia("idee mandate da JV")
+    return jsonify(quante=n, testo=testo, elenco=idee.elenco(), claude=avvio)
+
+
+@app.route("/api/claude/stato")
+@richiede_accesso
+def api_claude_stato():
+    import claude_auto
+
+    return jsonify(claude_auto.stato())
 
 
 @app.route("/api/idee/modifica", methods=["POST"])

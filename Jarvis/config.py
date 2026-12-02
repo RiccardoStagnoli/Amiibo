@@ -164,6 +164,8 @@ SPOTIFY_CLIENT_ID = ""
 SPOTIFY_PLAYLIST = []
 # Ingresso audio da cui JV prende la musica (VB-Cable: l'audio di Spotify va su "CABLE Input", JV lo prende da "CABLE Output")
 SPOTIFY_INGRESSO_AUDIO = "CABLE Output"
+# Claude parte da solo sul PC quando JV gli manda idee o file da creare (serve Claude Code installato e con accesso)
+CLAUDE_AUTOMATICO = True
 
 # ------------------------- DISCORD (GUIDA, Fase 28) -------------------------
 DISCORD_BOT_TOKEN = ""

@@ -1852,7 +1852,7 @@ $('#btn-idee-claude').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(r.testo); } catch { /* sul Rabbit gli appunti non ci sono: c'e' il file */ }
   $('#idee-vista').hidden = true;
   mostraRisposta('', `🤖 ${r.quante} idee pronte per Claude, salvate nel file C:\\Jarvis\\PER_CLAUDE.md.\n`
-    + 'Ora, dal PC, apri Claude (sessione collegata alla cartella C:\\Jarvis) e scrivi: «fai le richieste in PER_CLAUDE.md».', false);
+    + (r.claude || 'Ora, dal PC, apri Claude (sessione collegata alla cartella C:\\Jarvis) e scrivi: «fai le richieste in PER_CLAUDE.md».'), false);
 });
 
 

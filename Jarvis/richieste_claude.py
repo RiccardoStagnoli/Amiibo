@@ -41,6 +41,12 @@ def crea(titolo, testo_compito, tipo="docx", dettagli="", prefisso="Compito"):
             f.write("# Richieste per Claude (da JV)\n")
         f.write(f"\n## File da creare SUBITO ({time.strftime('%Y-%m-%d %H:%M')})\n\n- [ ] {titolo}: leggi "
                 f"`richieste_claude/{id_r}/richiesta.md` e crea `richieste_claude/{id_r}/risultato.{tipo}`\n")
+    try:  # se attivo, Claude parte da solo sul PC
+        import claude_auto
+
+        claude_auto.avvia(f"file da creare: {titolo}")
+    except Exception:  # noqa: BLE001
+        pass
     return id_r
 
 
