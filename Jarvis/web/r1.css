@@ -646,3 +646,17 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .motivo-rifiuto { flex: none; margin-top: 6px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--bordo);
   background: var(--barra); color: var(--testo); font-size: 13px; }
 .diff span { display: block; min-height: 1.35em; }
+
+/* materiale scolastico e info */
+#archivio-vista { position: fixed; inset: 0; z-index: 10; background: var(--menu); display: flex; flex-direction: column;
+  padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); animation: entra .2s ease-out; }
+#archivio-vista[hidden], #archivio-riga-pagina[hidden] { display: none; }
+.archivio-riga { flex: none; display: flex; gap: 6px; margin: 3px 0; }
+.archivio-riga select, .archivio-riga input { flex: 1; min-width: 0; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--bordo);
+  background: var(--barra); color: var(--testo); font-size: 13px; }
+.archivio-riga > button:not(.archivio-carica) { width: 36px; border-radius: 10px; border: 1px solid var(--bordo); background: var(--barra); color: var(--testo); }
+.archivio-carica { flex: 1; padding: 8px 4px; border-radius: 10px; border: 0; background: var(--accento, #c96442); color: #fff; font-size: 13px; font-weight: 600; }
+.file-archivio { display: flex; align-items: center; gap: 6px; padding: 6px 4px; border-bottom: 1px solid var(--bordo); font-size: 12px; }
+.file-archivio span { flex: 1; overflow-wrap: anywhere; }
+.file-archivio small { color: var(--tenue); font-size: 10px; display: block; }
+.file-archivio button { border: 0; background: none; color: var(--tenue); }

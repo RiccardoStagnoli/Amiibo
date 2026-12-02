@@ -90,6 +90,8 @@
   <input id="cerca-conv" class="cerca" placeholder="Cerca nelle conversazioni" aria-label="Cerca nelle conversazioni">
   <div id="lista-conv" class="lista-conv"></div>
   <button class="nuova piede" id="btn-menu-wa">💬 WhatsApp</button>
+  <button class="nuova" id="btn-menu-scuola">📚 Materiale scolastico</button>
+  <button class="nuova" id="btn-menu-info">ℹ️ Info</button>
   <button class="nuova" id="btn-menu-idee">📝 Idee e miglioramenti</button>
   <button class="nuova" id="btn-menu-giochi">🎮 Giochi</button>
   <button class="nuova" id="btn-impostazioni">⚙ Impostazioni</button>
@@ -167,6 +169,29 @@
     <p class="nota-imp" id="info-imp"></p>
   </div>
 </aside>
+
+<section id="archivio-vista" hidden>
+  <div class="menu-testa">
+    <button class="tasto-icona" id="btn-archivio-chiudi" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong id="archivio-titolo">Materiale</strong>
+    <span></span>
+  </div>
+  <div class="archivio-riga">
+    <select id="archivio-cartella" aria-label="Cartella"></select>
+    <button type="button" id="btn-archivio-nuova" title="Nuova cartella">＋</button>
+  </div>
+  <div class="archivio-riga" id="archivio-riga-pagina">
+    <input id="archivio-pagina" inputmode="numeric" placeholder="N. pagina (per le foto del libro)" aria-label="Numero di pagina">
+  </div>
+  <div class="archivio-riga">
+    <button type="button" class="archivio-carica" id="btn-archivio-file">📁 Carica file</button>
+    <button type="button" class="archivio-carica" id="btn-archivio-foto">📷 Scatta foto</button>
+    <input type="file" id="archivio-file" multiple hidden>
+  </div>
+  <div id="archivio-lista" class="lista-conv"></div>
+</section>
 
 <section id="proposte-vista" hidden>
   <div class="menu-testa">

@@ -1196,7 +1196,10 @@ async function apriFotoDaGalleria(file) {
 }
 
 function fermaFlusso() { if (flussoCamera) { flussoCamera.getTracks().forEach((t) => t.stop()); flussoCamera = null; } }
-function chiudiCamera() { fermaFlusso(); $('#camera').hidden = true; fotoScattata = null; }
+function chiudiCamera() {
+  fermaFlusso(); $('#camera').hidden = true; fotoScattata = null;
+  if (typeof archivio !== 'undefined' && archivio.perFoto) { archivio.perFoto = false; $('#archivio-vista').hidden = false; }
+}
 function scatta() {
   const v = $('#camera-video');
   if (!v.videoWidth) return;
@@ -1206,6 +1209,14 @@ function scatta() {
   tela.getContext('2d').drawImage(v, 0, 0, tela.width, tela.height);
   fotoScattata = tela.toDataURL('image/jpeg', 0.85);
   api('/api/foto_jv', { immagine: fotoScattata }).catch(() => {}); // resta nella galleria di JV
+  if (typeof archivio !== 'undefined' && archivio.perFoto) { // foto per Materiale scolastico / Info
+    archivio.perFoto = false;
+    const fd = new FormData(); fd.append('immagine', fotoScattata);
+    chiudiCamera();
+    $('#archivio-vista').hidden = false;
+    caricaInArchivio(fd);
+    return;
+  }
   nota(1800, 1200, 0, 0.05, 'square', 0.05); // "clic"
   $('#camera-foto').src = fotoScattata; $('#camera-foto').hidden = false; $('#camera-video').hidden = true;
   $('#camera-scatto').hidden = true; $('#camera-azioni').hidden = false;
@@ -1865,3 +1876,90 @@ $('#btn-idee-proposte').addEventListener('click', apriProposte);
 $('#btn-proposta-accetta').addEventListener('click', () => decidiProposta('accetta'));
 $('#btn-proposta-rifiuta').addEventListener('click', () => decidiProposta('rifiuta'));
 $('#btn-proposta-annulla').addEventListener('click', () => decidiProposta('annulla'));
+
+
+// =========================================================================
+// MATERIALE SCOLASTICO e INFO: carichi file e foto da JV e finiscono nella cartella giusta di Jarvis
+// =========================================================================
+const archivio = { sezione: 'scuola', dati: null, perFoto: false };
+async function apriArchivio(sezione, cartella) {
+  archivio.sezione = sezione;
+  $('#menu').hidden = true;
+  $('#archivio-vista').hidden = false;
+  $('#archivio-titolo').textContent = sezione === 'scuola' ? '📚 Materiale scolastico' : 'ℹ️ Info';
+  $('#archivio-riga-pagina').hidden = sezione !== 'scuola';
+  let d;
+  try { d = await api('/api/archivio/' + sezione); } catch (e) { $('#archivio-lista').innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
+  disegnaArchivio(d, cartella);
+}
+function disegnaArchivio(d, scelta) {
+  archivio.dati = d;
+  const sel = $('#archivio-cartella');
+  const prima = scelta ?? sel.value;
+  sel.innerHTML = d.cartelle.map((c) => `<option value="${esc(c.nome)}">${c.nome ? esc(c.nome) : 'Cartella principale'} (${c.file.length})</option>`).join('');
+  if (d.cartelle.some((c) => c.nome === prima)) sel.value = prima;
+  disegnaFileArchivio();
+}
+function disegnaFileArchivio() {
+  const c = (archivio.dati.cartelle || []).find((x) => x.nome === $('#archivio-cartella').value) || { file: [] };
+  const box = $('#archivio-lista');
+  box.innerHTML = '';
+  if (!c.file.length) {
+    box.innerHTML = `<p class="vuoto">${archivio.sezione === 'scuola'
+      ? 'Nessun file. Carica PDF, Word o foto del libro (con il numero di pagina): li uso per /compiti e per «usando il libro di …».'
+      : 'Nessun file. Carica documenti e foto con informazioni utili: li uso quando dici «prendi da info …».'}</p>`;
+    return;
+  }
+  for (const f of c.file) {
+    const r = document.createElement('div'); r.className = 'file-archivio';
+    r.innerHTML = `<span>📄 ${esc(f.nome)}<small>${f.kb} KB · ${esc(f.data)}</small></span>`;
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.title = 'Elimina';
+    x.addEventListener('click', async () => {
+      try { disegnaArchivio(await api(`/api/archivio/${archivio.sezione}/elimina`, { cartella: c.nome, nome: f.nome })); } catch (e) { mostra(e.message, true); }
+    });
+    r.append(x); box.append(r);
+  }
+}
+async function caricaInArchivio(fd) {
+  fd.append('cartella', $('#archivio-cartella').value || '');
+  fd.append('pagina', $('#archivio-pagina').value || '');
+  mostra('Carico…');
+  try {
+    const r = await api(`/api/archivio/${archivio.sezione}/carica`, fd, true);
+    disegnaArchivio(r);
+    $('#archivio-pagina').value = '';
+    mostra(`✅ Caricato: ${r.caricati.join(', ')}`);
+  } catch (e) { mostra('Non caricato: ' + e.message, true); }
+}
+$('#btn-menu-scuola').addEventListener('click', () => apriArchivio('scuola'));
+$('#btn-menu-info').addEventListener('click', () => apriArchivio('info'));
+$('#btn-archivio-chiudi').addEventListener('click', () => { $('#archivio-vista').hidden = true; });
+$('#archivio-cartella').addEventListener('change', disegnaFileArchivio);
+$('#btn-archivio-file').addEventListener('click', () => $('#archivio-file').click());
+$('#archivio-file').addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  const fd = new FormData();
+  files.forEach((f) => fd.append('file', f));
+  e.target.value = '';
+  await caricaInArchivio(fd);
+});
+$('#btn-archivio-foto').addEventListener('click', () => { // fotocamera di JV: funziona anche sul Rabbit
+  archivio.perFoto = true;
+  $('#archivio-vista').hidden = true;
+  apriCamera();
+  setTimeout(() => { $('#camera-stato').textContent = `Foto per ${archivio.sezione === 'scuola' ? 'Materiale scolastico' : 'Info'}: scatta`; }, 300);
+});
+$('#btn-archivio-nuova').addEventListener('click', async () => {
+  const campoNome = document.getElementById('archivio-nuovo-nome');
+  if (!campoNome) { // sul Rabbit non ci sono le finestre "prompt": scrivi il nome qui sotto e premi di nuovo ＋
+    const i = document.createElement('input'); i.id = 'archivio-nuovo-nome'; i.placeholder = 'Nome nuova cartella, poi ＋';
+    $('#archivio-cartella').parentNode.after(Object.assign(document.createElement('div'), { className: 'archivio-riga' }));
+    $('#archivio-cartella').parentNode.nextSibling.append(i);
+    i.focus(); return;
+  }
+  const nome = campoNome.value.trim();
+  campoNome.parentNode.remove();
+  if (!nome) return;
+  try { disegnaArchivio(await api(`/api/archivio/${archivio.sezione}/nuova_cartella`, { nome }), nome); } catch (e) { mostra(e.message, true); }
+});

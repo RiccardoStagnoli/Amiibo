@@ -320,6 +320,53 @@ def api_idee():
     return jsonify(idee.elenco())
 
 
+# Materiale scolastico e Info: caricare file da JV nelle cartelle giuste di Jarvis
+@app.route("/api/archivio/<sezione>")
+@richiede_accesso
+def api_archivio(sezione):
+    import archivio
+
+    try:
+        return jsonify(archivio.elenco(sezione))
+    except ValueError as e:
+        return jsonify(errore=str(e)), 400
+
+
+@app.route("/api/archivio/<sezione>/<azione>", methods=["POST"])
+@richiede_accesso
+def api_archivio_azione(sezione, azione):
+    import archivio
+
+    try:
+        if azione == "carica":
+            caricati = []
+            for f in request.files.getlist("file"):
+                caricati.append(archivio.carica(sezione, request.form.get("cartella", ""), f.filename, f.read(),
+                                                request.form.get("pagina", "")))
+            # foto scattata con la fotocamera di JV (dataURL)
+            immagine = request.form.get("immagine", "")
+            if immagine:
+                import base64
+
+                dati = base64.b64decode(immagine.split(",", 1)[1] if immagine.startswith("data:") else immagine)
+                caricati.append(archivio.carica(sezione, request.form.get("cartella", ""),
+                                                time.strftime("foto_%Y%m%d_%H%M%S.jpg"), dati, request.form.get("pagina", "")))
+            if not caricati:
+                return jsonify(errore="Nessun file ricevuto."), 400
+            extra.registra("archivio", f"{sezione}: caricati {', '.join(caricati)}", request.remote_addr)
+            return jsonify(ok=True, caricati=caricati, **archivio.elenco(sezione))
+        d = request.get_json(silent=True) or {}
+        if azione == "elimina":
+            archivio.elimina(sezione, d.get("cartella", ""), d.get("nome", ""))
+        elif azione == "nuova_cartella":
+            archivio.nuova_cartella(sezione, d.get("nome", ""))
+        else:
+            abort(404)
+        return jsonify(ok=True, **archivio.elenco(sezione))
+    except ValueError as e:
+        return jsonify(errore=str(e)), 400
+
+
 @app.route("/api/proposte")
 @richiede_accesso
 def api_proposte():

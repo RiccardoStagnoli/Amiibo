@@ -976,3 +976,9 @@ Quando un compito chiede esercizi del libro e il PDF del libro c'è, JV ne legge
 3. JV ti avvisa su ogni dispositivo (e su WhatsApp): **🤖 Claude propone…** → **Vedi la proposta**: descrizione e tutte le righe cambiate (verde aggiunte, rosso tolte).
 4. **✅ Accetta**: Jarvis applica le modifiche (con copia di sicurezza) e, se serve, si riavvia da solo (circa 20 secondi). **❌ Rifiuta**: scrivi il perché, Claude lo legge e rifà. **↩ Annulla**: rimette tutto com'era.
 Claude non può mai toccare `config.py`, la cartella `dati`, credenziali e sessioni.
+
+## 📚 Materiale scolastico e ℹ️ Info (caricare file da JV)
+Dal menu ☰ di JV (PC, telefono e Rabbit):
+- **📚 Materiale scolastico**: scegli la materia (o crea una cartella con ＋) e carica PDF, Word, PowerPoint, foto… Finiscono in `C:\Jarvis\libri di scuola\<materia>` e servono per **/compiti**, per «… usando il libro di …» e per i compiti fatti da JV. Per le **foto delle pagine del libro** scrivi prima il **numero di pagina**: il file diventa `pag 40.jpg`.
+- **ℹ️ Info**: carica documenti e foto con informazioni personali; finiscono in `C:\Jarvis\info` e JV li usa solo quando dici «prendi da info …».
+- **📷 Scatta foto** usa la fotocamera di JV, quindi funziona anche sul Rabbit. Le foto HEIC dei telefoni vengono convertite in JPG. ✕ elimina un file.
