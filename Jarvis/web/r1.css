@@ -699,8 +699,9 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 
 /* JV ascolta la musica: cuffie, cd che gira in alto a sinistra, note che salgono e svaniscono */
 .occhi { position: relative; }
-.cuffie { position: absolute; left: -24%; right: -24%; top: -42%; width: 148%; height: 150%; pointer-events: none; overflow: visible;
-  display: none; stroke: var(--colore); fill: color-mix(in srgb, var(--colore) 80%, #333); }
+.cuffie { position: absolute; left: -30%; top: -80%; width: 160%; height: 180%; pointer-events: none; overflow: visible;
+  display: none; stroke: #2b4f8e; fill: #33599c; } /* blu scuro, non troppo; archetto alto sopra gli occhi */
+.cuffie rect { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .musica .cuffie { display: block; animation: cuffie-entra .5s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes cuffie-entra { from { transform: translateY(-30%) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
 .musica .occhi { animation: dondola 1.1s ease-in-out infinite alternate; }
