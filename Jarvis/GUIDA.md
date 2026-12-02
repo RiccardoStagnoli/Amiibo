@@ -1028,4 +1028,5 @@ Da fare una volta sul PC:
 1. Installa Claude Code: apri **PowerShell** e scrivi `irm https://claude.ai/install.ps1 | iex` (non serve essere amministratore).
 2. Chiudi e riapri PowerShell, scrivi `claude`, accedi con il tuo account Claude (Pro) dal browser, poi scrivi `/exit`.
 3. In `config.py` aggiungi `CLAUDE_AUTOMATICO = True` e riavvia `avvia_server_jarvis.bat`.
+In più, **ogni 10 minuti** Jarvis controlla se in `PER_CLAUDE.md` o in `richieste_claude\` c'è qualcosa ancora da fare (anche file messi a mano) e solo in quel caso avvia Claude. Se non è cambiato niente dall'ultimo giro non lo riavvia; dopo un errore riprova al massimo ogni ora.
 Usa i limiti di utilizzo del tuo abbonamento Claude. Per spegnerlo: `CLAUDE_AUTOMATICO = False`.

@@ -1319,6 +1319,12 @@ def pianificatore():
                     extra.registra("auto", testo)
             except Exception as e:
                 print("Richieste a Claude:", e)
+            try:  # ogni 10 minuti: se ci sono richieste per Claude ancora da fare, lo avvio (altrimenti non consuma niente)
+                import claude_auto
+
+                claude_auto.controllo_periodico()
+            except Exception as e:
+                print("Claude automatico:", e)
             try:  # proposte di Claude da approvare: JV te le mostra su ogni dispositivo
                 import proposte
 

@@ -114,7 +114,8 @@ def _esegui(motivo):
     with open(FILE_LOG, "a", encoding="utf-8") as f:
         f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M')} ({motivo}) codice {codice}, {minuti} min =====\n"
                 f"{uscita}\n{errori}\n")
-    _scrivi_stato(codice=codice, minuti=minuti, motivo=motivo, risposta=uscita[-1500:], errore=errori[-800:])
+    _scrivi_stato(codice=codice, minuti=minuti, motivo=motivo, risposta=uscita[-1500:], errore=errori[-800:],
+                  impronta=impronta())
     if codice == 0:
         testo = uscita.strip()
         if testo and "niente da fare" not in testo.lower():
@@ -157,3 +158,70 @@ def avvia(motivo="richieste di JV"):
         _stato["in_corso"] = True
     threading.Thread(target=_giro, args=(motivo,), daemon=True, name="claude-auto").start()
     return "🤖 Ho avviato Claude sul PC: lavora da solo e ti avviso qui quando ha finito (di solito qualche minuto)."
+
+
+# ------------------------------------------------------------------ controllo ogni 10 minuti
+_ultimo_controllo = {"ora": 0.0}
+
+
+def richieste_in_sospeso():
+    """True se in PER_CLAUDE.md c'e' una richiesta non spuntata o in richieste_claude/ un file non ancora creato."""
+    try:
+        with open(os.path.join(CARTELLA, "PER_CLAUDE.md"), encoding="utf-8") as f:
+            if "- [ ]" in f.read():
+                return True
+    except OSError:
+        pass
+    cartella = os.path.join(CARTELLA, "richieste_claude")
+    if os.path.isdir(cartella):
+        for id_r in os.listdir(cartella):
+            c = os.path.join(cartella, id_r)
+            if os.path.isfile(os.path.join(c, "richiesta.md")) and not any(n.startswith("risultato.") for n in os.listdir(c)):
+                return True
+    return False
+
+
+def impronta():
+    """Riassunto di cosa c'e' da fare: se dopo un giro di Claude non cambia, non lo rifaccio partire a vuoto."""
+    import hashlib
+
+    h = hashlib.sha1()
+    try:
+        with open(os.path.join(CARTELLA, "PER_CLAUDE.md"), "rb") as f:
+            h.update(f.read())
+    except OSError:
+        pass
+    cartella = os.path.join(CARTELLA, "richieste_claude")
+    if os.path.isdir(cartella):
+        for id_r in sorted(os.listdir(cartella)):
+            c = os.path.join(cartella, id_r)
+            if os.path.isdir(c):
+                h.update((id_r + "|" + ",".join(sorted(os.listdir(c)))).encode())
+    return h.hexdigest()
+
+
+def controllo_periodico():
+    """Chiamato dal pianificatore di Jarvis ogni 20 secondi: agisce al massimo ogni 10 minuti
+    (ogni ora se l'ultimo giro di Claude e' finito con un errore, per non sprecare i limiti dell'abbonamento)."""
+    if not attivo() or _stato["in_corso"] or not trova_claude():
+        return
+    attesa = 10 * 60
+    try:
+        with open(FILE_STATO, encoding="utf-8") as f:
+            ultimo = json.load(f)
+        if ultimo.get("codice") not in (0, None):
+            attesa = 60 * 60
+        fine = time.mktime(time.strptime(ultimo.get("ora", ""), "%Y-%m-%d %H:%M:%S"))
+        if time.time() - fine < attesa:
+            return
+        if ultimo.get("impronta") == impronta():
+            return  # niente di nuovo dall'ultimo giro: quello che resta Claude non l'ha potuto fare, non insisto
+    except (OSError, ValueError, TypeError):
+        pass
+    if time.time() - _ultimo_controllo["ora"] < attesa:
+        return
+    _ultimo_controllo["ora"] = time.time()
+    if richieste_in_sospeso():
+        msg = avvia("controllo ogni 10 minuti: richieste ancora da fare")
+        if msg:
+            _avvisa(msg)
