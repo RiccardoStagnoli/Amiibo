@@ -932,6 +932,10 @@ def comando():
         gusti.osserva_comando(d.get("testo", ""), r.get("esito"))  # impara i tuoi gusti dai comandi
     except Exception:
         pass
+    # i file creati (/compiti, "crea un file word...") vanno anche nel gruppo WhatsApp "Jarvis"
+    file_wa = [f for f in ([r.get("file")] + list(r.get("altri_file") or [])) if isinstance(f, dict) and f.get("nome")]
+    if file_wa and getattr(config, "FILE_SU_WHATSAPP", True):
+        threading.Thread(target=_file_su_whatsapp, args=(file_wa,), daemon=True).start()
     extra.registra("comando", f"{d.get('testo', '')} -> {r['esito']}: {str(r.get('testo', ''))[:120]}",
                    "server (voce)" if _interno() else request.remote_addr)
     if d.get("annuncia"):
@@ -1138,6 +1142,15 @@ def riepilogo():
     if prom:
         parti.append("Promemoria di oggi: " + "; ".join(f"{p['quando'][11:16]} {p['testo']}" for p in prom) + ".")
     return " ".join(parti)
+
+
+def _file_su_whatsapp(lista):
+    """Manda i file nel gruppo WhatsApp "Jarvis" (o nella chat "Tu" se il gruppo non c'e')."""
+    for f in lista:
+        try:
+            wa("invia_file_a_me", {"file": f["nome"], "didascalia": f["nome"]})
+        except Exception:
+            pass
 
 
 def _a_me(testo):

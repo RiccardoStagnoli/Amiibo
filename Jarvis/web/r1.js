@@ -886,6 +886,9 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
   } else mostraRisposta(testo, r.testo, errore);
   if (r.sondaggio) mostraSondaggio(r.sondaggio);
   if (Array.isArray(r.azioni) && r.azioni.length) mostraAzioni(r.azioni, !!r.sondaggio);
+  const fileScaricabili = [r.file, ...(r.altri_file || [])].filter((f) => f && f.url && !f.immagine);
+  if (fileScaricabili.length && typeof aggiungiJV !== 'function') // sul PC ci sono gia' le schede dei file nella chat
+    mostraAzioni(fileScaricabili.map((f) => ({ testo: '⬇️ ' + f.nome, url: f.url, nome: f.nome })), !!(r.sondaggio || (r.azioni && r.azioni.length)));
   if (Array.isArray(r.immagini) && r.immagini.length) setTimeout(() => mostraImmagini(r.immagini), r.whatsapp && eLunga(r.testo) ? 2900 : 60);
   umorePerEsito(r.esito, r.testo);
   if (r.whatsapp) mostraSpeciale(r.whatsapp === 'invia' ? 'wa_invia' : 'wa_leggi'); // JV diventa una nuvoletta di chat
@@ -1339,6 +1342,10 @@ function mostraAzioni(lista, aggiungi) {
       c.hidden = true;
       if (a.apri_chat) { $('#menu').hidden = true; $('#wa-vista').hidden = false; apriChatWa(a.apri_chat); }
       if (a.proposta) apriProposta(a.proposta);
+      if (a.url) { // scarica il file (sul Rabbit si apre nel visualizzatore)
+        const l = document.createElement('a'); l.href = a.url; l.download = a.nome || ''; l.target = '_blank';
+        document.body.append(l); l.click(); l.remove();
+      }
     });
     c.append(b);
   });
@@ -1417,6 +1424,7 @@ function mostraAnnuncio(a) {
   mostraRisposta('', a.testo + (a.file ? `\n(File: ${a.file.nome} – te l'ho mandato anche su WhatsApp)` : ''), false);
   if (a.sondaggio) mostraSondaggio(a.sondaggio);
   if (a.proposta) mostraAzioni([{ testo: '🤖 Vedi la proposta di Claude', proposta: a.proposta.id }]);
+  if (a.file && a.file.url && !a.file.immagine) mostraAzioni([{ testo: '⬇️ ' + a.file.nome, url: a.file.url, nome: a.file.nome }], !!a.proposta);
   try { nota(988, 988, 0, 0.1, 'sine', 0.05); nota(1319, 1319, 0.1, 0.16, 'sine', 0.05); } catch { /* audio */ }
 }
 

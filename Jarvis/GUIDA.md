@@ -989,3 +989,8 @@ Dal menu ☰ di JV (PC, telefono e Rabbit):
 - **«fammi i compiti»**: JV svolge subito i compiti nuovi senza aspettare il controllo automatico.
 - Per accorgersi prima dei compiti nuovi: in `config.py` metti `COMPITI_OGNI_MINUTI = 2`.
 - **/compiti istantaneo**: a ogni controllo (ogni `COMPITI_OGNI_MINUTI` minuti e all'avvio) JV svolge in anticipo **tutti** i compiti non ancora fatti e prepara il PDF di /compiti. Quando scrivi /compiti arriva subito l'ultimo preparato (con l'ora), e se c'è qualcosa di nuovo lo riaggiorna in sottofondo; se un compito è ancora in lavorazione te lo dice.
+
+## File su JV e nel gruppo WhatsApp "Jarvis"
+- Ogni file creato da JV (compiti in Word/Excel/PDF, /compiti, «crea un file …», file fatti da Claude) compare **nella chat di JV** con il pulsante per **scaricarlo** (sul PC la scheda del file, sul Rabbit il pulsante ⬇️).
+- Lo stesso file arriva su **WhatsApp nel gruppo "Jarvis"**. Se il gruppo non c'è, arriva nella chat "Tu". Nel gruppo arrivano anche gli avvisi di Jarvis (promemoria, compiti, calendario, sondaggi votati…).
+- Il nome del gruppo si cambia in `dati/impostazioni_whatsapp.json` → `"gruppo_jarvis"`. Per non mandare i file su WhatsApp: `FILE_SU_WHATSAPP = False` in `config.py`.

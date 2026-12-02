@@ -64,7 +64,7 @@ function scriviJson(file, dati) {
 // risposta_automatica: "scelte" (solo chat_risposta_auto), "tutti" (tutte le private), "nessuno"
 let impostazioni = Object.assign(
   // sondaggi_auto: nei gruppi indicati JV vota da solo appena arriva un sondaggio ("ultimo_giorno" o "ultima")
-  { escluse: [], risposta_automatica: 'scelte', chat_risposta_auto: [], sondaggi_auto: [{ gruppo: '5AM', scelta: 'ultimo_giorno' }] },
+  { escluse: [], risposta_automatica: 'scelte', chat_risposta_auto: [], sondaggi_auto: [{ gruppo: '5AM', scelta: 'ultimo_giorno' }], gruppo_jarvis: 'Jarvis' },
   leggiJson(FILE_IMPOSTAZIONI, {}),
 );
 let segreteria = leggiJson(FILE_SEGRETERIA, []);
@@ -308,10 +308,22 @@ async function votoAutomatico(msg, nomeChat) {
   } catch { /* facoltativo */ }
   votoFatto = true;
   try {
-    await client.sendMessage(client.info.wid._serialized,
+    await client.sendMessage((await chatDiJarvis()),
       `🗳️ Sondaggio «${msg.pollName || msg.body}» nel gruppo ${nomeChat}: ho votato «${scelta}».`);
   } catch { /* avviso facoltativo */ }
   return votoFatto;
+}
+
+// dove Jarvis manda file e avvisi: il gruppo WhatsApp "Jarvis" (se esiste), altrimenti la chat "Tu"
+let cacheGruppo = { id: null, ora: 0 };
+async function chatDiJarvis() {
+  const nome = String(impostazioni.gruppo_jarvis || 'Jarvis').trim().toLowerCase();
+  if (cacheGruppo.id && Date.now() - cacheGruppo.ora < 10 * 60 * 1000) return cacheGruppo.id;
+  try {
+    const g = (await client.getChats()).find((c) => c.isGroup && (c.name || '').trim().toLowerCase() === nome);
+    cacheGruppo = { id: g ? g.id._serialized : null, ora: Date.now() };
+  } catch { cacheGruppo = { id: null, ora: Date.now() }; }
+  return cacheGruppo.id || client.info.wid._serialized;
 }
 
 // sondaggi da proporre a Riccardo (li legge Jarvis: dati/sondaggi_in_attesa.json)
@@ -555,13 +567,13 @@ const rotte = {
     const percorso = path.join(CARTELLA_DATI, 'creati', nome);
     if (!nome || !fs.existsSync(percorso)) throw new Error('File non trovato');
     const media = MessageMedia.fromFilePath(percorso);
-    await client.sendMessage(client.info.wid._serialized, media, { caption: b.didascalia || '', sendMediaAsDocument: true });
+    await client.sendMessage((await chatDiJarvis()), media, { caption: b.didascalia || '', sendMediaAsDocument: true });
     return { ok: true };
   },
 
   'POST /invia_a_me': async (b) => {
     if (!b.testo) throw new Error('Testo mancante');
-    await client.sendMessage(client.info.wid._serialized, String(b.testo));
+    await client.sendMessage((await chatDiJarvis()), String(b.testo));
     return { ok: true };
   },
 
