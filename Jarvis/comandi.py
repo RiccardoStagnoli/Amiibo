@@ -426,6 +426,7 @@ class Interprete:
             (r"^(idea|miglioramento|da migliorare|aggiungi (un |una )?(idea|miglioramento)( per jv| a jv| alla lista)?|segna (un |una )?(idea|miglioramento))\s*[:,-]?\s+(?P<t>.+)$", self.idea_nuova),
             (r"^(idee|miglioramenti|lista (delle )?idee|lista (dei )?miglioramenti|le mie idee|cosa c'?e da migliorare)\??$", self.idee_elenco),
             (r"^(battuta|fammi una battuta|dimmi una battuta|raccontami una barzelletta|una barzelletta)[.!]*$", self.battuta),
+            (r"^(fammi|fai|svolgi|fammi subito|fai subito) (i |tutti i )?compiti( adesso| subito| ora| di classeviva| nuovi)?[.!]*$", self.fai_compiti),
             (r"^(vota|rispondi al sondaggio( con)?|al sondaggio rispondi)\s+(?P<s>.+)$", self.vota_sondaggio),
             (r"^(sondaggi|che sondaggi ci sono|sondaggi da votare|mostra (i )?sondaggi)\??$", self.vota_sondaggio),
             (r"^(/\s*compiti|pdf (dei|con i) compiti|mandami (il pdf de)?i compiti|fammi il pdf dei compiti)\s*[.!]*$", self.pdf_compiti),
@@ -750,6 +751,14 @@ class Interprete:
             contenuto = letterale.replace(" / ", "\n")
         elif argomento:
             contenuto = creatore.genera_testo(argomento, tipo)
+            if not contenuto and tipo in ("docx", "pdf", "xlsx", "pptx", "txt", "md"):
+                import richieste_claude  # Ollama non ce l'ha fatta: lo chiedo a Claude
+
+                richieste_claude.crea(argomento[:60], f"Crea un file {tipo.upper()} con questo contenuto: {argomento}", tipo,
+                                      prefisso="File")
+                return risposta(f"Ollama non ce l'ha fatta in tempo: ho chiesto a Claude di creare il file {tipo.upper()} "
+                                f"«{argomento[:60]}». Ti arriva qui e su WhatsApp appena è pronto (Claude collegato a C:\\Jarvis: "
+                                "«fai le richieste in PER_CLAUDE.md»).", "incerto")
             if not contenuto:
                 return risposta("Per scrivere il contenuto da solo mi serve l'IA locale (Ollama, PARTE 11 di DA_FARE). "
                                 "Intanto posso creare il file con il testo che mi detti: es. 'crea un file lista.txt con scritto: latte, pane', "
@@ -1253,6 +1262,26 @@ class Interprete:
             return None
         return risposta(r, "ok" if scelte else "incerto", ia=True,
                         fonti=[{"manuale": f, "sezione": s.split(chr(10))[0][:60]} for f, s in scelte])
+
+    def fai_compiti(self, m=None):
+        """Svolge SUBITO i compiti di Teams/ClasseViva non ancora fatti (in sottofondo: i file arrivano qui e su WhatsApp)."""
+        import compiti
+        import compiti_auto
+
+        try:
+            compiti.scansiona()
+        except Exception:
+            pass
+        fatti = compiti_auto.gia_fatti()
+        da_fare = [b for b in compiti.bozze() if b.get("fonte") in ("teams_chat", "teams_compito", "classeviva", "posta_scuola")
+                   and b["id"] not in fatti]
+        if not da_fare:
+            return risposta("Nessun compito nuovo da svolgere: quelli che ho trovato li ho già fatti o mandati a Claude. "
+                            "Scrivi /compiti per il PDF con tutti i compiti.")
+        self.s["svolgi_compiti"](da_fare)
+        return risposta(f"📚 Mi metto al lavoro su {len(da_fare)} compiti: " + ", ".join(b["titolo"] for b in da_fare[:5])
+                        + ". Ogni file ti arriva qui e su WhatsApp appena è pronto (pochi minuti l'uno). Se Ollama non ce la fa "
+                          "in 8 minuti, lo passo a Claude.")
 
     def vota_sondaggio(self, m=None):
         import sondaggi

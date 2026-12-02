@@ -982,3 +982,9 @@ Dal menu ☰ di JV (PC, telefono e Rabbit):
 - **📚 Materiale scolastico**: scegli la materia (o crea una cartella con ＋) e carica PDF, Word, PowerPoint, foto… Finiscono in `C:\Jarvis\libri di scuola\<materia>` e servono per **/compiti**, per «… usando il libro di …» e per i compiti fatti da JV. Per le **foto delle pagine del libro** scrivi prima il **numero di pagina**: il file diventa `pag 40.jpg`.
 - **ℹ️ Info**: carica documenti e foto con informazioni personali; finiscono in `C:\Jarvis\info` e JV li usa solo quando dici «prendi da info …».
 - **📷 Scatta foto** usa la fotocamera di JV, quindi funziona anche sul Rabbit. Le foto HEIC dei telefoni vengono convertite in JPG. ✕ elimina un file.
+
+## Compiti e file Word in pochi minuti
+- Ollama ha fino a **8 minuti** per ogni compito (prima solo 90 secondi: i compiti lunghi venivano interrotti e non rifatti).
+- Se Ollama non ce la fa, JV scrive la richiesta completa per **Claude** (`richieste_claude\<id>\richiesta.md`, segnalata in `PER_CLAUDE.md`). Con Claude collegato a `C:\Jarvis` scrivi «fai le richieste in PER_CLAUDE.md»: appena Claude salva il file, Jarvis te lo manda nella chat di JV e su WhatsApp (entro 20 secondi).
+- **«fammi i compiti»**: JV svolge subito i compiti nuovi senza aspettare il controllo automatico.
+- Per accorgersi prima dei compiti nuovi: in `config.py` metti `COMPITI_OGNI_MINUTI = 2`.

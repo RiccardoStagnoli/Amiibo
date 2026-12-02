@@ -231,7 +231,7 @@ def genera_testo(descrizione, tipo):
     try:
         req = urllib.request.Request(config.INDIRIZZO_OLLAMA.rstrip("/") + "/api/chat", data=json.dumps(corpo).encode(),
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=300) as r:
+        with urllib.request.urlopen(req, timeout=480) as r:
             testo = (json.loads(r.read()).get("message", {}).get("content") or "").strip()
     except Exception:
         return None

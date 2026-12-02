@@ -908,6 +908,7 @@ def _servizi():
         "drive_cerca": gmail_reader.cerca_drive, "teams": teams_reader.nuovi_messaggi,
         "accendi_msi": accendi_msi, "non_disturbare": non_disturbare,
         "fine_non_disturbare": fine_non_disturbare, "riepilogo": riepilogo, "alexa": alexa, "esperto": esperto,
+        "svolgi_compiti": lambda bozze: threading.Thread(target=_svolgi_compiti, args=(bozze,), daemon=True).start(),
     }
 
 
@@ -1241,6 +1242,20 @@ def pianificatore():
                         threading.Thread(target=_svolgi_compiti, args=(nuove,), daemon=True).start()
                 if getattr(config, "CALENDARIO_AUTOMATICO", True):
                     threading.Thread(target=_calendario_scuola, daemon=True).start()
+            try:  # file creati da Claude su richiesta di JV (compiti che Ollama non ha fatto in tempo)
+                import richieste_claude
+
+                for c in richieste_claude.consegne():
+                    testo = f"📚 Compito «{c['titolo']}» fatto da Claude: {c['file']['nome']}. Controllalo e consegnalo tu."
+                    annuncia(testo, jv=True, file=c["file"])
+                    _a_me(testo)
+                    try:
+                        wa("invia_file_a_me", {"file": c["file"]["nome"], "didascalia": c["file"]["nome"]})
+                    except Exception:
+                        pass
+                    extra.registra("auto", testo)
+            except Exception as e:
+                print("Richieste a Claude:", e)
             try:  # proposte di Claude da approvare: JV te le mostra su ogni dispositivo
                 import proposte
 

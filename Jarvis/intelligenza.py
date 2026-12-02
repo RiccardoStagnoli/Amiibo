@@ -255,11 +255,12 @@ def _gemini(messaggi, formato_json=False, timeout=40):
         return None
 
 
-def chiedi_ia(messaggi, formato_json=False):
-    """Prima l'IA del PC (Ollama), poi Gemini se configurato. None se nessuna risponde."""
+def chiedi_ia(messaggi, formato_json=False, timeout=None):
+    """Prima l'IA del PC (Ollama), poi Gemini se configurato. None se nessuna risponde.
+    timeout: secondi massimi (lavori lunghi come i compiti: fino a 8 minuti)."""
     ordine = (_gemini, _ollama) if getattr(config, "IA_PREFERITA", "ollama") == "gemini" else (_ollama, _gemini)
     for f in ordine:
-        r = f(messaggi, formato_json)
+        r = f(messaggi, formato_json, timeout=timeout) if timeout else f(messaggi, formato_json)
         if r:
             return r
     return None

@@ -49,7 +49,7 @@ def _svolgi_con_ia(bozza, tipo="docx"):
     if not intelligenza.ia_disponibile():
         return None
     risolti = "\n".join(f"- {e['testo']}: {e['risultato']}" for e in bozza.get("esercizi", []) if e.get("risolto"))
-    return intelligenza.chiedi_ia([
+    return intelligenza.chiedi_ia(timeout=480, messaggi=[
         {"role": "system", "content": (
             "Sei uno studente di quinta superiore (istituto tecnico, meccanica) bravo e preciso. Svolgi il compito "
             "assegnato dal professore in italiano, completo, ordinato, con titoli che iniziano con '# '. "
@@ -74,7 +74,7 @@ def _registra(bozza, risultato):
             log = json.load(f)
     except (OSError, ValueError):
         log = []
-    log.append({"titolo": bozza.get("titolo", ""), "fatto": risultato["fatto"],
+    log.append({"id": bozza.get("id"), "titolo": bozza.get("titolo", ""), "fatto": risultato["fatto"],
                 "file": (risultato.get("file") or {}).get("nome"), "motivo": risultato["messaggio"][:200],
                 "ora": datetime.now().isoformat(timespec="minutes")})
     os.makedirs(os.path.dirname(percorso), exist_ok=True)
@@ -113,13 +113,23 @@ def _svolgi(bozza):
     t = bozza.get("testo", "")
     tipo = "xlsx" if re.search(r"\b(excel|xlsx|foglio di calcolo|foglio elettronico)\b", t, re.I) else \
         "pdf" if re.search(r"\bpdf\b", t, re.I) else "docx"
-    contenuto = _svolgi_con_ia(bozza, tipo)
+    import time as _t
+
+    inizio = _t.time()
+    contenuto = _svolgi_con_ia(bozza, tipo)  # Ollama: massimo 8 minuti
     if not contenuto:
         risolti = [e for e in bozza.get("esercizi", []) if e.get("risolto")]
         if not risolti:
-            return {"fatto": False, "file": None,
-                    "messaggio": f"📚 Compito «{titolo}»: per svolgerlo mi serve l'IA (Ollama acceso sul PC). "
-                                 f"Testo: {bozza.get('testo', '')[:300]}"}
+            # Ollama non ce l'ha fatta (spento, PC lento, compito lungo): lo chiedo a Claude per filo e per segno
+            import richieste_claude
+
+            id_r = richieste_claude.crea(titolo, bozza.get("testo", ""), tipo,
+                                         f"Assegnato da: {bozza.get('da', '')}. Consegna: {bozza.get('scadenza') or 'non indicata'}.")
+            minuti = round((_t.time() - inizio) / 60, 1)
+            return {"fatto": False, "file": None, "claude": id_r,
+                    "messaggio": f"📚 Compito «{titolo}»: Ollama non ce l'ha fatta ({minuti} min). L'ho mandato a Claude "
+                                 "(PER_CLAUDE.md): il file ti arriva qui e su WhatsApp appena Claude lo crea. "
+                                 "Su Claude, collegato a C:\\Jarvis, scrivi «fai le richieste in PER_CLAUDE.md»."}
         contenuto = compiti._testo_risposta(bozza)
     intestazione = "" if tipo == "xlsx" else (
         f"# {titolo}\n\nAssegnato da: {bozza.get('da', '')}\n"
@@ -129,3 +139,15 @@ def _svolgi(bozza):
     f = creatore.scrivi_file(tipo, intestazione + contenuto, nome)
     return {"fatto": True, "file": f,
             "messaggio": f"📚 Compito «{titolo}» fatto: {f['nome']}. Controllalo e consegnalo tu."}
+
+
+def gia_fatti():
+    """id delle bozze gia' svolte da JV (o mandate a Claude)."""
+    import json
+    import os
+
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dati", "compiti_auto.json"), encoding="utf-8") as f:
+            return {c.get("id") for c in json.load(f) if c.get("id") and (c.get("fatto") or "Claude" in c.get("motivo", ""))}
+    except (OSError, ValueError):
+        return set()
