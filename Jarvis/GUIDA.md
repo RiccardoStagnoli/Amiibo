@@ -1030,3 +1030,11 @@ Da fare una volta sul PC:
 3. In `config.py` aggiungi `CLAUDE_AUTOMATICO = True` e riavvia `avvia_server_jarvis.bat`.
 In più, **ogni 10 minuti** Jarvis controlla se in `PER_CLAUDE.md` o in `richieste_claude\` c'è qualcosa ancora da fare (anche file messi a mano) e solo in quel caso avvia Claude. Se non è cambiato niente dall'ultimo giro non lo riavvia; dopo un errore riprova al massimo ogni ora.
 Usa i limiti di utilizzo del tuo abbonamento Claude. Per spegnerlo: `CLAUDE_AUTOMATICO = False`.
+
+## Riavviare il server: riavvia_server_jarvis.bat e la domanda su JV
+- **`riavvia_server_jarvis.bat`**: spegne tutto Jarvis (WhatsApp e Alexa salvano prima la sessione), chiude le finestre dei servizi e lo riaccende con `avvia_server_jarvis.bat`. Doppio clic quando vuoi.
+- **Domanda automatica**: dopo ogni modifica JV ti chiede su ogni dispositivo (PC, Rabbit, telefono) «Vuoi riavviare il server di Jarvis adesso?» con i pulsanti **🔄 Riavvia ora** e **Più tardi**. Succede quando:
+  - accetti o annulli una proposta di Claude;
+  - JV trova file di Jarvis aggiornati sul PC (per esempio dopo aver estratto uno zip): aspetta 30 secondi che l'estrazione finisca e poi chiede una volta sola.
+- Se sono cambiate solo le pagine (`web\`), non serve riavviare: JV propone **🔄 Ricarica adesso**.
+- Dopo «Riavvia ora» la pagina si ricarica da sola appena Jarvis è di nuovo acceso.

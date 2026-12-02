@@ -1344,6 +1344,8 @@ function mostraAzioni(lista, aggiungi) {
       c.hidden = true;
       if (a.apri_chat) { $('#menu').hidden = true; $('#wa-vista').hidden = false; apriChatWa(a.apri_chat); }
       if (a.proposta) apriProposta(a.proposta);
+      if (a.riavvia) riavviaServer();
+      if (a.ricarica) location.reload();
       if (a.url) { // scarica il file (sul Rabbit si apre nel visualizzatore)
         const l = document.createElement('a'); l.href = a.url; l.download = a.nome || ''; l.target = '_blank';
         document.body.append(l); l.click(); l.remove();
@@ -1428,7 +1430,7 @@ async function controllaAnnunci() {
   const primaVolta = ultimoAnnuncioJV === null;
   ultimoAnnuncioJV = r.ultimo;
   if (primaVolta) { // quelli vecchi non li ripete, tranne proposte di Claude e sondaggi delle ultime 6 ore (vanno decisi)
-    const recenti = r.annunci.filter((a) => a.jv && (a.proposta || a.sondaggio) && Date.now() / 1000 - (a.ora || 0) < 6 * 3600);
+    const recenti = r.annunci.filter((a) => a.jv && (a.proposta || a.sondaggio || a.riavvio) && Date.now() / 1000 - (a.ora || 0) < 6 * 3600);
     if (recenti.length) mostraAnnuncio(recenti[recenti.length - 1]);
     return;
   }
@@ -1441,6 +1443,8 @@ function mostraAnnuncio(a) {
   mostraRisposta('', a.testo + (a.file ? `\n(File: ${a.file.nome} – te l'ho mandato anche su WhatsApp)` : ''), false);
   if (a.sondaggio) mostraSondaggio(a.sondaggio);
   if (a.proposta) mostraAzioni([{ testo: '🤖 Vedi la proposta di Claude', proposta: a.proposta.id }]);
+  if (a.riavvio) chiediRiavvio();
+  if (a.ricarica) mostraAzioni([{ testo: '🔄 Ricarica adesso', ricarica: true }]);
   if (a.file && a.file.url && !a.file.immagine) mostraAzioni([{ testo: '⬇️ ' + a.file.nome, url: a.file.url, nome: a.file.nome }], !!a.proposta);
   try { nota(988, 988, 0, 0.1, 'sine', 0.05); nota(1319, 1319, 0.1, 0.16, 'sine', 0.05); } catch { /* audio */ }
 }
@@ -1926,6 +1930,24 @@ async function decidiProposta(azione) {
   $('#proposte-vista').hidden = true;
   mostraRisposta('', (r.ok ? (azione === 'accetta' ? '✅ ' : '🗂 ') : '⚠️ ') + r.testo, !r.ok);
   if (r.ok && azione === 'accetta') umore('felice', 2500);
+  if (r.riavvio) chiediRiavvio();
+}
+
+// ---- riavvio del server (riavvia_server_jarvis.bat): JV lo chiede dopo ogni modifica, decidi tu
+function chiediRiavvio() {
+  mostraAzioni([{ testo: '🔄 Riavvia ora', riavvia: true }, { testo: 'Più tardi' }]);
+}
+async function riavviaServer() {
+  let r;
+  try { r = await api('/api/riavvia', {}); } catch (e) { mostra('Riavvio non riuscito: ' + e.message, true); return; }
+  mostra(r.testo);
+  const inizio = Date.now();
+  await pausa(12000); // il server si spegne e si riaccende
+  while (Date.now() - inizio < 180000) {
+    try { const x = await fetch('/api/annunci?dopo=0', { cache: 'no-store' }); if (x.ok || x.status === 401) { location.reload(); return; } } catch { /* ancora spento */ }
+    await pausa(3000);
+  }
+  mostra('Jarvis non è ancora tornato: controlla le finestre nere sul PC (o avvia avvia_server_jarvis.bat).', true);
 }
 $('#btn-proposte-indietro').addEventListener('click', () => { if (propostaAperta) apriProposte(); else $('#proposte-vista').hidden = true; });
 $('#btn-idee-proposte').addEventListener('click', apriProposte);

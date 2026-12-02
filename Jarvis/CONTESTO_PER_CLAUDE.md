@@ -110,7 +110,8 @@ Se Riccardo segnala un problema su queste parti, parti da qui.
    percorso che ha dentro `C:\Jarvis` (es. `proposte/<id>/file/web/r1.js`). In `"elimina"` i percorsi dei file da
    cancellare.
 4. JV la mostra entro circa 20 secondi. Se Riccardo accetta, Jarvis fa una copia di sicurezza
-   (`dati/backup_proposte`), applica i file e si riavvia da solo; può anche annullarla.
+   (`dati/backup_proposte`), applica i file e gli chiede su ogni dispositivo se riavviare il server ora
+   (`riavvia_server_jarvis.bat`); può anche annullarla.
 5. Se viene rifiutata, il motivo è in `proposta.json` (campo `"motivo"`): leggilo e fai una proposta nuova.
 `proposte.py` rifiuta da solo i file vietati (`config.py`, `dati/`, `proposte/`, `credentials.json`, `token.json`,
 `whatsapp/sessione/`, `node_modules/`, `.git/`).

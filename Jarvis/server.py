@@ -408,6 +408,35 @@ def _riavvia_jarvis():
     os._exit(0)
 
 
+def riavvia_server():
+    """Spegne e riaccende tutto Jarvis con riavvia_server_jarvis.bat (su Windows). Il .bat parte staccato da
+    Jarvis (tramite "start"), cosi' non viene chiuso insieme alle finestre dei servizi."""
+    bat = os.path.join(os.path.dirname(os.path.abspath(__file__)), "riavvia_server_jarvis.bat")
+    if os.name == "nt" and os.path.exists(bat):
+        import subprocess
+
+        subprocess.Popen(["cmd", "/c", "start", "Riavvio di Jarvis", "/min", "cmd", "/c", bat],
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    else:
+        threading.Thread(target=_riavvia_jarvis, daemon=True).start()
+
+
+DOMANDA_RIAVVIO = "Vuoi riavviare il server di Jarvis adesso per usare le novità? (circa 30 secondi)"
+
+
+def chiedi_riavvio(perche):
+    """Seconda richiesta su tutti i dispositivi: riavviare ora o piu' tardi."""
+    annuncia(f"🔄 {perche}\n{DOMANDA_RIAVVIO}", jv=True, riavvio=True)
+
+
+@app.route("/api/riavvia", methods=["POST"])
+@richiede_accesso
+def api_riavvia():
+    extra.registra("sistema", "riavvio del server chiesto da JV", request.remote_addr)
+    threading.Timer(1.5, riavvia_server).start()  # prima rispondo alla pagina, poi riavvio
+    return jsonify(ok=True, testo="🔄 Riavvio Jarvis: torno fra circa 30 secondi.")
+
+
 @app.route("/api/proposte/<id_p>/<azione>", methods=["POST"])
 @richiede_accesso
 def api_proposta_azione(id_p, azione):
@@ -419,11 +448,12 @@ def api_proposta_azione(id_p, azione):
         ok, msg, riavvio = proposte.accetta(id_p)
         extra.registra("claude", f"proposta {id_p} accettata: {msg}", request.remote_addr)
         if ok and riavvio:
-            threading.Thread(target=_riavvia_jarvis, daemon=True).start()
-            msg += " Jarvis si riavvia per usare il codice nuovo: torna fra circa 20 secondi."
+            msg += " Per usare il codice nuovo serve riavviare il server."
+            chiedi_riavvio(f"Proposta «{id_p}» applicata.")
+            _file_codice["noti"] = _firma_codice()  # questi cambiamenti li ho gia' chiesti io
         elif ok:
             msg += " Ricarica la pagina (o riapri JV sul Rabbit) per vedere le novità."
-        return jsonify(ok=ok, testo=msg)
+        return jsonify(ok=ok, testo=msg, riavvio=bool(ok and riavvio))
     if azione == "rifiuta":
         motivo = (request.get_json(silent=True) or {}).get("motivo", "")
         proposte.rifiuta(id_p, motivo)
@@ -431,8 +461,55 @@ def api_proposta_azione(id_p, azione):
         return jsonify(ok=True, testo="Rifiutata. Claude leggerà il motivo e ne farà una nuova.")
     ok, msg = proposte.annulla(id_p)
     if ok:
-        threading.Thread(target=_riavvia_jarvis, daemon=True).start()
-    return jsonify(ok=ok, testo=msg + (" Jarvis si riavvia." if ok else ""))
+        chiedi_riavvio(f"Proposta «{id_p}» annullata: file rimessi com'erano.")
+        _file_codice["noti"] = _firma_codice()
+    return jsonify(ok=ok, testo=msg + (" Per tornare davvero alla versione di prima serve riavviare il server." if ok else ""),
+                   riavvio=ok)
+
+
+# ---- file di Jarvis cambiati sul disco (aggiornamento estratto da uno zip, ecc.): chiedo se riavviare
+_CARTELLA_JARVIS = os.path.dirname(os.path.abspath(__file__))
+
+
+def _firma_codice():
+    """Data di modifica dei file che servono al server (Python e servizi Node) e delle pagine."""
+    firma = {}
+    for base, est in ((_CARTELLA_JARVIS, (".py",)), (os.path.join(_CARTELLA_JARVIS, "whatsapp"), (".js",)),
+                      (os.path.join(_CARTELLA_JARVIS, "web"), (".js", ".css", ".html"))):
+        try:
+            for n in os.listdir(base):
+                if n.endswith(est):
+                    try:
+                        firma[os.path.relpath(os.path.join(base, n), _CARTELLA_JARVIS)] = os.path.getmtime(os.path.join(base, n))
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return firma
+
+
+_file_codice = {"noti": _firma_codice(), "cambiati": set(), "da": 0.0}
+
+
+def _controlla_file_cambiati():
+    """Ogni 20 secondi. Aspetta che i file smettano di cambiare (estrazione dello zip) e poi chiede una volta sola."""
+    adesso = _firma_codice()
+    nuovi = {k for k, v in adesso.items() if _file_codice["noti"].get(k) != v}
+    if nuovi - _file_codice["cambiati"]:
+        _file_codice["cambiati"] |= nuovi
+        _file_codice["da"] = time.time()
+        return
+    if not _file_codice["cambiati"] or time.time() - _file_codice["da"] < 30:
+        return
+    cambiati = sorted(_file_codice["cambiati"])
+    _file_codice.update(noti=adesso, cambiati=set())
+    server = [f for f in cambiati if not f.replace("\\", "/").startswith("web/")]
+    elenco = ", ".join(os.path.basename(f) for f in cambiati[:6]) + (f" e altri {len(cambiati) - 6}" if len(cambiati) > 6 else "")
+    if server:
+        chiedi_riavvio(f"Ho trovato file di Jarvis aggiornati ({elenco}).")
+    else:
+        annuncia(f"🔄 Pagine di JV aggiornate ({elenco}): ricarica la pagina (o riapri JV sul Rabbit) per vederle.",
+                 jv=True, ricarica=True)
 
 
 @app.route("/api/idee/claude", methods=["POST"])
@@ -1319,6 +1396,10 @@ def pianificatore():
                     extra.registra("auto", testo)
             except Exception as e:
                 print("Richieste a Claude:", e)
+            try:  # file di Jarvis cambiati (aggiornamento): chiedo se riavviare
+                _controlla_file_cambiati()
+            except Exception as e:
+                print("Controllo aggiornamenti:", e)
             try:  # ogni 10 minuti: se ci sono richieste per Claude ancora da fare, lo avvio (altrimenti non consuma niente)
                 import claude_auto
 

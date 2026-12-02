@@ -165,6 +165,8 @@ mostraAnnuncio = function (a) {
   mostra(a.testo.split('\n')[0].slice(0, 120));
   if (a.sondaggio) mostraSondaggio(a.sondaggio);
   if (a.proposta) mostraAzioni([{ testo: '🤖 Vedi la proposta di Claude', proposta: a.proposta.id }]);
+  if (a.riavvio) chiediRiavvio();
+  if (a.ricarica) mostraAzioni([{ testo: '🔄 Ricarica adesso', ricarica: true }]);
 };
 
 // foto ricevute su WhatsApp: nella chat, come immagini
