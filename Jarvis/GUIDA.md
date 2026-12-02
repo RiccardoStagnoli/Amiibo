@@ -969,3 +969,10 @@ Quando un compito chiede esercizi del libro e il PDF del libro c'è, JV ne legge
 - **intrattienimi**: show di battute a raffica con i meme (tocca la faccia o scrivi qualcosa per fermarlo). "battuta" per una sola.
 - **Aiuto tecnico**: "come collego…", "non funziona…", "come installo…": JV cerca nella guida di Jarvis e risponde a passaggi; per cose fuori da Jarvis usa l'IA e lo segnala come non verificato.
 - **Alexa in famiglia**: JV manda i comandi dall'Echo di Riccardo (preferisce l'Echo Pop), come se parlassi tu ad Alexa. Per sceglierne uno preciso: `ALEXA_ECHO = "Echo Pop di Riccardo"` in `config.py` (il nome esatto lo vedi con "dispositivi").
+
+## Claude migliora JV (con la tua approvazione)
+1. Scrivi le idee in **☰ → 📝 Idee e miglioramenti** e premi **🤖 Manda a Claude le idee nuove**: finiscono in `C:\Jarvis\PER_CLAUDE.md`.
+2. Su Claude (app desktop con la cartella `C:\Jarvis` collegata) scrivi «fai le richieste in PER_CLAUDE.md». Claude **non modifica Jarvis**: prepara una **proposta** nella cartella `proposte`.
+3. JV ti avvisa su ogni dispositivo (e su WhatsApp): **🤖 Claude propone…** → **Vedi la proposta**: descrizione e tutte le righe cambiate (verde aggiunte, rosso tolte).
+4. **✅ Accetta**: Jarvis applica le modifiche (con copia di sicurezza) e, se serve, si riavvia da solo (circa 20 secondi). **❌ Rifiuta**: scrivi il perché, Claude lo legge e rifà. **↩ Annulla**: rimette tutto com'era.
+Claude non può mai toccare `config.py`, la cartella `dati`, credenziali e sessioni.

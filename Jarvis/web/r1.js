@@ -1327,6 +1327,7 @@ function mostraAzioni(lista, aggiungi) {
     b.addEventListener('click', () => {
       c.hidden = true;
       if (a.apri_chat) { $('#menu').hidden = true; $('#wa-vista').hidden = false; apriChatWa(a.apri_chat); }
+      if (a.proposta) apriProposta(a.proposta);
     });
     c.append(b);
   });
@@ -1391,7 +1392,11 @@ async function controllaAnnunci() {
   try { r = await api('/api/annunci?dopo=' + (ultimoAnnuncioJV ?? 0)); } catch { return; }
   const primaVolta = ultimoAnnuncioJV === null;
   ultimoAnnuncioJV = r.ultimo;
-  if (primaVolta) return; // quelli vecchi non li ripete
+  if (primaVolta) { // quelli vecchi non li ripete, tranne proposte di Claude e sondaggi delle ultime 6 ore (vanno decisi)
+    const recenti = r.annunci.filter((a) => a.jv && (a.proposta || a.sondaggio) && Date.now() / 1000 - (a.ora || 0) < 6 * 3600);
+    if (recenti.length) mostraAnnuncio(recenti[recenti.length - 1]);
+    return;
+  }
   for (const a of r.annunci) if (a.jv) mostraAnnuncio(a);
 }
 function mostraAnnuncio(a) {
@@ -1400,6 +1405,7 @@ function mostraAnnuncio(a) {
   ultimaAttivita = Date.now();
   mostraRisposta('', a.testo + (a.file ? `\n(File: ${a.file.nome} – te l'ho mandato anche su WhatsApp)` : ''), false);
   if (a.sondaggio) mostraSondaggio(a.sondaggio);
+  if (a.proposta) mostraAzioni([{ testo: '🤖 Vedi la proposta di Claude', proposta: a.proposta.id }]);
   try { nota(988, 988, 0, 0.1, 'sine', 0.05); nota(1319, 1319, 0.1, 0.16, 'sine', 0.05); } catch { /* audio */ }
 }
 
@@ -1781,3 +1787,81 @@ $('#btn-idee-claude').addEventListener('click', async () => {
   mostraRisposta('', `🤖 ${r.quante} idee pronte per Claude, salvate nel file C:\\Jarvis\\PER_CLAUDE.md.\n`
     + 'Ora, dal PC, apri Claude (sessione collegata alla cartella C:\\Jarvis) e scrivi: «fai le richieste in PER_CLAUDE.md».', false);
 });
+
+
+// =========================================================================
+// PROPOSTE DI CLAUDE: vedi cosa cambia e decidi tu (Accetta / Rifiuta / Annulla), da qualunque dispositivo
+// =========================================================================
+let propostaAperta = null;
+async function apriProposte() {
+  $('#menu').hidden = true; $('#idee-vista').hidden = true;
+  $('#proposte-vista').hidden = false; $('#proposte-azioni').hidden = true; propostaAperta = null;
+  $('#proposte-titolo').textContent = '🤖 Proposte di Claude';
+  const box = $('#proposte-corpo');
+  box.innerHTML = '<p class="vuoto">Carico…</p>';
+  let lista = [];
+  try { lista = await api('/api/proposte'); } catch (e) { box.innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
+  box.innerHTML = '';
+  if (!lista.length) { box.innerHTML = '<p class="vuoto">Nessuna proposta. Manda le idee a Claude e aspetta che le prepari.</p>'; return; }
+  const nomi = { da_decidere: 'da decidere', accettata: 'accettata', rifiutata: 'rifiutata', annullata: 'annullata' };
+  for (const p of lista) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'proposta';
+    b.innerHTML = `${esc(p.titolo || p.id)}<small><span class="stato-${p.stato}">● ${nomi[p.stato] || p.stato}</span> · ${(p.file || []).length} file</small>`;
+    b.addEventListener('click', () => apriProposta(p.id));
+    box.append(b);
+  }
+}
+async function apriProposta(id) {
+  $('#menu').hidden = true; $('#idee-vista').hidden = true; $('#proposte-vista').hidden = false;
+  const box = $('#proposte-corpo');
+  box.innerHTML = '<p class="vuoto">Carico la proposta…</p>';
+  let p;
+  try { p = await api('/api/proposte/' + encodeURIComponent(id)); } catch (e) { box.innerHTML = `<p class="vuoto">${esc(e.message)}</p>`; return; }
+  propostaAperta = p;
+  $('#proposte-titolo').textContent = p.titolo || p.id;
+  box.innerHTML = `<div class="proposta-desc">${esc(p.descrizione || '')}</div>`;
+  for (const m of p.modifiche || []) {
+    const t = document.createElement('div'); t.className = 'diff-file';
+    t.textContent = `📄 ${m.file}` + (m.nuovo ? ' (nuovo)' : m.elimina ? ' (da eliminare)' : '') + (m.aggiunte !== undefined ? `  +${m.aggiunte} −${m.tolte}` : '');
+    const d = document.createElement('pre'); d.className = 'diff';
+    d.innerHTML = String(m.diff || '').split('\n').map((r) => {
+      const c = r.startsWith('+++') || r.startsWith('---') || r.startsWith('@@') ? 'info' : r.startsWith('+') ? 'piu' : r.startsWith('-') ? 'meno' : '';
+      return `<span class="${c || 'riga'}">${esc(r) || ' '}</span>`;
+    }).join('');
+    box.append(t, d);
+  }
+  if (p.motivo) box.insertAdjacentHTML('beforeend', `<p class="vuoto">Motivo del rifiuto: ${esc(p.motivo)}</p>`);
+  $('#proposte-azioni').hidden = false;
+  const daDecidere = p.stato === 'da_decidere';
+  $('#btn-proposta-accetta').hidden = !daDecidere; $('#btn-proposta-rifiuta').hidden = !daDecidere;
+  $('#btn-proposta-annulla').hidden = p.stato !== 'accettata';
+}
+async function decidiProposta(azione) {
+  if (!propostaAperta) return;
+  let dati = {};
+  if (azione === 'rifiuta') { // il motivo si scrive qui (sul Rabbit le finestre "prompt" non ci sono)
+    let campoMotivo = document.getElementById('motivo-rifiuto');
+    if (!campoMotivo) {
+      campoMotivo = document.createElement('input');
+      campoMotivo.id = 'motivo-rifiuto'; campoMotivo.placeholder = 'Perché? (Claude lo legge) – poi ❌ di nuovo';
+      campoMotivo.className = 'motivo-rifiuto';
+      $('#proposte-azioni').before(campoMotivo);
+      campoMotivo.focus();
+      return;
+    }
+    dati = { motivo: campoMotivo.value.trim() };
+    campoMotivo.remove();
+  }
+  $('#proposte-azioni').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  let r;
+  try { r = await api(`/api/proposte/${encodeURIComponent(propostaAperta.id)}/${azione}`, dati); } catch (e) { r = { ok: false, testo: e.message }; }
+  $('#proposte-azioni').querySelectorAll('button').forEach((b) => { b.disabled = false; });
+  $('#proposte-vista').hidden = true;
+  mostraRisposta('', (r.ok ? (azione === 'accetta' ? '✅ ' : '🗂 ') : '⚠️ ') + r.testo, !r.ok);
+  if (r.ok && azione === 'accetta') umore('felice', 2500);
+}
+$('#btn-proposte-indietro').addEventListener('click', () => { if (propostaAperta) apriProposte(); else $('#proposte-vista').hidden = true; });
+$('#btn-idee-proposte').addEventListener('click', apriProposte);
+$('#btn-proposta-accetta').addEventListener('click', () => decidiProposta('accetta'));
+$('#btn-proposta-rifiuta').addEventListener('click', () => decidiProposta('rifiuta'));
+$('#btn-proposta-annulla').addEventListener('click', () => decidiProposta('annulla'));

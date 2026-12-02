@@ -85,6 +85,8 @@ function echo(nome) {
 const promessa = (f) => new Promise((ok, ko) => f((e, r) => (e ? ko(e) : ok(r))));
 
 const rotte = {
+  // riavvio chiesto da Jarvis dopo una proposta accettata (la finestra lo fa ripartire da sola)
+  'POST /esci': async () => { setTimeout(() => process.exit(0), 500); return { ok: true }; },
   'GET /stato': async () => ({ pronto, errore, accesso: pronto ? null : `http://127.0.0.1:${PORTA_ACCESSO}` }),
   'GET /dispositivi': async () => {
     const eco = Object.values(alexa.serialNumbers || {}).map((d) => ({ nome: d.accountName, tipo: d.deviceFamily, online: d.online,

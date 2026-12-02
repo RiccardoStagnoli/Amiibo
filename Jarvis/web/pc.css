@@ -141,3 +141,7 @@ body { font-size: 15px; }
 #galleria-vista { inset: 5vh auto auto 50%; transform: translateX(-50%); width: min(720px, 94vw); height: 90vh; border-radius: 20px;
   border: 1px solid var(--bordo); box-shadow: 0 30px 80px #000a; padding: 14px 16px; animation: none; }
 #galleria-vista .galleria-griglia { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+
+#proposte-vista { inset: 4vh auto auto 50%; transform: translateX(-50%); width: min(900px, 96vw); height: 92vh; border-radius: 20px;
+  border: 1px solid var(--bordo); box-shadow: 0 30px 80px #000a; padding: 14px 16px; animation: none; }
+#proposte-vista .diff { font-size: 12px; } #proposte-vista .proposta { font-size: 15px; } #proposte-vista .proposta-desc { font-size: 15px; }

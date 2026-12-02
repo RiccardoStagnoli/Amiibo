@@ -182,6 +182,22 @@
   </div>
 </aside>
 
+<section id="proposte-vista" hidden>
+  <div class="menu-testa">
+    <button class="tasto-icona" id="btn-proposte-indietro" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <strong id="proposte-titolo">🤖 Proposte di Claude</strong>
+    <span></span>
+  </div>
+  <div id="proposte-corpo" class="lista-conv"></div>
+  <div id="proposte-azioni" class="proposte-azioni" hidden>
+    <button type="button" id="btn-proposta-accetta" class="si">✅ Accetta</button>
+    <button type="button" id="btn-proposta-rifiuta" class="no">❌ Rifiuta</button>
+    <button type="button" id="btn-proposta-annulla" class="annulla" hidden>↩ Annulla (torna com'era)</button>
+  </div>
+</section>
+
 <section id="galleria-vista" hidden>
   <div class="menu-testa">
     <button class="tasto-icona" id="btn-galleria-chiudi" aria-label="Indietro">
@@ -207,6 +223,7 @@
   </form>
   <div id="idee-lista" class="lista-conv"></div>
   <button class="nuova" id="btn-idee-claude" type="button">🤖 Manda a Claude le idee nuove</button>
+  <button class="nuova" id="btn-idee-proposte" type="button">📬 Proposte di Claude da approvare</button>
 </section>
 
 <section id="wa-vista" hidden>

@@ -480,6 +480,8 @@ async function fotoDaOggetto(m) {
 }
 
 const rotte = {
+  // riavvio chiesto da Jarvis dopo una proposta accettata (la finestra lo fa ripartire da sola)
+  'POST /esci': async () => { setTimeout(() => process.exit(0), 500); return { ok: true }; },
   'GET /foto': async (_b, q) => ({ file: await fotoDelMessaggio(q.get('msg')) }),
 
   'GET /stato': async () => ({

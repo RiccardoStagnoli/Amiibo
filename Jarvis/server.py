@@ -320,6 +320,64 @@ def api_idee():
     return jsonify(idee.elenco())
 
 
+@app.route("/api/proposte")
+@richiede_accesso
+def api_proposte():
+    import proposte
+
+    return jsonify([{k: d.get(k) for k in ("id", "titolo", "descrizione", "stato", "file", "decisa", "motivo")}
+                    for d in proposte.elenco()])
+
+
+@app.route("/api/proposte/<id_p>")
+@richiede_accesso
+def api_proposta(id_p):
+    import proposte
+
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,60}", id_p):
+        abort(404)
+    d = proposte.dettaglio(id_p)
+    return jsonify(d) if d else (jsonify(errore="Proposta non trovata."), 404)
+
+
+def _riavvia_jarvis():
+    """Dopo una proposta accettata: i servizi si chiudono e le loro finestre li fanno ripartire (circa 15 secondi)."""
+    time.sleep(2)
+    for f in (lambda: wa("esci", {}), lambda: alexa("esci", {})):
+        try:
+            f()
+        except Exception:
+            pass
+    os._exit(0)
+
+
+@app.route("/api/proposte/<id_p>/<azione>", methods=["POST"])
+@richiede_accesso
+def api_proposta_azione(id_p, azione):
+    import proposte
+
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,60}", id_p) or azione not in ("accetta", "rifiuta", "annulla"):
+        abort(404)
+    if azione == "accetta":
+        ok, msg, riavvio = proposte.accetta(id_p)
+        extra.registra("claude", f"proposta {id_p} accettata: {msg}", request.remote_addr)
+        if ok and riavvio:
+            threading.Thread(target=_riavvia_jarvis, daemon=True).start()
+            msg += " Jarvis si riavvia per usare il codice nuovo: torna fra circa 20 secondi."
+        elif ok:
+            msg += " Ricarica la pagina (o riapri JV sul Rabbit) per vedere le novità."
+        return jsonify(ok=ok, testo=msg)
+    if azione == "rifiuta":
+        motivo = (request.get_json(silent=True) or {}).get("motivo", "")
+        proposte.rifiuta(id_p, motivo)
+        extra.registra("claude", f"proposta {id_p} rifiutata: {motivo}", request.remote_addr)
+        return jsonify(ok=True, testo="Rifiutata. Claude leggerà il motivo e ne farà una nuova.")
+    ok, msg = proposte.annulla(id_p)
+    if ok:
+        threading.Thread(target=_riavvia_jarvis, daemon=True).start()
+    return jsonify(ok=ok, testo=msg + (" Jarvis si riavvia." if ok else ""))
+
+
 @app.route("/api/idee/claude", methods=["POST"])
 @richiede_accesso
 def api_idee_claude():
@@ -1136,6 +1194,15 @@ def pianificatore():
                         threading.Thread(target=_svolgi_compiti, args=(nuove,), daemon=True).start()
                 if getattr(config, "CALENDARIO_AUTOMATICO", True):
                     threading.Thread(target=_calendario_scuola, daemon=True).start()
+            try:  # proposte di Claude da approvare: JV te le mostra su ogni dispositivo
+                import proposte
+
+                for pr in proposte.da_annunciare():
+                    testo = f"🤖 Claude propone: «{pr.get('titolo', 'modifica')}» ({len(pr.get('file', []))} file). Guardala e decidi."
+                    annuncia(testo, jv=True, proposta={"id": pr["id"], "titolo": pr.get("titolo", "")})
+                    _a_me(testo + " Aprila su JV: menu ☰ → 📝 Idee → 🤖 Proposte di Claude.")
+            except Exception as e:
+                print("Proposte:", e)
             try:  # sondaggi WhatsApp (non 5AM): JV propone le risposte
                 import sondaggi
 

@@ -69,12 +69,15 @@ def manda_a_claude():
         _salva(lista)
     righe = [f"- [ ] {x['testo']}  (id {x['id']}, scritta il {x.get('creata', '')})" for x in nuove]
     blocco = (f"\n## Richieste di Riccardo del {adesso}\n\n" + "\n".join(righe) + "\n")
+    import proposte
+
     intestazione = ("# Richieste per Claude (da JV)\n\nMiglioramenti che Riccardo ha scritto nella sezione "
-                    "«Idee e miglioramenti» di JV. Claude: realizzali nel codice di Jarvis (questa cartella), "
-                    "spiega cosa hai fatto e poi segna [x] quelli finiti.\n")
-    nuovo_file = not os.path.exists(FILE_CLAUDE)
+                    "«Idee e miglioramenti» di JV. Claude: realizzali nel codice di Jarvis (questa cartella) "
+                    "come PROPOSTE da far approvare a Riccardo su JV (vedi sotto), poi segna [x] quelli proposti.\n"
+                    + proposte.ISTRUZIONI_CLAUDE)
+    gia = open(FILE_CLAUDE, encoding="utf-8").read() if os.path.exists(FILE_CLAUDE) else ""
     with open(FILE_CLAUDE, "a", encoding="utf-8") as f:
-        if nuovo_file:
-            f.write(intestazione)
+        if "## Come applicare le modifiche" not in gia:
+            f.write(intestazione if not gia else proposte.ISTRUZIONI_CLAUDE)
         f.write(blocco)
     return len(nuove), blocco.strip()
