@@ -1634,6 +1634,9 @@ async function apriWhatsapp(nomeChat) {
   if (!waStato.chats.length) $('#wa-lista').innerHTML = '<p class="vuoto">Nessuna chat.</p>';
 }
 async function apriChatWa(c, n = 30, tieniPosizione = false) {
+  // come su WhatsApp: si parte dall'ultimo messaggio gia' visto, i non letti sono sotto da scorrere
+  const nonLetti = tieniPosizione ? 0 : Math.max(0, Number(c.non_letti) || 0);
+  if (nonLetti) n = Math.min(300, Math.max(n, nonLetti + 15));
   waStato.chat = c; waStato.n = n;
   $('#wa-titolo').textContent = c.nome;
   $('#wa-lista').hidden = true; $('#wa-messaggi').hidden = false; $('#wa-scrivi').hidden = false;
@@ -1650,7 +1653,14 @@ async function apriChatWa(c, n = 30, tieniPosizione = false) {
     box.append(piu);
   }
   let giorno = '';
-  for (const m of lista) {
+  let separatore = null;
+  const primoNonLetto = nonLetti ? lista.length - nonLetti : -1;
+  for (const [indice, m] of lista.entries()) {
+    if (indice === primoNonLetto && primoNonLetto >= 0) { // la riga "N messaggi non letti", come su WhatsApp
+      separatore = document.createElement('div'); separatore.className = 'wa-non-letti';
+      separatore.textContent = `${nonLetti} ${nonLetti === 1 ? 'messaggio non letto' : 'messaggi non letti'}`;
+      box.append(separatore);
+    }
     const d = new Date(m.ora);
     const g = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
     if (g !== giorno) { giorno = g; const s = document.createElement('div'); s.className = 'wa-giorno'; s.textContent = g; box.append(s); }
@@ -1715,7 +1725,13 @@ async function apriChatWa(c, n = 30, tieniPosizione = false) {
     box.append(div);
   }
   if (!lista.length) box.innerHTML = '<p class="vuoto">Nessun messaggio.</p>';
-  box.scrollTop = tieniPosizione ? box.scrollHeight - daFondo : box.scrollHeight;
+  if (tieniPosizione) box.scrollTop = box.scrollHeight - daFondo;
+  else if (separatore) box.scrollTop = Math.max(0, separatore.offsetTop - box.offsetTop - 40); // un messaggio gia' visto sopra
+  else box.scrollTop = box.scrollHeight;
+  if (nonLetti) { // aprendo la chat i messaggi diventano letti, come su WhatsApp
+    c.non_letti = 0;
+    api('/api/wa/letta', { chat: c.id }).catch(() => {});
+  }
 }
 $('#btn-wa-indietro').addEventListener('click', () => {
   if (!$('#wa-messaggi').hidden) apriWhatsapp(); else $('#wa-vista').hidden = true;

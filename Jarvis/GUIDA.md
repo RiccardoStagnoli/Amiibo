@@ -1000,3 +1000,4 @@ Ogni ora (`GMAIL_SPAM_OGNI_MINUTI = 60`) vanno nello spam tutte le email di orga
 
 ## Vocali di WhatsApp su JV
 Quando leggi i messaggi («leggi whatsapp», «leggi SIMONI») i vocali compaiono con il lettore ▶ sotto il testo; nella schermata WhatsApp (☰ → 💬 WhatsApp o «Leggi tutta la chat») ogni vocale ha il suo lettore, e quelli vecchi si scaricano toccando «🎤 Vocale: tocca per ascoltarlo». Quando premi ▶, JV smette di parlare.
+- Aprendo una chat nella schermata WhatsApp di JV si parte, come su WhatsApp, dall'**ultimo messaggio già visto**: sotto c'è la riga verde «N messaggi non letti» e i nuovi da scorrere. Aprendola i messaggi diventano letti (anche sul telefono).
