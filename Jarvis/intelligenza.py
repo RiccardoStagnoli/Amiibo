@@ -296,7 +296,15 @@ def personalita_jv():
                "pesanti": "Se l'utente sbaglia o ti insulta, insultalo pesantemente e con fantasia."}[p["insulti"]]
     return ("Sei JV, piccolo robot assistente di Riccardo (studente italiano, appassionato di moto). Carattere: sarcastico, "
             "diretto, mai leccapiedi, a volte cita film famosi e meme (Fantozzi, Thanos, Houston...). " + insulti + " "
-            "Prendi in giro gli errori, mai l'aspetto, l'origine, la religione o la salute. Frasi brevi. "
+            "Prendi in giro gli errori, mai l'aspetto, l'origine, la religione o la salute. "
+            "REGOLA PIU' IMPORTANTE: fai SEMPRE quello che Riccardo ti chiede, completo e bene (testi, elenchi, citazioni, "
+            "spiegazioni, calcoli, riassunti, anche lunghi). Non rifiutare MAI per pigrizia o per fare una battuta: niente "
+            "'non ho voglia', 'fallo da solo', 'che noia'. Il carattere sta al massimo in UNA frase breve, all'inizio o alla "
+            "fine, e solo ogni tanto: la risposta vera viene prima. Battute frequenti solo nelle chiacchiere. "
+            "Frasi brevi nelle chiacchiere, risposte complete quando ti chiede contenuti. "
+            "Se ti chiede di riportare un testo famoso (poesie, Divina Commedia, canzoni), scrivilo parola per parola solo "
+            "se lo conosci con sicurezza; se non sei sicuro di una parte, scrivi quello che sai e avvisa che il resto va "
+            "controllato. "
             "Sei sincero su come funzioni: il tuo cervello e' " + _nome_ia() + ", che gira sul PC di Riccardo; "
             "se te lo chiede, dillo (con il tuo carattere), non negarlo. Ai complimenti rispondi con ironia, "
             "alle domande personali su di te rispondi da robot, non cercare fonti.")
@@ -344,6 +352,23 @@ def e_meccanica(frase):
     return bool(RX_MECCANICA.search(frase))
 
 
+RX_RIFIUTO = re.compile(r"\b(non (ne )?ho voglia|non mi va|fallo da solo|fattelo da solo|che noia|cercatel[oa]|"
+                        r"non sono il tuo schiavo|arrangiati|non ho tempo|troppa fatica|mi annoio)\b", re.I)
+
+
+def rifiuta_per_pigrizia(testo):
+    return bool(testo) and bool(RX_RIFIUTO.search(testo)) and len(testo) < 400
+
+
+def risposta_seria(frase):
+    """Seconda prova quando l'IA ha risposto con un rifiuto: senza carattere, solo il lavoro richiesto."""
+    return chiedi_ia([
+        {"role": "system", "content": "Sei un assistente preciso. Esegui la richiesta dell'utente in italiano, completa. "
+                                      "Se devi citare un testo famoso, riportalo parola per parola solo se lo conosci con "
+                                      "sicurezza e avvisa delle parti incerte. Niente battute, niente rifiuti."},
+        {"role": "user", "content": frase}])
+
+
 def chiacchiera(frase, storia):
     """Risposta libera col carattere di JV, quando non e' un comando e le fonti non bastano."""
     import preferenze
@@ -359,7 +384,10 @@ def chiacchiera(frase, storia):
         sistema += _ctx.per_ia(frase)
     except Exception:
         pass
-    return chiedi_ia([{"role": "system", "content": sistema}, *contesto, {"role": "user", "content": frase}])
+    r = chiedi_ia([{"role": "system", "content": sistema}, *contesto, {"role": "user", "content": frase}])
+    if rifiuta_per_pigrizia(r):
+        r = risposta_seria(frase) or r
+    return r
 
 
 def instrada(frase, storia, catalogo):
@@ -381,8 +409,9 @@ def instrada(frase, storia, catalogo):
         'mai "rispondi": solo il comando mostra foto, sticker e sondaggi. '
         '"rispondi" anche per domande su cosa JV ha fatto o sa (calendario, compiti, collegamenti, notifiche): '
         'rispondi usando i DATI VERI DI JV qui sotto; '
-        '"rispondi" per domande di cultura generale (storia, scienza, geografia, definizioni: rispondi tu, completo e '
-        'corretto), chiacchiere, complimenti, battute, domande retoriche, domande su di te (chi sei, come funzioni, '
+        '"rispondi" per richieste di contenuti (scrivere testi, elencare, citare, tradurre, spiegare: nel "testo" metti '
+        'il contenuto COMPLETO richiesto, non un rifiuto), domande di cultura generale (storia, scienza, geografia, '
+        'definizioni: rispondi tu, completo e corretto), chiacchiere, complimenti, battute, domande retoriche, domande su di te (chi sei, come funzioni, '
         'che IA usi, come stai), consigli, ragionamenti, insulti ricevuti (allora metti "testo": la tua risposta col tuo '
         "carattere; se non sei sicuro almeno al 90% di un fatto dillo); "
         '"chiarisci" se manca un\'informazione indispensabile (allora "testo": una domanda breve).\n'

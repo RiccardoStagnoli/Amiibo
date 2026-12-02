@@ -267,6 +267,9 @@ class Interprete:
                     return risposta(f"Ho capito: «{c}». Lo faccio? Rispondi «sì» o «no».", "incerto", **reazione)
                 r_cmd = self.esegui(c, 1)
                 return dict(r_cmd, **{k: v for k, v in reazione.items() if k not in r_cmd})
+            if d and d["azione"] == "rispondi" and d.get("testo") and intelligenza.rifiuta_per_pigrizia(d["testo"]) \
+                    and not d.get("insulto"):
+                d["testo"] = intelligenza.risposta_seria(orig) or d["testo"]  # niente "non ho voglia": fa il lavoro
             if d and d["azione"] == "rispondi" and d.get("testo"):
                 # insulto ricevuto: JV se la prende (conta come "errore dell'utente" per la rabbia)
                 return risposta(d["testo"].strip(), "errore_utente" if d.get("insulto") else "ok", ia=True, **reazione)
