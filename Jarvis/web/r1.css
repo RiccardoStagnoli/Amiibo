@@ -589,6 +589,11 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .idea button { border: 0; background: none; color: var(--tenue); font-size: 13px; }
 
 /* ---------- occhi luminosi e sfumati: meno contrasto, alone di luce morbido ---------- */
+/* il browser del Rabbit R1 e' vecchio e non conosce color-mix(): senza questa versione semplice gli occhi
+   diventavano trasparenti (JV spariva). La versione sfumata vale solo dove color-mix() esiste. */
+.occhio { background: radial-gradient(ellipse 75% 70% at 50% 45%, var(--colore) 0%, var(--colore) 74%, transparent 100%); }
+.occhi { filter: drop-shadow(0 0 calc(var(--u) * 3) rgba(255, 255, 255, .35)); }
+@supports (color: color-mix(in srgb, red 50%, blue)) {
 .occhio {
   background: radial-gradient(ellipse 75% 70% at 50% 45%,
       color-mix(in srgb, var(--colore) 92%, #ffffff) 0%, color-mix(in srgb, var(--colore) 85%, #5a5a5a) 70%,
@@ -598,6 +603,7 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .occhi { filter: drop-shadow(0 0 calc(var(--u) * 2) color-mix(in srgb, var(--colore) 70%, transparent))
                  drop-shadow(0 0 calc(var(--u) * 6) color-mix(in srgb, var(--colore) 45%, transparent))
                  drop-shadow(0 0 calc(var(--u) * 12) color-mix(in srgb, var(--colore) 25%, transparent)); }
+}
 
 /* ---------- sonno: occhi chiusi e "zzz" che salgono; si riaprono appena parla ---------- */
 .umore-sonno .occhio { transform: scaleY(.06); }
@@ -719,3 +725,9 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 #app.chiamata #cd { width: 12px; height: 12px; top: 2px; left: 2px; }
 #sp-uscita { border: 1px solid var(--bordo); border-radius: 12px; background: none; color: var(--testo); font-size: 11px; padding: 3px 7px;
   white-space: nowrap; cursor: pointer; }
+
+/* menu ☰: con tanti pulsanti sul Rabbit non ci stava piu' e non scorreva: ora scorre tutto il menu */
+#menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
+#menu .lista-conv { flex: none; min-height: 90px; max-height: 45vh; max-height: calc(var(--alt, 100vh) * 0.45);
+  overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+#menu > .nuova, #menu > .cerca, #menu > .menu-testa { flex: none; }
