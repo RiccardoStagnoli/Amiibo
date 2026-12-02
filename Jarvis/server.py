@@ -244,7 +244,9 @@ def service_worker():
 @app.route("/vocali/<nome>")
 @richiede_accesso
 def vocale(nome):
-    return send_from_directory(whatsapp_reader.CARTELLA_VOCALI, os.path.basename(nome))
+    nome = os.path.basename(nome)
+    tipo = {"ogg": "audio/ogg", "mp3": "audio/mpeg", "m4a": "audio/mp4", "opus": "audio/ogg"}.get(nome.rsplit(".", 1)[-1].lower())
+    return send_from_directory(whatsapp_reader.CARTELLA_VOCALI, nome, mimetype=tipo)
 
 
 # =============================== ANNUNCI ===============================
@@ -624,7 +626,7 @@ def wa(percorso, dati=None):
 @app.route("/api/wa/<percorso>", methods=["GET", "POST"])
 @richiede_accesso
 def whatsapp(percorso):
-    if percorso not in ("stato", "impostazioni", "chat", "messaggi", "invia", "inoltra", "vota", "letta", "foto"):
+    if percorso not in ("stato", "impostazioni", "chat", "messaggi", "invia", "inoltra", "vota", "letta", "foto", "vocale"):
         abort(404)
     url = f"{API_WHATSAPP}/{percorso}"
     if request.query_string:

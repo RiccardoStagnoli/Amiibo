@@ -997,3 +997,6 @@ Dal menu ☰ di JV (PC, telefono e Rabbit):
 
 ## Smistamento spam aggiornato (ogni ora)
 Ogni ora (`GMAIL_SPAM_OGNI_MINUTI = 60`) vanno nello spam tutte le email di organizzazioni che non riguardano la banca o i pacchi. Restano: persone vere, **banche** (anche **Revolut** e **Trade Republic**), **pacchi e ordini** da qualsiasi negozio (ordine spedito, in consegna, tracking, reso, rimborso) e dai **corrieri** (Poste, SDA, BRT, GLS, DHL, UPS, FedEx, InPost…), codici di sicurezza, email con la stella e mittenti protetti. Le pubblicità dei negozi ("ordina ora", "spedizione gratuita") vanno nello spam.
+
+## Vocali di WhatsApp su JV
+Quando leggi i messaggi («leggi whatsapp», «leggi SIMONI») i vocali compaiono con il lettore ▶ sotto il testo; nella schermata WhatsApp (☰ → 💬 WhatsApp o «Leggi tutta la chat») ogni vocale ha il suo lettore, e quelli vecchi si scaricano toccando «🎤 Vocale: tocca per ascoltarlo». Quando premi ▶, JV smette di parlare.

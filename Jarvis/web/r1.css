@@ -660,3 +660,8 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .file-archivio span { flex: 1; overflow-wrap: anywhere; }
 .file-archivio small { color: var(--tenue); font-size: 10px; display: block; }
 .file-archivio button { border: 0; background: none; color: var(--tenue); }
+
+/* vocali WhatsApp */
+.audio-wa { margin: 8px 0; font-family: system-ui, sans-serif; font-size: 11px; color: var(--tenue); white-space: normal; }
+.audio-wa audio { display: block; width: 100%; height: 34px; margin-top: 3px; }
+.wa-msg .audio-wa { margin: 4px 0 0; min-width: 180px; }

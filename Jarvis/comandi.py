@@ -709,7 +709,7 @@ class Interprete:
         chat = [c for c in self.s["wa"]("chat") if c["non_letti"] > 0]
         if not chat:
             return risposta("Nessun messaggio WhatsApp non letto.", whatsapp="leggi")
-        parti, immagini = [], []
+        parti, immagini, audio = [], [], []
         for c in chat[:6]:
             try:
                 msg = [x for x in self.s["wa"](f"messaggi?chat={urllib.parse.quote(c['id'])}&n={min(c['non_letti'], 5)}&foto=1")
@@ -718,6 +718,9 @@ class Interprete:
                 msg = []
             # foto: JV le copia da WhatsApp e te le fa vedere nella chat
             for x in msg[-min(c["non_letti"], 5):]:
+                if x.get("tipo") in ("ptt", "audio") and x.get("vocale") and len(audio) < 8:
+                    chi = c["nome"] + (f" ({x['autore']})" if c.get("gruppo") and x.get("autore") else "")
+                    audio.append({"nome": f"🎤 Vocale da {chi}", "url": "/vocali/" + x["vocale"]})
                 if x.get("tipo") in ("image", "sticker") and len(immagini) < 8:
                     f = x.get("foto")
                     if not f:
@@ -734,6 +737,8 @@ class Interprete:
             parti.append(f"{c['nome']} ({c['non_letti']}): {testi or c.get('ultimo', '')}")
         altre = f" Altre {len(chat) - 6} chat con messaggi non letti." if len(chat) > 6 else ""
         extra = {"immagini": immagini} if immagini else {}
+        if audio:
+            extra["audio"] = audio
         extra["azioni"] = [{"testo": f"💬 Leggi tutta la chat {c['nome']}", "apri_chat": {k: c.get(k) for k in ("id", "nome", "gruppo")}}
                            for c in chat[:4]]
         foto_txt = (f"\n📷 {len(immagini)} foto: te le mostro qui sotto." if immagini else "") + \
@@ -823,10 +828,12 @@ class Interprete:
         msg = self.s["wa"](f"messaggi?chat={urllib.parse.quote(c['id'])}&n={quanti}&foto=1")
         if not msg:
             return risposta(f"Nessun messaggio con {c['nome']}.")
-        righe, immagini, sondaggio = [], [], None
+        righe, immagini, sondaggio, audio = [], [], None, []
         for x in msg[-quanti:]:
             chi = "Tu" if x.get("da_me") else (x.get("autore") or c["nome"])
             righe.append(f"{chi}: {x.get('testo') or '[media]'}")
+            if x.get("tipo") in ("ptt", "audio") and x.get("vocale"):  # vocali: li ascolti su JV
+                audio.append({"nome": f"🎤 Vocale da {chi}", "url": "/vocali/" + x["vocale"]})
             if x.get("tipo") in ("image", "sticker") and x.get("foto"):  # foto e sticker: te li faccio vedere
                 immagini.append({"nome": f"{'Sticker' if x['tipo'] == 'sticker' else 'Foto'} da {chi}", "url": "/api/wa_foto/" + x["foto"],
                                  "immagine": True, "didascalia": re.sub(r"^\[(Foto|Sticker)\]\s*", "", x.get("testo") or "")})
@@ -835,9 +842,12 @@ class Interprete:
                 sondaggio = {"id": x["id"], "domanda": s.get("domanda"), "opzioni": s.get("opzioni"), "multipla": s.get("multipla"),
                              "chat_nome": c["nome"], "diretto": True}
         extra = {"immagini": immagini[-8:]} if immagini else {}
+        if audio:
+            extra["audio"] = audio[-8:]
         if sondaggio:
             extra["sondaggio"] = sondaggio
         coda = (f"\n📷 {len(immagini[-8:])} tra foto e sticker qui sotto." if immagini else "") + \
+            (f"\n🎤 {len(audio[-8:])} vocali: premi ▶ per ascoltarli." if audio else "") + \
             (f"\n🗳️ C'è un sondaggio: «{sondaggio['domanda']}» – tocca una risposta per votare." if sondaggio else "") + \
             "\n💬 Tocca «Leggi tutta la chat» per scorrere tutti i messaggi."
         extra["azioni"] = [{"testo": f"💬 Leggi tutta la chat {c['nome']}", "apri_chat": {k: c.get(k) for k in ("id", "nome", "gruppo")}}]

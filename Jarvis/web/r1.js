@@ -890,6 +890,7 @@ async function eseguiRichiesta(testo, aVoce, foto = null) {
   if (fileScaricabili.length && typeof aggiungiJV !== 'function') // sul PC ci sono gia' le schede dei file nella chat
     mostraAzioni(fileScaricabili.map((f) => ({ testo: '⬇️ ' + f.nome, url: f.url, nome: f.nome })), !!(r.sondaggio || (r.azioni && r.azioni.length)));
   if (Array.isArray(r.immagini) && r.immagini.length) setTimeout(() => mostraImmagini(r.immagini), r.whatsapp && eLunga(r.testo) ? 2900 : 60);
+  if (Array.isArray(r.audio) && r.audio.length) setTimeout(() => mostraAudio(r.audio), r.whatsapp && eLunga(r.testo) ? 3000 : 120);
   umorePerEsito(r.esito, r.testo);
   if (r.whatsapp) mostraSpeciale(r.whatsapp === 'invia' ? 'wa_invia' : 'wa_leggi'); // JV diventa una nuvoletta di chat
   else if (r.meteo && r.meteo.tipo) mostraMeteo(r.meteo.tipo); // JV diventa il sole, la nuvola, la pioggia...
@@ -1356,6 +1357,21 @@ function mostraAzioni(lista, aggiungi) {
   }
 }
 
+// vocali di WhatsApp: lettore audio sotto il testo
+function lettoreAudio(f) {
+  const box = document.createElement('div'); box.className = 'audio-wa';
+  const t = document.createElement('div'); t.textContent = f.nome || '🎤 Vocale';
+  const a = document.createElement('audio'); a.controls = true; a.preload = 'none'; a.src = f.url;
+  a.addEventListener('play', () => { if (typeof zittisci === 'function') zittisci(); }); // JV smette di parlare
+  box.append(t, a);
+  return box;
+}
+function mostraAudio(lista) {
+  if (!app.classList.contains('chiamata')) apriChiamata('', didascalia.textContent || '', false);
+  const t = $('#lungo-testo');
+  lista.forEach((f) => t.append(lettoreAudio(f)));
+}
+
 // sondaggi WhatsApp: le risposte come pulsanti; tocchi e JV vota su WhatsApp
 function contenitoreSondaggio() {
   let c = document.getElementById('scelte-sondaggio');
@@ -1641,7 +1657,7 @@ async function apriChatWa(c, n = 30, tieniPosizione = false) {
     const autore = m.da_me ? 'Tu' : (c.gruppo ? (m.autore || '?') : c.nome);
     const div = document.createElement('div');
     div.className = 'wa-msg' + (m.da_me ? ' mio' : '');
-    const testo = String(m.testo || '').replace(/^\[(Foto|Sondaggio)\]\s*/, '');
+    const testo = String(m.testo || '').replace(/^\[(Foto|Sondaggio|Vocale|Audio)\]\s*/, '');
     div.innerHTML = `<b>${esc(autore)}:</b> ${esc(m.sondaggio ? '' : testo)}`;
     if (m.foto) {
       const img = document.createElement('img'); img.src = '/api/wa_foto/' + m.foto; img.alt = 'Foto'; img.loading = 'lazy';
@@ -1658,6 +1674,21 @@ async function apriChatWa(c, n = 30, tieniPosizione = false) {
         } catch (e) { f.textContent = 'Foto non disponibile'; }
       });
       div.append(f);
+    }
+    if (m.tipo === 'ptt' || m.tipo === 'audio') { // vocale: ▶ e lo ascolti
+      if (m.vocale) div.append(lettoreAudio({ nome: '', url: '/vocali/' + m.vocale }));
+      else {
+        const v = document.createElement('button'); v.className = 'wa-carica-foto'; v.type = 'button'; v.textContent = '🎤 Vocale: tocca per ascoltarlo';
+        v.addEventListener('click', async () => {
+          v.textContent = 'Scarico…';
+          try {
+            const r = await api('/api/wa/vocale?msg=' + encodeURIComponent(m.id));
+            if (r.file) { const l = lettoreAudio({ nome: '', url: '/vocali/' + r.file }); v.replaceWith(l); l.querySelector('audio').play().catch(() => {}); }
+            else v.textContent = 'Vocale non disponibile';
+          } catch (e) { v.textContent = 'Vocale non disponibile'; }
+        });
+        div.append(v);
+      }
     }
     if (m.sondaggio) { // sondaggio: lo tocchi e scegli la risposta
       const s = m.sondaggio;

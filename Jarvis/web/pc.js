@@ -171,3 +171,12 @@ mostraAnnuncio = function (a) {
 mostraImmagini = function (lista) {
   lista.forEach((f) => aggiungiJV('📷 ' + f.nome + (f.didascalia ? ': ' + f.didascalia : ''), false, { ...f, immagine: true }, ''));
 };
+
+// vocali WhatsApp: nella chat, con il lettore
+mostraAudio = function (lista) {
+  lista.forEach((f) => {
+    aggiungiJV(f.nome || '🎤 Vocale');
+    const corpi = document.querySelectorAll('.m-jv .corpo');
+    corpi[corpi.length - 1].append(lettoreAudio({ nome: '', url: f.url }));
+  });
+};

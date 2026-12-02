@@ -441,8 +441,26 @@ function corpo(req) {
   });
 }
 
+// vocali e audio: se non erano stati salvati all'arrivo, li scarico quando li chiedi (per ascoltarli su JV)
+async function vocaleDaOggetto(m) {
+  if (!m || !m.hasMedia || !['ptt', 'audio'].includes(m.type)) return null;
+  const base = nomeFoto(m.id._serialized);
+  const gia = fs.readdirSync(CARTELLA_VOCALI).find((n) => n.startsWith(base + '.'));
+  if (gia) return gia;
+  try {
+    const media = await m.downloadMedia();
+    if (!media || !media.data) return null;
+    const est = /mpeg|mp3/.test(media.mimetype || '') ? 'mp3' : /mp4|m4a|aac/.test(media.mimetype || '') ? 'm4a' : 'ogg';
+    const nome = `${base}.${est}`;
+    fs.writeFileSync(path.join(CARTELLA_VOCALI, nome), Buffer.from(media.data, 'base64'));
+    return nome;
+  } catch (e) { log('Vocale non scaricabile: ' + e.message); return null; }
+}
+
 async function serializzaMessaggio(m, conFoto = false) {
   const salvato = archivio.find((a) => a.id === m.id._serialized);
+  let vocale = salvato?.vocale || null;
+  if (!vocale && conFoto && ['ptt', 'audio'].includes(m.type)) vocale = await vocaleDaOggetto(m);
   let foto = ['image', 'sticker'].includes(m.type) ? (salvato?.foto || fotoGiaSalvata(m.id._serialized)) : null;
   if (!foto && conFoto && ['image', 'sticker'].includes(m.type)) foto = await fotoDaOggetto(m);
   return {
@@ -452,7 +470,7 @@ async function serializzaMessaggio(m, conFoto = false) {
     ora: new Date(m.timestamp * 1000).toISOString(),
     tipo: m.type,
     testo: descriviTesto(m),
-    vocale: salvato?.vocale || null,
+    vocale,
     sondaggio: sondaggioDi(m),
     ha_media: Boolean(m.hasMedia),
     foto: foto || null,
@@ -492,6 +510,10 @@ async function fotoDaOggetto(m) {
 }
 
 const rotte = {
+  'GET /vocale': async (_b, q) => {
+    const m = await client.getMessageById(q.get('msg'));
+    return { file: m ? await vocaleDaOggetto(m) : null };
+  },
   // riavvio chiesto da Jarvis dopo una proposta accettata (la finestra lo fa ripartire da sola)
   'POST /esci': async () => { setTimeout(() => process.exit(0), 500); return { ok: true }; },
   'GET /foto': async (_b, q) => ({ file: await fotoDelMessaggio(q.get('msg')) }),
